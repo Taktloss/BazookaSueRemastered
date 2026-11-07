@@ -24,8 +24,10 @@ Lies zuerst PLAN.md (Datei heißt `PLAN.MD`), dort stehen Ziel, Phasen und Arbei
 - SR-Test (`docs/static_recompilation.md` §6): SR lädt `DEMO.EXE` fehlerfrei. Die x64-Übersetzung bricht
   ohne `.sci`-Dateien bei obj1+0x46049 ab (erwartet). SR liegt unter `~/src/SR` (Commit ac690dd),
   Builds unter `~/src/SR-build-{ORIG,X64,LLASM}`, Ausgaben unter `~/dumps/BazookaSue_re/sr/`.
-- **Nächster Schritt: Phase 1** (SR-Konfiguration). Offen: Backend `x64` (NASM fehlt) oder `llasm`
-  (Clang vorhanden); SR als Git-Submodul oder externe Abhängigkeit.
+- Entschieden: Backend **x64** (NASM 3.02 vorhanden), SR als **Submodul** `external/SR` (ac690dd).
+  Nach dem Klonen: `git submodule update --init`.
+- **Nächster Schritt: Phase 1, Schritt 1** – `__watcall` in Ghidra, Bereichsgrenzen absichern.
+  Danach die `.sci`-Dateien (Arbeitsverzeichnis für SR-Läufe: `~/dumps/BazookaSue_re/sr/x64`).
 - DOSBox-X mit Debugger: `~/src/dosbox-x/src/dosbox-x` (aus einem Terminal starten), siehe `docs/toolchain.md` §6.3.
 
 # Wichtige Fakten (Details und Belege in docs/inventory.md)

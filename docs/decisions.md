@@ -25,3 +25,11 @@
 3. **DOSBox-X mit Debugger selbst bauen: ja.** Quelle: Tag `dosbox-x-v2026.10.01` nach
    `~/src/dosbox-x`, `--enable-debug=heavy`, Installation nach `~/src/dosbox-x-install`. Es waren keine
    neuen Pakete nötig (`ncurses-devel`, `sdl2-compat-devel`, `zlib-ng-compat-devel` waren vorhanden).
+
+## 2026-11-07 – Rekompilierer-Details
+
+4. **Rekompilierung mit späterem schrittweisem Ersetzen** bestätigt. Rekompilierer: **SR** (kein eigener).
+5. **Backend: `x64`** (SR `OUT_X64`, NASM). Installiert ist NASM 3.02, nicht von dem Fehler in 2.15.03–2.15.05
+   betroffen. 32 Bit (`OUT_X86`) wurde verworfen: Dafür fehlten die i686-Entwicklerpakete, `gcc -m32` linkt
+   nicht.
+6. **SR als Git-Submodul** unter `external/SR`, fest auf Commit `ac690dd` (2026-08-27).

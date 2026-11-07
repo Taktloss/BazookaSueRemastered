@@ -51,7 +51,8 @@ Nutzers und wird nie committet oder verteilt.
    `noret`- und 16-Bit-Bereiche, externe Prozeduren (Watcom-Runtime, Sound Drive, DOS/DPMI-,
    VESA-, Maus-, MSCDEX-Aufrufe → Ersatzfunktionen), Befehlsersetzungen.
 3. Ziel: SR übersetzt `DEMO.EXE` vollständig und fehlerfrei, und das Ergebnis lässt sich assemblieren
-   bzw. kompilieren. Backend-Wahl (`x64` mit NASM oder `llasm` mit Clang) mit Rückfrage.
+   bzw. kompilieren. Backend: `x64` mit NASM (entschieden 2026-11-07). SR liegt als Submodul unter
+   `external/SR`.
 4. Die Schnittstellen der zu ersetzenden Teile (API-Grenze Engine ↔ Sound Drive, genutzte
    CRT-Funktionen, Interrupt-Aufrufe) dokumentieren in docs/engine/interfaces.md. Namen in
    docs/symbols.md.
