@@ -17,5 +17,7 @@ flatpak run --filesystem=home --command=/app/lib/ghidra/support/analyzeHeadless 
     -preScript LEFixups.java "$J" pre \
     -postScript LEFixups.java "$J" post \
     -postScript LEReport.java "$J" "$OUT/functions.tsv" \
+    -postScript WatcallSetup.java .text \
+    -postScript DecompStats.java watcall .text "$OUT/decomp.tsv" \
     > "$OUT/headless.log" 2>&1
-grep -E 'LEFixups\[|LEReport.java> REPORT|ERROR' "$OUT/headless.log" | sed 's/ *(GhidraScript) *$//; s/^INFO  //'
+grep -E 'LEFixups\[|LEReport.java> REPORT|WATCALL|DECOMP\[|ERROR' "$OUT/headless.log" | sed 's/ *(GhidraScript) *$//; s/^INFO  //'
