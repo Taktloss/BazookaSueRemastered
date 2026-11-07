@@ -26,7 +26,11 @@ Lies zuerst PLAN.md (Datei heißt `PLAN.MD`), dort stehen Ziel, Phasen und Arbei
   Builds unter `~/src/SR-build-{ORIG,X64,LLASM}`, Ausgaben unter `~/dumps/BazookaSue_re/sr/`.
 - Entschieden: Backend **x64** (NASM 3.02 vorhanden), SR als **Submodul** `external/SR` (ac690dd).
   Nach dem Klonen: `git submodule update --init`.
-- **Nächster Schritt: Phase 1, Schritt 1** – `__watcall` in Ghidra, Bereichsgrenzen absichern.
+- **Phase 1, Schritt 1: erledigt.** `__watcall` in Ghidra (`docs/engine/calling_convention.md`, `unaff_`-Funktionen
+  222 → 78, Engine 38 → 9) und Bereichsgrenzen Engine 0x10000 | Setup 0x293C0 | Bibl 0x2E397 | Runtime 0x54ED2
+  (`docs/engine/regions.md`). `import_demo.sh` richtet die Konvention automatisch ein.
+- **Nächster Schritt: Phase 1, Schritt 2** – SR-.sci-Dateien. Beginn mit dem SR-x64-Abbruch bei obj1+0x46049
+  (Runtime) und den 1375 nicht eingeordneten Fixup-Zielen.
   Danach die `.sci`-Dateien (Arbeitsverzeichnis für SR-Läufe: `~/dumps/BazookaSue_re/sr/x64`).
 - DOSBox-X mit Debugger: `~/src/dosbox-x/src/dosbox-x` (aus einem Terminal starten), siehe `docs/toolchain.md` §6.3.
 
