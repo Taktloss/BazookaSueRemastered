@@ -1,0 +1,3 @@
+[submodule "external/SR"]
+	path = external/SR
+	url = https://github.com/M-HT/SR.git
