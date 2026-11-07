@@ -144,9 +144,11 @@ Entpacken explizit CP437 → UTF-8 abbilden.
 
 ## 5. Offene Fragen aus Schritt 1
 
-1. Welches Programm nutzt die CD-Audiospur (≈ 8 min)? → Phase 0.2
-2. Ist `DEMO.EXE` LE/DOS4GW, und welcher Compiler wurde benutzt? → Phase 0.2
-3. Unterschied zwischen `DEMO.EXE` (519 547 B, 1997-01-22) und `INTRO/DEMO.EXE` (504 335 B,
-   1997-01-13) – wohl ältere Build. Für den Port ist die Haupt-EXE maßgeblich. → Phase 0.2
-4. Bedeutung des Schalters `-fa` in `SUE.BAT`.
+1. ~~Welches Programm nutzt die CD-Audiospur?~~ → **Bazooka Sue** (MSCDEX, Skriptbefehl
+   `start_cd_track`), siehe `executable.md` §3.3.
+2. ~~Ist `DEMO.EXE` LE/DOS4GW, welcher Compiler?~~ → LE, DOS/4GW 1.97, Watcom C/C++32 10.x,
+   siehe `executable.md` §1.
+3. ~~Unterschied der beiden `DEMO.EXE`~~ → `INTRO/DEMO.EXE` ist ein älterer Build derselben
+   Engine, siehe `executable.md` §2.
+4. ~~Schalter `-fa`~~ → „-fa/v: Auf jeden Fall SFXtest/GFXTest“, siehe `executable.md` §4.
 5. Container-Struktur von `CODE` und `DAT` → Phase 1.
