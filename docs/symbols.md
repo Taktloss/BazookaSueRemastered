@@ -1,0 +1,88 @@
+# Symbole in `DEMO.EXE`
+
+Kennzeichnung: **[B]** = bestätigt (Beleg angegeben), **[V]** = Vermutung.
+Adressen im ELF-Abbild (obj1 ab 0x10000, obj3 ab 0x80000). Namen ohne Original-Symbole: Die EXE hat
+keine. Die Namen aus §2 stammen aus den Fehlermeldungen des Spiels, alle übrigen sind eigene Vergabe.
+Wird ein Name in `recomp/x64/global_aliases.sci` übernommen, steht das in der Spalte „SR“.
+
+## 1. Engine: Kern
+
+| Adresse | Name | SR | Stufe | Beleg |
+|---|---|---|---|---|
+| 0x10010 | `main_` | ✓ | **[B]** | Watcom-Startcode ruft es bei 0x57480 mit `argc`/`argv` (`[0xAD414]`/`[0xAD418]`) |
+| 0x119A0 | `register_all_commands` | | **[B]** | 91 Aufrufe von 0x12200 (Befehle 0–90), danach Schleife 91–255 auf 0x135A0 |
+| 0x12200 | `register_command` | | **[B]** | `(nr = EAX, handler = EDX)`, schreibt nach `[0x920FC + 4·nr]`, Meldungen „Kommandonummer schon belegt“ / „zu hoch : %d“ |
+| 0x920FC | `command_table` (256 × Zeiger) | | **[B]** | siehe 0x12200 |
+| 0x135A0 | `cmd_unknown` | | **[B]** | „Unbekannter Befehl 0x%02x in Script "%s" !“ |
+| 0x13550 | `cmd_breakpoint` (Befehl 0) | | **[B]** | „Breakpoint in Script "%s" an 0x%08x !“ |
+| 0x28610 | `fatal_error` | | **[V]** | Wird nach `sprintf` in einen Puffer mit Fehlermeldungen aufgerufen (z. B. 0x12229) |
+| 0x123A0 | `engine_init` | | **[V]** | 2,6 KB; „Out of XMS during SFX Init.“, `flc\`, ruft 34 Engine-Funktionen auf |
+| 0x12270 | `sound_memory_init` | | **[V]** | „MaxMemUsage : %s Bytes“, „ACHTUNG : wavs/midis und sonstige SFX …“ |
+| 0x110A0–0x118F0 | Sound-Glue (15 Funktionen) | | **[B]** | einziger Aufrufer der Soundbibliothek aus der Engine, siehe `engine/interfaces.md` §2 |
+| 0x295B0 | `sound_setup_dialog` | | **[B]** | „Select music card type“, `blaster=`, `mpuio=`; einziger Aufrufer 0x11140 |
+| 0x29020 | `isr_engine_timer` | | **[V]** | Interrupt-Handler (`iretd`), leitet weiter an `[0xABF6C]` (alter Vektor) |
+
+## 2. Skriptbefehle **[B]**
+
+Nummer = Index in `command_table`. Belegt nur, wenn eine Meldung des Handlers den Namen ausdrücklich
+nennt („bei NAME“, „mit NAME“, „NAME hat …“). Ermittelt mit einer Auswertung der Registrierung in
+0x119A0 und der Strings der Handler.
+
+| Nr. | Handler | Name | | Nr. | Handler | Name |
+|---:|---|---|---|---:|---|---|
+| 8 | 0x139A0 | `COPY_VIRTUAL` | | 35 | 0x166F0 | `SET_SPRITE` |
+| 16 | 0x14E70 | `LOADRAW` | | 36 | 0x168B0 | `SET_SPRITE_EBENE` |
+| 17 | 0x15200 | `FREE` | | 37 | 0x16920 | `SET_SPRITE_HANDLE` |
+| 22 | 0x154E0 | `MOV_SPRITE` | | 40 | 0x16CD0 | `SET_TEXT` |
+| 24 | 0x15720 | `NEXT` | | 49 | 0x173B0 | `UPDATE_SPRITE` |
+| 26 | 0x158F0 | `REMAP_PIC` | | 50 | 0x17590 | `PLAY_ANIM_FILE` |
+| 28 | 0x15D30 | `SET_ACTUAL_SPRITE` | | 53 | 0x17D00 | `BREAK` |
+| 29 | 0x15DA0 | `SET_EBENE` | | 63 | 0x1BC20 | `MAKE_MASK` |
+| 30 | 0x15FF0 | `SET_EXAMINE` | | 71 | 0x18780 | `SET_ANIM_HANDLE` |
+| 31 | 0x160A0 | `SET_FONT` | | 72 | 0x18990 | `STEP_ANIM` |
+| 32 | 0x16180 | `SET_MAUS_AREA` | | 77 | 0x16AD0 | `SET_SPRITE_TEXT` |
+| 34 | 0x16400 | `SET_SIZE` | | | | |
+
+Vermutungen **[V]** (Meldung ohne Befehlsnamen):
+- 12 (0x14C80) `FOR`: „Stack Overflow durch FOR..NEXT“, der Befehl legt also einen Rücksprung ab.
+- 13 (0x14D20) `GOSUB`: „Stack Overflow durch GOSUB“.
+- 39 (0x16C10): legt eine „SueAnim“ an („Zu Viele SueAnims“).
+- 42 (0x16E80): legt einen Laufpunkt an („Zu viele Walkpoints“).
+- 80 (0x18560): spielt ein WAV ab (Strings `A.WAV`, `B.WAV`, `.WAV`).
+- 85 (0x18340): CD-Audio-Titel starten („Fehler bei start_cd_track Track %d CDDRIVE %c:“).
+
+Handler ohne Namen (68): Nummern 1–7, 9–11, 14, 15, 18–21, 23, 25, 27, 33, 38, 41, 43–48, 51, 52,
+54–62, 64–70, 73–76, 78, 79, 81–84, 86–90.
+
+## 3. Watcom-Runtime (von der Engine aufgerufen)
+
+| Adresse | Name | Stufe | Beleg |
+|---|---|---|---|
+| 0x5535F | `sprintf` | **[B]** | cdecl (Aufrufer räumt ab), Argumente Puffer, Format, Werte (z. B. 0x12211–0x12221) |
+| 0x54ED2 | `printf` | **[V]** | cdecl, Formattexte als Argument (Sound-Menü „A. 300 B. 310 …“), ruft 0x56FE1 mit `0x90FC2` (stdout **[V]**) |
+| 0x54F23 | `kbhit` | **[B]** | `int 21h`, AH=0Bh |
+| 0x54F3A | `getch` | **[B]** | `int 21h`, AH=08h |
+| 0x55040 | `memset` | **[B]** | `(EAX = Ziel, DL = Wert, EBX = Anzahl)`, vervielfacht DL auf 32 Bit und ruft 0x557B0 |
+| 0x557E7 | Füllschleife (DWORDs) | **[V]** | `(EAX = Ziel, EDX = Wert, ECX = Anzahl)` |
+| 0x55519 | `open` | **[V]** | variadisch (cdecl), ruft 0x5553D `(Pfad, Modus, 0, Rechte)`, Argument z. B. `TEST.DAT` |
+| 0x5578B | `close` | **[V]** | prüft das Handle gegen die Höchstzahl `[0x91218]`, sonst Fehler 4 (EBADF) |
+| 0x55BA5 | `read` | **[V]** | `int 21h`, AH=3Fh |
+| 0x55CDD | `write` | **[V]** | `int 21h`, AH=40h und 42h |
+| 0x55EB2 | `lseek` | **[V]** | `int 21h`, AH=42h |
+| 0x565B2 | `_dos_setvect` | **[V]** | `int 21h`, AH=25h |
+| 0x55497 | `free` | **[V]** | 1 Parameter, prüft NULL und Heap-Grenzen |
+| 0x553B4 | `malloc` | **[V]** | führt in die Heap-Erweiterung mit `lsl` (0x5887C) |
+| 0x59446 | `fpu_emulator_install` | **[B]** | `smsw`/`sidt`, wird nur ohne FPU aufgerufen (0x59416) → `SR_fpu_emulator_install` |
+
+Die übrigen 33 Runtime-Ziele der Engine (Liste in `engine/interfaces.md` §4) sind noch nicht
+bestimmt. Abgleich in Phase 2: Die Watcom-10.x-Quellen der C-Bibliothek sind nicht frei verfügbar.
+Deshalb wird jede Funktion gegen das Verhalten im DOSBox-X-Orakel geprüft, bevor sie ersetzt wird.
+
+## 4. Daten
+
+| Adresse | Name | Stufe | Beleg |
+|---|---|---|---|
+| 0x920FC | `command_table` | **[B]** | §1 |
+| 0x9251C | `error_buffer` | **[V]** | Ziel von `sprintf` vor `fatal_error` |
+| 0xAD414 / 0xAD418 | `_argc` / `_argv` | **[V]** | Argumente für `main_` |
+| 0x911C0 | Größe des Datensegments | **[V]** | Ergebnis von `lsl` + 1 (0x586E4) |
