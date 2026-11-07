@@ -7,7 +7,12 @@ Lies zuerst PLAN.md (Datei heißt `PLAN.MD`), dort stehen Ziel, Phasen und Arbei
   Generator: `python3 tools/inventory/bs_inventory.py ~/dumps/BazookaSue.img > docs/inventory_files.md`
 - **Phase 0, Schritt 2 (Executable): erledigt** → `docs/executable.md`.
   Tool: `python3 tools/exe/le_info.py ~/dumps/BazookaSue_extracted/DEMO.EXE`
-- **Phase 0, Schritt 3 (Toolchain): Vorschlag in `docs/toolchain.md`, wartet auf OK des Nutzers.**
+- **Phase 0, Schritt 3 (Toolchain): Vorschlag in `docs/toolchain.md` vom Nutzer freigegeben.**
+  Installation, `le2elf.py` und Schritt 4 laufen gerade (Ergebnis in `docs/toolchain.md`,
+  `docs/static_recompilation.md`).
+- Nebenaufgabe auf Wunsch des Nutzers: gestrichene Inhalte → `docs/cut_content.md`
+  (Tool: `python3 tools/cutcontent/find_unreferenced.py ~/dumps/BazookaSue_extracted`).
+  Nach Phase 1 und 2 nachziehen: DAT-Grafiken, toter Skriptcode, CHEAT-Skript, ITEMS.PCX.
 - Danach: Installation, `tools/exe/le2elf.py` (Ghidra hat keinen LE-Loader),
   danach Schritt 4: Bewertung statische Rekompilierung.
 
