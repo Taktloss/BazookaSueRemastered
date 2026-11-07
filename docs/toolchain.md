@@ -112,3 +112,18 @@ Folgen und Optionen (Entscheidung beim Nutzer, sobald Laufzeitbelege gebraucht w
   clangwindows, gcc, borlandcpp, borlanddelphi, golang) **[B]**. Das Projekt läuft vorerst mit `gcc`.
   Für brauchbare Parameter im Decompiler muss man in Phase 2 eine `__watcall`-Prototyp-Erweiterung
   (Specification Extension) anlegen.
+
+### 6.3 DOSBox-X mit Debugger, selbst gebaut (Freigabe des Nutzers vom 2026-11-07)
+
+- Quelle: Tag `dosbox-x-v2026.10.01` (Commit b6abbd5), flach geklont nach `~/src/dosbox-x`.
+- Build: `./autogen.sh && ./configure --enable-debug=heavy --enable-sdl2 --prefix=$HOME/src/dosbox-x-install && make -j14`
+  (Logs: `~/src/dbx_configure.log`, `~/src/dbx_make.log`). **Es waren keine neuen Pakete nötig**:
+  `ncurses-devel` 6.6, `sdl2-compat-devel` 2.32.74, `zlib-ng-compat-devel`, `libpng-devel`, `freetype-devel`
+  waren vorhanden. Ohne ALSA-MIDI, pcap, slirp, FluidSynth und NASM – für die Analyse nicht nötig.
+- Ergebnis: `~/src/dosbox-x/src/dosbox-x`, „DOSBox-X version 2026.10.01 SDL2“. In `config.h` sind
+  `C_DEBUG 1` und `C_HEAVY_DEBUG 1` gesetzt, das Binary ist gegen `libncurses.so.6` gelinkt, und die
+  Debugger-Befehle (`BPINT`, `MEMDUMPBIN`) sind enthalten **[B]**.
+- Funktionstest: Start im Pseudo-Terminal mit `-break-start` zeigt die Debugger-Oberfläche (Register,
+  „Data view (segmented)“, „Code Overview“, „TYPE HELP (+ENTER) TO GET AN OVERVIEW OF ALL COMMANDS“) **[B]**.
+  Der Debugger braucht ein echtes Terminal (curses). Start also aus einer Konsole heraus, nicht aus der
+  GUI-Verknüpfung.
