@@ -16,9 +16,11 @@ Lies zuerst PLAN.md (Datei heißt `PLAN.MD`), dort stehen Ziel, Phasen und Arbei
 - Nebenaufgabe auf Wunsch des Nutzers: gestrichene Inhalte → `docs/cut_content.md`
   (Tool: `python3 tools/cutcontent/find_unreferenced.py ~/dumps/BazookaSue_extracted`).
   Nach Phase 1 und 2 nachziehen: DAT-Grafiken, toter Skriptcode, CHEAT-Skript, ITEMS.PCX.
-- **Phase 0 ist abgeschlossen.** Vor Phase 1 stehen Entscheidungen des Nutzers aus:
-  (1) Neubau als Hauptweg bestätigen, (2) Option C (Orakel) einplanen, (3) DOSBox-X mit Debugger
-  selbst bauen? Danach Phase 1, beginnend mit den Containern `CODE`/`DAT` (Reihenfolge laut PLAN.MD).
+- **Phase 0 ist abgeschlossen.** Entscheidungen des Nutzers: `docs/decisions.md`.
+  **Neuer Hauptweg: vollständige statische Rekompilierung.** Der Nutzer bringt seine Originaldateien
+  einschließlich `DEMO.EXE` selbst mit. Das Rekompilat entsteht beim Nutzer und kommt nie ins Repo.
+  Offen: SR (M-HT, MIT) als Werkzeug benutzen oder eigenen Rekompilierer schreiben; angepasster Phasenplan.
+- DOSBox-X mit Debugger wird gerade in `~/src/dosbox-x` gebaut (Log: `~/src/dbx_make.log`).
 
 # Wichtige Fakten (Details und Belege in docs/inventory.md)
 

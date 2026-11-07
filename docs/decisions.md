@@ -1,0 +1,27 @@
+# Entscheidungen des Nutzers
+
+## 2026-11-07 – nach Phase 0
+
+1. **Vollständige statische Rekompilierung statt Neubau** (Option B aus `static_recompilation.md`).
+   Bedingung des Nutzers: Jeder bringt seine **eigenen Originaldateien** mit.
+   Umsetzung nach dem Modell von SR **[B]** (README von M-HT/SR: „The generated … assembler version of the
+   executable is not part of the project“):
+   - Im Repo liegen nur **eigener Code**: Rekompilierer bzw. dessen Konfiguration (Code/Daten-Klassifikation,
+     Ersetzungslisten), die Laufzeitschicht (DOS/DPMI/VESA/Sound/MSCDEX/Maus/Tastatur → SDL3) und
+     Build-Scripts.
+   - Der rekompilierte Code wird **beim Nutzer aus seiner eigenen `DEMO.EXE` erzeugt** (Build-Schritt
+     oder erster Start). Er landet nie im Repo und wird nicht verteilt. Damit bleibt die PLAN-Regel
+     „keine Disassembly-Dumps oder großen Code-Auszüge aus der EXE ins Repo“ gewahrt.
+   - Zur Laufzeit lädt der Port die Spieldaten (`CODE`, `DAT`, `WAV/`, `FLC/` …) wie gehabt aus dem
+     Verzeichnis des Nutzers.
+   - Offen: Rekompilierer **SR (M-HT) als externes Build-Werkzeug** benutzen oder **einen eigenen**
+     schreiben. SR steht unter MIT-Lizenz (alternativ GPLv2+/LGPLv2.1+) **[B]** (README) und
+     unterstützt Watcom-LE (Albion) **[B]**. Die Nutzung wäre eine neue Abhängigkeit, braucht also
+     eine Rückfrage.
+2. **Orakel (Option C) ja**, sofern es noch Sinn ergibt. In der neuen Rolle dient es zum
+   **Absichern des Rekompilats**: einzelne Funktionen gegen Laufzeitwerte aus DOSBox-X prüfen und
+   die Ersatzfunktionen (z. B. CRT-/Sound-API) gegen das Original testen. Voraussetzung ist eine
+   `__watcall`-Konvention in Ghidra (wird ohnehin für die Analyse der API-Grenzen gebraucht).
+3. **DOSBox-X mit Debugger selbst bauen: ja.** Quelle: Tag `dosbox-x-v2026.10.01` nach
+   `~/src/dosbox-x`, `--enable-debug=heavy`, Installation nach `~/src/dosbox-x-install`. Es waren keine
+   neuen Pakete nötig (`ncurses-devel`, `sdl2-compat-devel`, `zlib-ng-compat-devel` waren vorhanden).
