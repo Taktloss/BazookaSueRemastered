@@ -16,7 +16,8 @@ Wird ein Name in `recomp/x64/global_aliases.sci` übernommen, steht das in der S
 | 0x135A0 | `cmd_unknown` | | **[B]** | „Unbekannter Befehl 0x%02x in Script "%s" !“ |
 | 0x13550 | `cmd_breakpoint` (Befehl 0) | | **[B]** | „Breakpoint in Script "%s" an 0x%08x !“ |
 | 0x28610 | `fatal_error` | | **[V]** | Wird nach `sprintf` in einen Puffer mit Fehlermeldungen aufgerufen (z. B. 0x12229) |
-| 0x123A0 | `engine_init` | | **[V]** | 2,6 KB; „Out of XMS during SFX Init.“, `flc\`, ruft 34 Engine-Funktionen auf |
+| 0x123A0 | `engine_init` | | **[V]** | 2,6 KB; „Out of XMS during SFX Init.“, `flc\`, ruft 34 Engine-Funktionen auf; liest `sue.cfg` (ab 0x125D0) **[B]** |
+| 0x1B9C0 | `cfg_get` | | **[V]** | `(Datei = EAX, Schlüssel = EDX, Ziel = EBX)`, sucht `FLC=`, `INV=` … in `sue.cfg` (0x125F6–0x12712) |
 | 0x12270 | `sound_memory_init` | | **[V]** | „MaxMemUsage : %s Bytes“, „ACHTUNG : wavs/midis und sonstige SFX …“ |
 | 0x110A0–0x118F0 | Sound-Glue (15 Funktionen) | | **[B]** | einziger Aufrufer der Soundbibliothek aus der Engine, siehe `engine/interfaces.md` §2 |
 | 0x295B0 | `sound_setup_dialog` | | **[B]** | „Select music card type“, `blaster=`, `mpuio=`; einziger Aufrufer 0x11140 |
@@ -73,6 +74,19 @@ Handler ohne Namen (68): Nummern 1–7, 9–11, 14, 15, 18–21, 23, 25, 27, 33,
 | 0x55497 | `free` | **[V]** | 1 Parameter, prüft NULL und Heap-Grenzen |
 | 0x553B4 | `malloc` | **[V]** | führt in die Heap-Erweiterung mit `lsl` (0x5887C) |
 | 0x59446 | `fpu_emulator_install` | **[B]** | `smsw`/`sidt`, wird nur ohne FPU aufgerufen (0x59416) → `SR_fpu_emulator_install` |
+| 0x57440 | `watcom_call_main` (SR-Alias) | **[B]** | Stackreserve aus `[0x911D8]`, ruft 0x59EBD, `main_(argc, argv)`, dann `exit` 0x54EF5 |
+| 0x57490 | `__InitRtns` → `watcom_init_rtns` | **[B]** | durchläuft die Tabelle 0x9180A–0x9184C (6 Byte: Flag, Priorität, Adresse) bis Priorität EAX |
+| 0x574DB | `__FiniRtns` | **[B]** | dasselbe für 0x9184C–0x9185E, aufgerufen aus `exit` (0x55333) |
+| 0x59416 | FPU-Prüfung | **[B]** | `fninit`/`fnstcw`; Emulator nur, wenn EBP (NO87) ≠ 0 oder keine FPU |
+| 0x5DA4D | Umgebung einlesen | **[B]** | Init-Routine, liest den Umgebungsblock über `fs:[0x911F1]` |
+| 0x5709A | `int386x`-Kern | **[B]** | springt in die Stub-Tabelle 0x57140 (`docs/recomp.md` §3.3) |
+| 0x5710C | `int386`-Kern | **[B]** | ebenso |
+| 0x57140 | Stub-Tabelle `int n; ret` | **[B]** | 256 × 3 Byte, im Port `bs_int_stubs` |
+
+Init-Routinen in 0x9180A (Priorität, Adresse) **[B]**: 32 0x5752A (`argv` anlegen), 32 0x593FB,
+1 0x56372, 2 0x596B5, 32 0x5975A, 32 0x58FEA, 32 0x592D2, 32 0x5DA4D, 32 0x5DB91, 10 0x5A1B5,
+3 0x603F0. Fini-Routinen in 0x9184C: 1 0x56377, 32 0x5DC08, 10 0x5A2A9. Zweck der einzelnen
+Routinen außer 0x5752A und 0x5DA4D: offen.
 
 Die übrigen 33 Runtime-Ziele der Engine (Liste in `engine/interfaces.md` §4) sind noch nicht
 bestimmt. Abgleich in Phase 2: Die Watcom-10.x-Quellen der C-Bibliothek sind nicht frei verfügbar.
@@ -85,4 +99,8 @@ Deshalb wird jede Funktion gegen das Verhalten im DOSBox-X-Orakel geprüft, bevo
 | 0x920FC | `command_table` | **[B]** | §1 |
 | 0x9251C | `error_buffer` | **[V]** | Ziel von `sprintf` vor `fatal_error` |
 | 0xAD414 / 0xAD418 | `_argc` / `_argv` | **[V]** | Argumente für `main_` |
-| 0x911C0 | Größe des Datensegments | **[V]** | Ergebnis von `lsl` + 1 (0x586E4) |
+| 0x911C0 | Größe des Datensegments | **[V]** | Ergebnis von `lsl` + 1 (0x586E4); vom Startcode mit ESP vorbelegt **[B]** |
+| 0x911BC–0x911F8 | Variablen des Watcom-Startcodes | **[B]** | Liste mit Belegung im Port: `docs/runtime.md` §3 |
+| 0x80000 | Anfang obj3 → `bs_obj3_base` | **[B]** | SR-Alias |
+| 0x3579A–0x357A5 | Variablen der Soundbibliothek **in obj1** | **[B]** | geschrieben bei 0x1116F, gelesen ab 0x3586E (`docs/recomp.md` §4.2) |
+| 0x80D0C | `"sue.cfg"` | **[B]** | Schlüssel ab 0x80D14 |

@@ -26,20 +26,21 @@ Lies zuerst PLAN.md (Datei heißt `PLAN.MD`), dort stehen Ziel, Phasen und Arbei
   Builds unter `~/src/SR-build-{ORIG,X64,LLASM}`, Ausgaben unter `~/dumps/BazookaSue_re/sr/`.
 - Entschieden: Backend **x64** (NASM 3.02 vorhanden), SR als **Submodul** `external/SR` (ac690dd).
   Nach dem Klonen: `git submodule update --init`.
-- **Phase 1 ist abgeschlossen (2026-11-07), Rückfrage beim Nutzer steht aus.**
+- **Phase 1 ist abgeschlossen (2026-11-07).**
   - 1.1 `__watcall` in Ghidra (`docs/engine/calling_convention.md`), Bereiche Engine 0x10000 | Setup 0x293C0 |
     Bibl 0x2E397 | Runtime 0x54ED2 (`docs/engine/regions.md`).
-  - 1.2/1.3 SR übersetzt vollständig, NASM assembliert, Probelink geht: `recomp/build-x64.sh <DEMO.EXE>`
-    → `build/recomp/DEMO.o`. Steuerdateien `recomp/x64/*.sci`, Doku `docs/recomp.md`. Engine 264/264
-    Funktionen übersetzt, Rest nachweislich unerreichbar. Schnittstelle zur Laufzeitschicht: 10 Symbole
-    (`x86_int`, `x86_in_*`/`x86_out_*`, `X86_InterruptFlag`, `SR_CheckTimer`, `SR_fpu_emulator_install`).
-  - 1.4 `docs/engine/interfaces.md`, `docs/symbols.md` (23 Skriptbefehle mit Namen belegt, Sound-Glue
-    0x110A0–0x118F0 als einzige Grenze Engine → Soundbibliothek).
-- Werkzeuge zur Rekompilierung: `tools/recomp/sr_coverage.py` (Abdeckung), `tools/recomp/classify_fixups.py`
-  (Fixup-Ziele vorsortieren). Ghidra-Hilfsscripts im Repo: `tools/exe/ghidra/{WatcallSetup,DecompStats,ExportXrefs}.java`.
-  Lokale Analyse-Ausgaben: `~/dumps/BazookaSue_re/` (`xrefs.tsv`, `decomp.tsv`, `sr/work/`).
-- **Nächster Schritt: Phase 2** (Laufzeitschicht C++20/SDL3), erst nach Rückfrage. Zuerst `main_`
-  starten können: Speicherabbild (obj3 + BSS + Stack), `x86_int` für DOS-Dateifunktionen, Stubs.
+  - 1.2/1.3 SR übersetzt vollständig, NASM assembliert: `recomp/build-x64.sh <DEMO.EXE>` → `build/recomp/DEMO.o`.
+    Steuerdateien `recomp/x64/*.sci`, Doku `docs/recomp.md`.
+  - 1.4 `docs/engine/interfaces.md`, `docs/symbols.md` (23 Skriptbefehle mit Namen, Sound-Glue 0x110A0–0x118F0).
+- **Phase 2 läuft** (freigegeben 2026-11-07, `docs/decisions.md` Nr. 7/8). Doku: `docs/runtime.md`.
+  - Bauen: `cmake -B build -DBS_DEMO_EXE=~/dumps/BazookaSue_extracted/DEMO.EXE && cmake --build build -j`
+  - Starten: `build/bazookasue ~/dumps/BazookaSue_extracted --save <Verzeichnis>` (`BS_TRACE=all` für Protokoll).
+    Für Tests ein Speicherverzeichnis im Scratchpad nehmen, nicht den SDL-Pref-Pfad.
+  - **Meilenstein „Start“ erreicht:** Init-Routinen, `sue.cfg`, MSCDEX, `CODE`/`DAT` öffnen, dann erste
+    VESA-Anfrage `4F00h` → sauberes Ende. Nicht umgesetzte Interrupts brechen mit Rücksprungadresse ab
+    (`gdb` zeigt `loc_XXXXX` = Original-Adresse).
+  - Nächster Meilenstein: **Grafik** (VESA 4F00h–4F07h → SDL3-Fenster), dann Timer/Interrupt-Handler,
+    Eingabe (Tastatur/Maus über SDL), CD-Audio. Offene Punkte: `docs/runtime.md` §7.
 - **Neu entdeckt:** `INTRO/DEMO.EXE` ist eine **andere** EXE (504 335 statt 519 547 Byte). Sie braucht
   eigene Steuerdateien (Meilenstein „Intro“).
 - DOSBox-X mit Debugger: `~/src/dosbox-x/src/dosbox-x` (aus einem Terminal starten), siehe `docs/toolchain.md` §6.3.
@@ -62,7 +63,7 @@ Lies zuerst PLAN.md (Datei heißt `PLAN.MD`), dort stehen Ziel, Phasen und Arbei
 # Offene Fragen
 
 Siehe `docs/inventory.md` §5, `docs/executable.md` §8, `docs/recomp.md` §5, `docs/engine/interfaces.md` §8.
-Für den Nutzer nach Phase 1: Wie geht es mit Phase 2 weiter (Reihenfolge, SDL3-Abhängigkeit, CMake-Gerüst)?
+Siehe auch `docs/runtime.md` §7.
 
 # Arbeitsumgebung
 

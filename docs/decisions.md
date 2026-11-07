@@ -33,3 +33,11 @@
    betroffen. 32 Bit (`OUT_X86`) wurde verworfen: Dafür fehlten die i686-Entwicklerpakete, `gcc -m32` linkt
    nicht.
 6. **SR als Git-Submodul** unter `external/SR`, fest auf Commit `ac690dd` (2026-08-27).
+
+## 2026-11-07 – Phase 2
+
+7. **Phase 2 freigegeben** in der vorgeschlagenen Reihenfolge: CMake-Gerüst, Speicherabbild, DOS-
+   Dateifunktionen in `x86_int`, `main_` bis zur ersten VESA-Anfrage (Meilenstein „Start“).
+8. **Laufzeitschicht in C++20** (wie PLAN), nicht in C wie bei Albion. Von Albion werden nur Ideen
+   übernommen, kein Code. Unverändert aus dem Submodul eingebunden sind nur die allgemeinen SR-Brücken
+   `asm_int.asm` und `asm_inout.asm` (MIT).

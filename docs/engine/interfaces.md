@@ -105,6 +105,10 @@ E = Engine, S = Setup, B = Bibliotheken, R = Runtime):
 | `int 31h` (DPMI) | 0000/0001 (Deskriptoren), 0008, 0100/0101 (DOS-Speicher), 0200/0201 (Real-Mode-Vektoren), 0205 (PM-Vektor), **0300 (Real-Mode-Interrupt simulieren)**, 0400 (Version), 0600/0601 (Speicher sperren/entsperren) | B, R |
 | `int 6` | 16 Stellen in den Gleitkomma-Divisionsroutinen der Runtime (Pentium-FDIV-Fehler-Behandlung **[V]**) | R |
 
+Beim Start beobachtet (Phase 2, `docs/runtime.md` §6) **[B]**: über DPMI 0300h auch `int 21h/6300h`
+(DBCS-Tabelle) und `int 2Fh` 160Ah (Windows-Version), 1500h/150Bh/150Ch/1510h (MSCDEX). Gerätebefehle
+über 1510h: 0Dh (öffnen), 03h (IOCTL-Eingabe). Dazu `int 21h` 2Ah/2Ch (Datum/Uhrzeit) in der Runtime.
+
 Kein `int 10h` und kein `int 33h` direkt: VESA (4F00–4F07) und Maus laufen über
 **DPMI 0300** (Real-Mode-Interrupt simulieren). Das muss `x86_int` in Phase 2 für `int 31h/0300` mit
 Ziel `10h`, `33h` und `2Fh` (MSCDEX) nachbilden.
