@@ -68,6 +68,10 @@ cd ..
 demo %1 %2 %3 %4 %5      ← das eigentliche Spiel
 ```
 
+Nicht zu verwechseln mit `DAT1/SUE.BAT` (32 Byte, 1998-05-18). Sie gehört zum Windows-Menü
+und enthält nur `cd ..` und `\install.exe`, startet also den Installer **[B]**. Das `SUE.BAT`,
+mit dem das Spiel gestartet wird, erzeugt erst der Installer (s. o.), und es ruft `demo` auf.
+
 Daraus folgt: **Das Intro läuft über dieselbe Engine mit eigenem `CODE`/`DAT`-Paar.** Es ist der
 kleinste vollständige Testfall für Phase 1 und 2. Der Installer kopiert für das Intro die
 `DEMO.EXE` aus dem Hauptverzeichnis, nicht `INTRO/DEMO.EXE`. Der Schalter `-fa` wird gesondert
