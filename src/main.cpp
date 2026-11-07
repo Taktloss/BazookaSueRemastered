@@ -1,0 +1,73 @@
+// Bazooka Sue Remastered: Einstieg.
+//
+// Aufruf: bazookasue <Spielverzeichnis> [--save <Verzeichnis>] [-- <Befehlszeile für das Spiel>]
+//   Spielverzeichnis: Ordner mit den Originaldaten (CODE, DAT, FLC, …), z. B. die entpackte CD.
+//   --save: Ordner für alles, was das Spiel schreibt (Standard: SDL-Pref-Pfad).
+//   --keys: Tasten, die das Spiel zuerst bekommt (vorläufig, bis die SDL-Eingabe steht).
+// Umgebung: BS_TRACE=int,dos,dpmi,port,mem|all
+#include <SDL3/SDL.h>
+
+#include <cstdio>
+#include <cstring>
+#include <filesystem>
+#include <string>
+
+#include "dos/install.h"
+#include "dos/vfs.h"
+#include "input/keyboard.h"
+#include "platform/log.h"
+#include "runtime/game_state.h"
+#include "runtime/memory.h"
+
+namespace {
+
+int usage() {
+    std::fputs("Aufruf: bazookasue <Spielverzeichnis> [--save <Verzeichnis>] [--keys <Tasten>] "
+               "[-- <Argumente>]\n",
+               stderr);
+    return 2;
+}
+
+}  // namespace
+
+int main(int argc, char **argv) {
+    using namespace bs;
+    log::init_from_env();
+
+    std::filesystem::path game_dir, save_dir;
+    game::StartParams params;
+    for (int i = 1; i < argc; ++i) {
+        if (std::strcmp(argv[i], "--save") == 0 && i + 1 < argc) {
+            save_dir = argv[++i];
+        } else if (std::strcmp(argv[i], "--keys") == 0 && i + 1 < argc) {
+            input::queue_keys(argv[++i]);
+        } else if (std::strcmp(argv[i], "--") == 0) {
+            for (++i; i < argc; ++i) {
+                if (!params.cmdline.empty()) params.cmdline += ' ';
+                params.cmdline += argv[i];
+            }
+        } else if (game_dir.empty()) {
+            game_dir = argv[i];
+        } else {
+            return usage();
+        }
+    }
+    if (game_dir.empty()) return usage();
+    if (!std::filesystem::is_directory(game_dir)) {
+        log::warn("Spielverzeichnis %s nicht gefunden", game_dir.c_str());
+        return 1;
+    }
+    if (save_dir.empty()) {
+        char *pref = SDL_GetPrefPath("BazookaSueRemastered", "BazookaSue");
+        if (pref == nullptr) log::fatal("SDL_GetPrefPath: %s", SDL_GetError());
+        save_dir = pref;
+        SDL_free(pref);
+    }
+
+    mem::init();
+    vfs::init(game_dir, save_dir);
+    install::ensure_config();
+    const int code = game::run(params);
+    log::info("Exit-Code %d", code);
+    return code;
+}

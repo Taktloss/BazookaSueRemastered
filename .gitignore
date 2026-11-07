@@ -29,3 +29,6 @@ __pycache__/
 
 # Eigene NASM-Includes für den SR-Ausgabecode (keine SR-Ausgabe)
 !/recomp/x64/*.inc
+
+# Eigener NASM-Code der Laufzeitschicht
+!/src/**/*.asm

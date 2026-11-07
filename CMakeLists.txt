@@ -1,0 +1,75 @@
+cmake_minimum_required(VERSION 3.25)
+project(BazookaSueRemastered LANGUAGES CXX ASM_NASM)
+
+# Der Port besteht aus zwei Teilen:
+#  1. dem Rekompilat von DEMO.EXE (SR, Backend x64). Es entsteht beim Build aus der EXE des Nutzers
+#     (BS_DEMO_EXE) und kommt nie ins Repo.
+#  2. der Laufzeitschicht in src/ (eigener Code, C++20 + SDL3).
+#
+# Das Rekompilat adressiert Code und Daten mit 32-Bit-Zeigern. Das Programm muss deshalb ohne PIE
+# unterhalb von 4 GiB gelinkt werden.
+
+set(BS_DEMO_EXE "" CACHE FILEPATH "Pfad zur DEMO.EXE aus dem eigenen Original")
+if(NOT BS_DEMO_EXE OR NOT EXISTS "${BS_DEMO_EXE}")
+    message(FATAL_ERROR "BS_DEMO_EXE muss auf die DEMO.EXE des Originals zeigen: "
+                        "cmake -B build -DBS_DEMO_EXE=/pfad/zu/DEMO.EXE")
+endif()
+
+if(NOT CMAKE_SYSTEM_PROCESSOR MATCHES "x86_64|AMD64")
+    message(FATAL_ERROR "Das x64-Rekompilat braucht eine x86-64-Plattform.")
+endif()
+
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+set(CMAKE_POSITION_INDEPENDENT_CODE OFF)
+set(CMAKE_ASM_NASM_OBJECT_FORMAT elf64)
+
+find_package(SDL3 REQUIRED CONFIG)
+
+# --- 1. Rekompilat --------------------------------------------------------------------------------
+set(BS_SR_SUPPORT "${CMAKE_SOURCE_DIR}/external/SR/SR/x64-support")
+set(BS_RECOMP_OBJ "${CMAKE_BINARY_DIR}/recomp/DEMO.o")
+file(GLOB BS_RECOMP_INPUTS CONFIGURE_DEPENDS
+    "${CMAKE_SOURCE_DIR}/recomp/*.sh" "${CMAKE_SOURCE_DIR}/recomp/*.py"
+    "${CMAKE_SOURCE_DIR}/recomp/SR.cfg" "${CMAKE_SOURCE_DIR}/recomp/x64/*")
+add_custom_command(
+    OUTPUT "${BS_RECOMP_OBJ}"
+    COMMAND ${CMAKE_COMMAND} -E env "BS_BUILD_DIR=${CMAKE_BINARY_DIR}"
+            sh "${CMAKE_SOURCE_DIR}/recomp/build-x64.sh" "${BS_DEMO_EXE}"
+    DEPENDS ${BS_RECOMP_INPUTS} "${BS_DEMO_EXE}"
+    COMMENT "Rekompiliere DEMO.EXE mit SR"
+    VERBATIM)
+add_custom_target(recomp DEPENDS "${BS_RECOMP_OBJ}")
+set_source_files_properties("${BS_RECOMP_OBJ}" PROPERTIES EXTERNAL_OBJECT TRUE GENERATED TRUE)
+
+# --- 2. Laufzeitschicht ---------------------------------------------------------------------------
+add_executable(bazookasue
+    src/main.cpp
+    src/runtime/bridge.asm
+    src/runtime/int_stubs.asm
+    src/runtime/memory.cpp
+    src/runtime/interrupts.cpp
+    src/runtime/game_state.cpp
+    src/runtime/realmode.cpp
+    src/cdaudio/mscdex.cpp
+    src/dos/install.cpp
+    src/dos/int21.cpp
+    src/dos/dpmi.cpp
+    src/dos/vfs.cpp
+    src/input/keyboard.cpp
+    src/platform/ports.cpp
+    src/platform/log.cpp
+    # Allgemeine Brücken von SR (MIT, unverändert aus dem Submodul): int n und in/out.
+    "${BS_SR_SUPPORT}/asm_int.asm"
+    "${BS_SR_SUPPORT}/asm_inout.asm"
+    "${BS_RECOMP_OBJ}")
+add_dependencies(bazookasue recomp)
+
+target_include_directories(bazookasue PRIVATE src)
+set_property(TARGET bazookasue APPEND PROPERTY INCLUDE_DIRECTORIES "${BS_SR_SUPPORT}")
+target_compile_options(bazookasue PRIVATE
+    $<$<COMPILE_LANGUAGE:CXX>:-Wall -Wextra -fno-pie>)
+# cseg01 ist beschreibbar (recomp/build-x64.sh), das ergibt ein RWX-Segment.
+target_link_options(bazookasue PRIVATE -no-pie -Wl,--no-warn-rwx-segments)
+target_link_libraries(bazookasue PRIVATE SDL3::SDL3)

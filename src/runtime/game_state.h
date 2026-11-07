@@ -1,0 +1,21 @@
+// Start des Rekompilats: Variablen des Watcom-Startcodes setzen, __InitRtns und main_ aufrufen.
+#pragma once
+
+#include <string>
+#include <vector>
+
+namespace bs::game {
+
+struct StartParams {
+    std::string program_path = "C:\\DEMO.EXE";  // argv[0], DOS-Schreibweise
+    std::string cmdline;                         // Befehlszeile ohne Programmnamen
+    std::vector<std::string> environment = {"PATH=C:\\", "COMSPEC=C:\\COMMAND.COM"};
+};
+
+// Läuft, bis das Spiel int 21h/4Ch aufruft. Rückgabe: Exit-Code des Spiels.
+int run(const StartParams &params);
+
+// Von int 21h/4Ch aufgerufen.
+[[noreturn]] void exit_game(int code);
+
+}  // namespace bs::game
