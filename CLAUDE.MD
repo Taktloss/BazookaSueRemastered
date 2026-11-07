@@ -8,11 +8,11 @@ Lies zuerst PLAN.md (Datei heißt `PLAN.MD`), dort stehen Ziel, Phasen und Arbei
 - **Phase 0, Schritt 2 (Executable): erledigt** → `docs/executable.md`.
   Tool: `python3 tools/exe/le_info.py ~/dumps/BazookaSue_extracted/DEMO.EXE`
 - **Phase 0, Schritt 3 (Toolchain): erledigt** → `docs/toolchain.md` §6 (Installationsstand).
-  DOSBox-X (Flatpak) hat **keinen** Debugger; rizin 0.7.4 und gdb 17.2 sind vorhanden.
+  Die Flatpak-Version von DOSBox-X hat keinen Debugger; ein eigener Build mit Debugger liegt unter `~/src/dosbox-x`.
 - **Phase 0, Schritt 4 (statische Rekompilierung): Bewertung erledigt** → `docs/static_recompilation.md`.
-  Empfehlung: Neubau als Hauptweg, einzelne Original-Funktionen als Testorakel (Option C).
+  (Die damalige Empfehlung „Neubau“ ist überholt, siehe `docs/decisions.md`.)
 - LE → ELF für Ghidra: `sh tools/exe/ghidra/import_demo.sh` (Ghidra-Projekt und ELF liegen in
-  `~/dumps/BazookaSue_re/`, nicht im Repo). Ghidra findet 1173 Funktionen; eine Watcom-Aufrufkonvention fehlt noch.
+  `~/dumps/BazookaSue_re/`, nicht im Repo). Ghidra findet 1173 Funktionen, `__watcall` wird automatisch eingerichtet.
 - Nebenaufgabe auf Wunsch des Nutzers: gestrichene Inhalte → `docs/cut_content.md`
   (Tool: `python3 tools/cutcontent/find_unreferenced.py ~/dumps/BazookaSue_extracted`).
   Nach Phase 1 und 2 nachziehen: DAT-Grafiken, toter Skriptcode, CHEAT-Skript, ITEMS.PCX.
@@ -26,12 +26,22 @@ Lies zuerst PLAN.md (Datei heißt `PLAN.MD`), dort stehen Ziel, Phasen und Arbei
   Builds unter `~/src/SR-build-{ORIG,X64,LLASM}`, Ausgaben unter `~/dumps/BazookaSue_re/sr/`.
 - Entschieden: Backend **x64** (NASM 3.02 vorhanden), SR als **Submodul** `external/SR` (ac690dd).
   Nach dem Klonen: `git submodule update --init`.
-- **Phase 1, Schritt 1: erledigt.** `__watcall` in Ghidra (`docs/engine/calling_convention.md`, `unaff_`-Funktionen
-  222 → 78, Engine 38 → 9) und Bereichsgrenzen Engine 0x10000 | Setup 0x293C0 | Bibl 0x2E397 | Runtime 0x54ED2
-  (`docs/engine/regions.md`). `import_demo.sh` richtet die Konvention automatisch ein.
-- **Nächster Schritt: Phase 1, Schritt 2** – SR-.sci-Dateien. Beginn mit dem SR-x64-Abbruch bei obj1+0x46049
-  (Runtime) und den 1375 nicht eingeordneten Fixup-Zielen.
-  Danach die `.sci`-Dateien (Arbeitsverzeichnis für SR-Läufe: `~/dumps/BazookaSue_re/sr/x64`).
+- **Phase 1 ist abgeschlossen (2026-11-07), Rückfrage beim Nutzer steht aus.**
+  - 1.1 `__watcall` in Ghidra (`docs/engine/calling_convention.md`), Bereiche Engine 0x10000 | Setup 0x293C0 |
+    Bibl 0x2E397 | Runtime 0x54ED2 (`docs/engine/regions.md`).
+  - 1.2/1.3 SR übersetzt vollständig, NASM assembliert, Probelink geht: `recomp/build-x64.sh <DEMO.EXE>`
+    → `build/recomp/DEMO.o`. Steuerdateien `recomp/x64/*.sci`, Doku `docs/recomp.md`. Engine 264/264
+    Funktionen übersetzt, Rest nachweislich unerreichbar. Schnittstelle zur Laufzeitschicht: 10 Symbole
+    (`x86_int`, `x86_in_*`/`x86_out_*`, `X86_InterruptFlag`, `SR_CheckTimer`, `SR_fpu_emulator_install`).
+  - 1.4 `docs/engine/interfaces.md`, `docs/symbols.md` (23 Skriptbefehle mit Namen belegt, Sound-Glue
+    0x110A0–0x118F0 als einzige Grenze Engine → Soundbibliothek).
+- Werkzeuge zur Rekompilierung: `tools/recomp/sr_coverage.py` (Abdeckung), `tools/recomp/classify_fixups.py`
+  (Fixup-Ziele vorsortieren). Ghidra-Hilfsscripts im Repo: `tools/exe/ghidra/{WatcallSetup,DecompStats,ExportXrefs}.java`.
+  Lokale Analyse-Ausgaben: `~/dumps/BazookaSue_re/` (`xrefs.tsv`, `decomp.tsv`, `sr/work/`).
+- **Nächster Schritt: Phase 2** (Laufzeitschicht C++20/SDL3), erst nach Rückfrage. Zuerst `main_`
+  starten können: Speicherabbild (obj3 + BSS + Stack), `x86_int` für DOS-Dateifunktionen, Stubs.
+- **Neu entdeckt:** `INTRO/DEMO.EXE` ist eine **andere** EXE (504 335 statt 519 547 Byte). Sie braucht
+  eigene Steuerdateien (Meilenstein „Intro“).
 - DOSBox-X mit Debugger: `~/src/dosbox-x/src/dosbox-x` (aus einem Terminal starten), siehe `docs/toolchain.md` §6.3.
 
 # Wichtige Fakten (Details und Belege in docs/inventory.md)
@@ -40,7 +50,7 @@ Lies zuerst PLAN.md (Datei heißt `PLAN.MD`), dort stehen Ziel, Phasen und Arbei
   Danach folgt vermutlich eine CD-DA-Spur (≈ 8 min).
 - Es ist eine **Compilation-CD**: Bazooka Sue + SeaFight (TriNodE) + Windows-Menü.
   Relevant sind nur `CODE`, `DAT`, `DEMO.EXE`, `FLC/`, `INV/`, `MIDI/`, `PATCH/`, `WAV/`, `INTRO/`.
-- Die Spiel-EXE heißt `DEMO.EXE`. Das Intro läuft über dieselbe Engine mit `INTRO/CODE` + `INTRO/DAT`.
+- Die Spiel-EXE heißt `DEMO.EXE`. Das Intro hat eine eigene `INTRO/DEMO.EXE` (andere Größe) mit `INTRO/CODE` + `INTRO/DAT`.
 - `DEMO.EXE` = LE + DOS/4GW 1.97, Watcom C/C++32 10.x, ohne Symbole und Debug-Info.
   Engine: „Black Box Engine (c) 1996 Ralf Wienand“ (eigene Skript-VM, kein SCUMM).
 - Hardware: VESA per DPMI (4F00–4F07, Modusnummer noch offen), Junglevision Sound Drive +
@@ -51,7 +61,8 @@ Lies zuerst PLAN.md (Datei heißt `PLAN.MD`), dort stehen Ziel, Phasen und Arbei
 
 # Offene Fragen
 
-Siehe `docs/inventory.md` §5 und `docs/executable.md` §8.
+Siehe `docs/inventory.md` §5, `docs/executable.md` §8, `docs/recomp.md` §5, `docs/engine/interfaces.md` §8.
+Für den Nutzer nach Phase 1: Wie geht es mit Phase 2 weiter (Reihenfolge, SDL3-Abhängigkeit, CMake-Gerüst)?
 
 # Arbeitsumgebung
 
