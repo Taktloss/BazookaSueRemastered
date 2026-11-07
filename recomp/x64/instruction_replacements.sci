@@ -85,3 +85,5 @@ loc_5963C,3,xor ecx, ecx ; Runtime: "mov ecx, cr0" (FPU-Bits EM/MP) – im Port 
 loc_5964C,3,; Runtime: "mov cr0, ecx" entfällt
 loc_5D9C5,3,xor eax, eax ; Runtime: "mov eax, cr0" (FPU-Bit EM) – im Port ohne Bedeutung, Flags werden vom folgenden and gesetzt
 loc_5D9CA,3,; Runtime: "mov cr0, eax" entfällt
+loc_5709A,10,mov eax, [esi*4+bs_int_stubs]
+loc_57111,10,mov eax, [eax*4+bs_int_stubs]

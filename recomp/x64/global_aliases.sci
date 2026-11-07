@@ -1,1 +1,4 @@
 loc_10010,main_
+loc_57440,watcom_call_main
+loc_57490,watcom_init_rtns
+loc_80000,bs_obj3_base
