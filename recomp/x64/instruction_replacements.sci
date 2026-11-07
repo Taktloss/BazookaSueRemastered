@@ -1,0 +1,79 @@
+loc_56047,2,jmp loc_5604B ; Watcom-Runtime: "test ax, 0CF89h" (4 Byte) überspringt im Durchfall "mov edi, ecx" (loc_56049, Sprungziel mitten im Befehl); Flags werden danach nicht gelesen
+loc_5607C,2,jmp loc_56080 ; wie oben, zweite Stelle derselben Funktion (Sprungziel loc_5607E)
+loc_5A18E,2,jmp loc_5A192 ; wie oben, andere Funktion (Sprungziel loc_5A190)
+loc_5603C,2,jecxz loc_56049 ; SR-x64 kennt jecxz nicht; nativ übernommen
+loc_56071,2,jecxz loc_5607E ; wie oben
+loc_5A183,2,jecxz loc_5A190 ; wie oben
+loc_3651C,2,jno loc_36534 ; Soundmischer: Sättigung bei 16-Bit-Überlauf, SR-x64 kennt jno nicht; Flags stammen nativ vom vorangehenden add
+loc_365C4,2,jno loc_365DC ; Soundmischer: Sättigung bei 16-Bit-Überlauf, SR-x64 kennt jno nicht; Flags stammen nativ vom vorangehenden add
+loc_365E7,2,jno loc_365FF ; Soundmischer: Sättigung bei 16-Bit-Überlauf, SR-x64 kennt jno nicht; Flags stammen nativ vom vorangehenden add
+loc_3661A,2,jno loc_36632 ; Soundmischer: Sättigung bei 16-Bit-Überlauf, SR-x64 kennt jno nicht; Flags stammen nativ vom vorangehenden add
+loc_36636,2,jno loc_36650 ; Soundmischer: Sättigung bei 16-Bit-Überlauf, SR-x64 kennt jno nicht; Flags stammen nativ vom vorangehenden add
+loc_36692,2,jno loc_366AA ; Soundmischer: Sättigung bei 16-Bit-Überlauf, SR-x64 kennt jno nicht; Flags stammen nativ vom vorangehenden add
+loc_366BD,2,jno loc_366D5 ; Soundmischer: Sättigung bei 16-Bit-Überlauf, SR-x64 kennt jno nicht; Flags stammen nativ vom vorangehenden add
+loc_36759,2,jno loc_36771 ; Soundmischer: Sättigung bei 16-Bit-Überlauf, SR-x64 kennt jno nicht; Flags stammen nativ vom vorangehenden add
+loc_36781,2,jno loc_36799 ; Soundmischer: Sättigung bei 16-Bit-Überlauf, SR-x64 kennt jno nicht; Flags stammen nativ vom vorangehenden add
+loc_367DF,2,jno loc_367F7 ; Soundmischer: Sättigung bei 16-Bit-Überlauf, SR-x64 kennt jno nicht; Flags stammen nativ vom vorangehenden add
+loc_36891,2,jno loc_368A9 ; Soundmischer: Sättigung bei 16-Bit-Überlauf, SR-x64 kennt jno nicht; Flags stammen nativ vom vorangehenden add
+loc_368B4,2,jno loc_368CC ; Soundmischer: Sättigung bei 16-Bit-Überlauf, SR-x64 kennt jno nicht; Flags stammen nativ vom vorangehenden add
+loc_368E1,2,jno loc_368F9 ; Soundmischer: Sättigung bei 16-Bit-Überlauf, SR-x64 kennt jno nicht; Flags stammen nativ vom vorangehenden add
+loc_368FF,2,jno loc_36917 ; Soundmischer: Sättigung bei 16-Bit-Überlauf, SR-x64 kennt jno nicht; Flags stammen nativ vom vorangehenden add
+loc_3695E,2,jno loc_36976 ; Soundmischer: Sättigung bei 16-Bit-Überlauf, SR-x64 kennt jno nicht; Flags stammen nativ vom vorangehenden add
+loc_36988,2,jno loc_369A0 ; Soundmischer: Sättigung bei 16-Bit-Überlauf, SR-x64 kennt jno nicht; Flags stammen nativ vom vorangehenden add
+loc_36A29,2,jno loc_36A41 ; Soundmischer: Sättigung bei 16-Bit-Überlauf, SR-x64 kennt jno nicht; Flags stammen nativ vom vorangehenden add
+loc_36A51,2,jno loc_36A69 ; Soundmischer: Sättigung bei 16-Bit-Überlauf, SR-x64 kennt jno nicht; Flags stammen nativ vom vorangehenden add
+loc_4BA1D,2,POPFW ; popfw (16 Bit), SR-x64 kennt nur popfd; Makro aus der x64-Hilfsdatei
+loc_4BB36,2,POPFW ; popfw (16 Bit), SR-x64 kennt nur popfd; Makro aus der x64-Hilfsdatei
+loc_4BB6B,2,POPFW ; popfw (16 Bit), SR-x64 kennt nur popfd; Makro aus der x64-Hilfsdatei
+loc_4BB92,2,POPFW ; popfw (16 Bit), SR-x64 kennt nur popfd; Makro aus der x64-Hilfsdatei
+loc_4BBB5,2,POPFW ; popfw (16 Bit), SR-x64 kennt nur popfd; Makro aus der x64-Hilfsdatei
+loc_4BBF4,2,POPFW ; popfw (16 Bit), SR-x64 kennt nur popfd; Makro aus der x64-Hilfsdatei
+loc_4BEAB,2,POPFW ; popfw (16 Bit), SR-x64 kennt nur popfd; Makro aus der x64-Hilfsdatei
+loc_4BF14,2,POPFW ; popfw (16 Bit), SR-x64 kennt nur popfd; Makro aus der x64-Hilfsdatei
+loc_4BF2E,2,POPFW ; popfw (16 Bit), SR-x64 kennt nur popfd; Makro aus der x64-Hilfsdatei
+loc_4C066,2,POPFW ; popfw (16 Bit), SR-x64 kennt nur popfd; Makro aus der x64-Hilfsdatei
+loc_4C219,2,POPFW ; popfw (16 Bit), SR-x64 kennt nur popfd; Makro aus der x64-Hilfsdatei
+loc_4C502,2,POPFW ; popfw (16 Bit), SR-x64 kennt nur popfd; Makro aus der x64-Hilfsdatei
+loc_4DC02,2,POPFW ; popfw (16 Bit), SR-x64 kennt nur popfd; Makro aus der x64-Hilfsdatei
+loc_4E1CF,2,POPFW ; popfw (16 Bit), SR-x64 kennt nur popfd; Makro aus der x64-Hilfsdatei
+loc_4F7DB,2,POPFW ; popfw (16 Bit), SR-x64 kennt nur popfd; Makro aus der x64-Hilfsdatei
+loc_528FC,2,POPFW ; popfw (16 Bit), SR-x64 kennt nur popfd; Makro aus der x64-Hilfsdatei
+loc_52EB8,2,POPFW ; popfw (16 Bit), SR-x64 kennt nur popfd; Makro aus der x64-Hilfsdatei
+loc_54611,2,POPFW ; popfw (16 Bit), SR-x64 kennt nur popfd; Makro aus der x64-Hilfsdatei
+loc_5476E,2,POPFW ; popfw (16 Bit), SR-x64 kennt nur popfd; Makro aus der x64-Hilfsdatei
+loc_547B7,2,POPFW ; popfw (16 Bit), SR-x64 kennt nur popfd; Makro aus der x64-Hilfsdatei
+loc_290F2,7,; ISR: Weiterleitung an den alten Interrupt-Handler (pushfd + call far) entfällt, das übernimmt die Laufzeitschicht [V]
+loc_2E881,7,; ISR: Weiterleitung an den alten Interrupt-Handler (pushfd + call far) entfällt, das übernimmt die Laufzeitschicht [V]
+loc_36CA9,7,; ISR: Weiterleitung an den alten Interrupt-Handler (pushfd + call far) entfällt, das übernimmt die Laufzeitschicht [V]
+loc_3DD3B,7,; ISR: Weiterleitung an den alten Interrupt-Handler (pushfd + call far) entfällt, das übernimmt die Laufzeitschicht [V]
+loc_2912D,1,RET ; ISR: iretd -> RET, die Laufzeitschicht ruft den Handler als normale Funktion auf [V]
+loc_2E8EC,5,RET|{DATA:loc_2E8ED-loc_2E8F1} ; ISR: iretd -> RET, die Laufzeitschicht ruft den Handler als normale Funktion auf [V]; dahinter 4 Byte Daten (Zähler), danach folgt der nächste Handler
+loc_3598B,9,RET|{DATA:loc_3598C-loc_35994} ; ISR: iretd -> RET, die Laufzeitschicht ruft den Handler als normale Funktion auf [V]; dahinter 8 Byte Tabelle (DMA-Seitenregister-Ports [V])
+loc_36CB3,5,RET|{DATA:loc_36CB4-loc_36CB8} ; ISR: iretd -> RET, die Laufzeitschicht ruft den Handler als normale Funktion auf [V]; dahinter 4 Byte Daten (Zähler), danach folgt der nächste Handler
+loc_3DD45,1,RET ; ISR: iretd -> RET, die Laufzeitschicht ruft den Handler als normale Funktion auf [V]
+loc_46E0C,1,RET ; ISR: iretd -> RET, die Laufzeitschicht ruft den Handler als normale Funktion auf [V]
+loc_4F883,1,RET ; ISR: iretd -> RET, die Laufzeitschicht ruft den Handler als normale Funktion auf [V]
+loc_5AA1C,1,RET ; ISR: iretd -> RET, die Laufzeitschicht ruft den Handler als normale Funktion auf [V]
+loc_5AA8E,1,RET ; ISR: iretd -> RET, die Laufzeitschicht ruft den Handler als normale Funktion auf [V]
+loc_586E0,3,mov eax, 0FFFFFFFEh ; Runtime: lsl eax, ds (Limit des Datensegments); flaches Speichermodell -> 4 GiB [V]
+loc_588F7,3,mov eax, 0FFFFFFFEh ; wie oben
+loc_5615D,2,ftst ; x87 nativ (SR-x64 kennt ftst nicht)
+loc_5F4E6,2,ftst ; x87 nativ (SR-x64 kennt ftst nicht)
+loc_2E855,4,mov ax, ds ; Selektor des Datensegments (sel16-Fixup); im flachen Modell ohne Bedeutung
+loc_2E8C4,4,mov ax, ds ; Selektor des Datensegments (sel16-Fixup); im flachen Modell ohne Bedeutung
+loc_2E8F3,4,mov ax, ds ; Selektor des Datensegments (sel16-Fixup); im flachen Modell ohne Bedeutung
+loc_2E972,4,mov ax, ds ; Selektor des Datensegments (sel16-Fixup); im flachen Modell ohne Bedeutung
+loc_35827,4,mov ax, ds ; Selektor des Datensegments (sel16-Fixup); im flachen Modell ohne Bedeutung
+loc_36AF2,4,mov ax, ds ; Selektor des Datensegments (sel16-Fixup); im flachen Modell ohne Bedeutung
+loc_36BF9,4,mov ax, ds ; Selektor des Datensegments (sel16-Fixup); im flachen Modell ohne Bedeutung
+loc_36C5E,4,mov ax, ds ; Selektor des Datensegments (sel16-Fixup); im flachen Modell ohne Bedeutung
+loc_36CBA,4,mov ax, ds ; Selektor des Datensegments (sel16-Fixup); im flachen Modell ohne Bedeutung
+loc_3DCD6,4,mov ax, ds ; Selektor des Datensegments (sel16-Fixup); im flachen Modell ohne Bedeutung
+loc_3DD49,4,mov ax, ds ; Selektor des Datensegments (sel16-Fixup); im flachen Modell ohne Bedeutung
+loc_3DE01,4,mov ax, ds ; Selektor des Datensegments (sel16-Fixup); im flachen Modell ohne Bedeutung
+loc_46DC8,4,mov ax, ds ; Selektor des Datensegments (sel16-Fixup); im flachen Modell ohne Bedeutung
+loc_5AA69,1,RET ; ISR: iretd -> RET, die Laufzeitschicht ruft den Handler als normale Funktion auf [V] (von Ghidra nicht als Code erkannt)
+loc_5FB7B,181,mov edi, loc_5FB80|RET|{DATA:loc_5FB80-loc_5FC30} ; Runtime: "call loc_5FC30" (pop edi; ret) liefert die Adresse der dahinter stehenden Tabelle (Zehnerpotenzen); ersetzt durch direktes Laden
+loc_5DD89,1,RET ; ISR (DOS/4GW Strg+C/kritischer Fehler): iretd -> RET [V]
+loc_5FB4A,2,movzx r8d, al|imul r8d, r8d, 205|shr r8d, 11|imul r9d, r8d, 10|sub al, r9b|shl r8d, 8|and eax, 0FFFF00FFh|or eax, r8d ; Runtime (Zahl -> Text): aam 0Ah gibt es im 64-Bit-Modus nicht; AH = AL / 10, AL = AL % 10 (x*205>>11 exakt für x <= 255); Flags danach ungenutzt
+loc_5FB4F,2,movzx r8d, al|imul r8d, r8d, 205|shr r8d, 11|imul r9d, r8d, 10|sub al, r9b|shl r8d, 8|and eax, 0FFFF00FFh|or eax, r8d ; Runtime (Zahl -> Text): aam 0Ah gibt es im 64-Bit-Modus nicht; AH = AL / 10, AL = AL % 10 (x*205>>11 exakt für x <= 255); Flags danach ungenutzt
