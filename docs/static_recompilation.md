@@ -197,3 +197,40 @@ Zur Entscheidung durch den Nutzer:
   (Phase 2/3.6).
 - 352 Fixup-Stellen bzw. ca. 26 KB in obj1 sind noch nicht klassifiziert. Ghidras „Aggressive Instruction
   Finder“ wurde nicht eingesetzt.
+
+## 6. Entscheidung und Machbarkeitstest mit SR (2026-11-07)
+
+**Entscheidung des Nutzers:** vollständige statische Rekompilierung, später Funktionen schrittweise durch
+eigenen Code ersetzen (swars-Modell). Der Nutzer bringt seine Originaldateien einschließlich `DEMO.EXE`
+selbst mit (siehe `decisions.md`).
+
+**Test mit SR** (M-HT/SR, Commit ac690dd vom 2026-08-27, MIT-Lizenz laut README; geklont nach `~/src/SR`,
+gebaut mit gcc 16 ohne scons, je eine Variante pro Ausgabetyp unter `~/src/SR-build-{ORIG,X64,LLASM}`;
+alle Ausgaben unter `~/dumps/BazookaSue_re/sr/`, nicht im Repo):
+
+| Lauf | Ergebnis | Beleg |
+|---|---|---|
+| `OUT_ORIG` (nur Laden + Disassembly + Fixups) | **läuft durch**: „Sections in file: 3“, Exit 0, in 0,13 s | `orig/err.log` **[B]** |
+| `OUT_X64` ohne spielspezifische `.sci`-Dateien | Abbruch in „Full disassembly“: `Error: output not found - 0 - 0x46049` (Objekt 1 + 0x46049, im Watcom-Runtime-Bereich laut §1.3), Exit 6 | `x64/err.log` **[B]** |
+| `--list_invalid_code_fixups` | 1375 Fixup-Ziele, die SR noch nicht als Code einordnen kann | `x64/invalid_fixups.txt` **[B]** |
+
+Bewertung:
+
+- **SR kann `DEMO.EXE` laden und verarbeiten** (LE-Loader, Fixups) **[B]**. Für eine vollständige
+  Übersetzung fehlen, wie erwartet, die spielspezifischen Steuerdateien. Bei Albion sind das 861 Zeilen
+  in 8 `.sci`-Dateien: Code/Daten-Klassifikation der Fixups, externe Prozeduren (Runtime- und
+  Sound-Funktionen, die durch eigene ersetzt werden), Befehlsersetzungen (z. B. VESA-Aufrufe), `noret`-
+  und 16-Bit-Bereiche **[B]**. Diese Dateien sind eigene Arbeit und gehören ins Repo.
+- **Ausgabe-Backends:** `x64` (NASM-Assembler → ELF64/Win64; braucht **NASM**, das nicht installiert
+  ist) oder `llasm` (eigenes Zwischenformat → LLVM-IR → mit dem vorhandenen Clang 22 übersetzbar). Beide
+  laufen auf Linux und Windows x64 **[B]** (README).
+- **Laufzeitschicht:** Bei Albion schreibt SR sie in C mit SDL2 + SDL_mixer (`games/Albion/SR-Main`,
+  ca. 80 Dateien) **[B]**. Für uns wird sie eigenständig in C++20 mit SDL3 geschrieben (PLAN-Vorgabe). Die
+  MIT-lizenzierte Albion-Schicht dient dabei als Vorlage für bewährte Lösungen (32-Bit-Zeiger im
+  x64-Prozess, DOS/DPMI-Emulation auf Funktionsebene), mit Quellenangabe.
+- **Fazit: SR ist als Rekompilierer geeignet.** Ein eigener Rekompilierer ist nicht nötig. Nächster Schritt
+  ist das Erstellen der `.sci`-Dateien, angefangen bei der Watcom-Runtime (Ersatz per
+  `external_procedures.sci`).
+
+Offene Entscheidungen: Backend `x64` (NASM nachinstallieren) oder `llasm` (keine neuen Pakete). Und SR als
+Git-Submodul im Repo oder nur als dokumentierte externe Build-Abhängigkeit.
