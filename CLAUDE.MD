@@ -25,7 +25,10 @@ Siehe `docs/inventory.md`, Abschnitt 5.
 
 # Arbeitsumgebung
 
-- Für Analysen ein entpacktes ISO außerhalb des Repos verwenden (z. B. Scratchpad).
-  Niemals Spieldaten ins Repo legen; `.gitignore` deckt die üblichen Pfade ab.
+- Entpackte CD-Daten: `~/dumps/BazookaSue_extracted/` (Namen CP437 → UTF-8, z. B. `WAV/067/TÜR.WAV`;
+  die rohen Namensbytes stehen in `_names_cp437.tsv`). Neu erzeugen mit
+  `python3 tools/inventory/bs_extract.py ~/dumps/BazookaSue.img ~/dumps/BazookaSue_extracted`
+  (bricht ab, wenn das Ziel nicht leer ist).
+- Niemals Spieldaten ins Repo legen; `.gitignore` deckt die üblichen Pfade ab.
 - Bisher verwendet: Python 3 (nur Standardbibliothek), `isoinfo`. Die Toolchain wird in Phase 0.3
   festgelegt.
