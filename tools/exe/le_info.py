@@ -7,26 +7,7 @@ Nur Metadaten, keine Code-Auszüge. Aufruf:
 import struct
 import sys
 
-LE_FIELDS = [  # (Offset, Name, Format) relativ zum LE-Header
-    (0x02, "byte_order", "B"), (0x03, "word_order", "B"), (0x04, "format_level", "I"),
-    (0x08, "cpu", "H"), (0x0A, "os", "H"), (0x0C, "module_version", "I"),
-    (0x10, "module_flags", "I"), (0x14, "num_pages", "I"),
-    (0x18, "eip_object", "I"), (0x1C, "eip", "I"), (0x20, "esp_object", "I"), (0x24, "esp", "I"),
-    (0x28, "page_size", "I"), (0x2C, "last_page_bytes", "I"),
-    (0x30, "fixup_section_size", "I"), (0x38, "loader_section_size", "I"),
-    (0x40, "object_table_off", "I"), (0x44, "num_objects", "I"), (0x48, "object_pagemap_off", "I"),
-    (0x50, "resource_table_off", "I"), (0x54, "num_resources", "I"),
-    (0x58, "resident_names_off", "I"), (0x5C, "entry_table_off", "I"),
-    (0x68, "fixup_page_table_off", "I"), (0x6C, "fixup_record_table_off", "I"),
-    (0x70, "import_module_table_off", "I"), (0x74, "num_import_modules", "I"),
-    (0x78, "import_proc_table_off", "I"),
-    (0x80, "data_pages_off_file", "I"), (0x84, "num_preload_pages", "I"),
-    (0x88, "nonresident_names_off_file", "I"), (0x8C, "nonresident_names_len", "I"),
-    (0x94, "auto_data_object", "I"), (0x98, "debug_info_off_file", "I"), (0x9C, "debug_info_len", "I"),
-    (0xA8, "heap_size", "I"),
-]
-OBJ_FLAGS = [(0x1, "R"), (0x2, "W"), (0x4, "X"), (0x8, "RES"), (0x10, "DISC"), (0x20, "SHR"),
-             (0x40, "PRELOAD"), (0x80, "INVALID"), (0x2000, "BIG/32"), (0x1000, "ALIAS16")]
+from lefile import LE_FIELDS, OBJ_FLAGS, SRC_TYPES, LEFile
 
 
 def names_table(d, off):
@@ -70,48 +51,24 @@ def main():
         print("Debug-Info: Offset 0x%X, Länge %d" % (h["debug_info_off_file"], h["debug_info_len"]))
     tail = d[-16:]
     print("Letzte 16 Byte : %s" % tail.hex(" "))
-    fixup_stats(d, lfanew, h)
+    fixup_stats(sys.argv[1])
 
 
-def fixup_stats(d, L, h):
-    """Zählt Fixup-Records nach Quelltyp, Ziel und Zielobjekt (LE-Format)."""
+def fixup_stats(path):
+    """Zählt Fixups nach Quelltyp, Ziel und Zielobjekt (Parser in lefile.py).
+    Gezählt werden eindeutige Stellen; Fixups über Seitengrenzen stehen zweimal in der Tabelle."""
     from collections import Counter
-    src_names = {0x0: "byte", 0x2: "sel16", 0x3: "far16:16", 0x5: "off16", 0x6: "far48", 0x7: "off32", 0x8: "rel32"}
-    fpt = L + h["fixup_page_table_off"]
-    frt = L + h["fixup_record_table_off"]
-    pages = [struct.unpack_from("<I", d, fpt + 4 * i)[0] for i in range(h["num_pages"] + 1)]
+    le = LEFile(path)
+    recs = le.fixups()
+    sites = le.fixup_sites()
     cnt, tgt_obj, targets = Counter(), Counter(), set()
-    for i in range(h["num_pages"]):
-        p, end = frt + pages[i], frt + pages[i + 1]
-        while p < end:
-            src, flg = d[p], d[p + 1]
-            p += 2
-            if src & 0x20:
-                nsrc = d[p]; p += 1; nofs = nsrc
-            else:
-                nofs = 1
-            p += 2 * (1 if not src & 0x20 else 0)  # einzelner Source-Offset
-            kind = flg & 3
-            if kind != 0:
-                cnt["nicht-intern(%d)" % kind] += 1
-                break  # Imports kommen hier nicht vor (0 Import-Module)
-            if flg & 0x40:
-                obj = struct.unpack_from("<H", d, p)[0]; p += 2
-            else:
-                obj = d[p]; p += 1
-            if (src & 0xF) == 2:
-                tofs = None
-            elif flg & 0x10:
-                tofs = struct.unpack_from("<I", d, p)[0]; p += 4
-            else:
-                tofs = struct.unpack_from("<H", d, p)[0]; p += 2
-            if src & 0x20:
-                p += 2 * nofs
-            cnt[src_names.get(src & 0xF, hex(src & 0xF))] += nofs
-            tgt_obj[obj] += nofs
-            if tofs is not None:
-                targets.add((obj, tofs))
-    print("\nFixups (intern) nach Quelltyp :", dict(cnt))
+    for f, _n in sites.values():
+        cnt[SRC_TYPES.get(f.src_type, (hex(f.src_type),))[0]] += 1
+        tgt_obj[f.tobj] += 1
+        if f.toff is not None:
+            targets.add((f.tobj, f.toff))
+    print("\nFixup-Einträge (Records × Source-Offsets): %d, eindeutige Stellen: %d" % (len(recs), len(sites)))
+    print("Fixups (intern) nach Quelltyp :", dict(cnt))
     print("Fixups nach Zielobjekt        :", dict(tgt_obj))
     print("verschiedene Ziele (obj,ofs)  :", len(targets))
     print("davon in Objekt 1 (Code)      :", sum(1 for o, _ in targets if o == 1))

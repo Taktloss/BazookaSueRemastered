@@ -38,8 +38,14 @@ fixup section 98 004 B, loader section 98 485 B, data pages ab Datei 0x1B400
 | 2 | 0x00070000 | 0x8A (138) | R X PRELOAD (16 Bit) | 82 | kleiner 16-Bit-Stub mit `int 1Fh`/`iret` und Far-Calls über eine Tabelle. Vermutlich Real-Mode- oder Interrupt-Callbacks des Sound-Treibers **[V]** |
 | 3 | 0x00080000 | 0x3D740 (251 712) | R W PRELOAD BIG(32) | 83–100 | Daten + BSS + Stack (ESP am Objektende) |
 
-Fixups (nur interne, keine Imports) **[B]**: 11 980 × 32-Bit-Offset und 13 × 16-Bit-Selektor.
-Ziel ist in 9771 Fällen Objekt 3, in 2211 Fällen Objekt 1 und in 11 Fällen Objekt 2. Es gibt
+Fixups (nur interne, keine Imports) **[B]**: 11 993 Einträge in der Tabelle, davon 11 980 × 32-Bit-Offset
+und 13 × 16-Bit-Selektor. Zwei 32-Bit-Fixups reichen über eine Seitengrenze und stehen deshalb in beiden
+Seiten (obj1+0x3AFFF und obj1+0x3BFFD, einmal mit Source-Offset 0xFFF bzw. 0xFFD, einmal mit −1 bzw. −3).
+Es bleiben also **11 978 verschiedene 32-Bit-Stellen**. Source-Listen (Flag 0x20) kommen nicht vor.
+Gezählt nach Einträgen ist das Ziel in 9771 Fällen Objekt 3, in 2211 Fällen Objekt 1 und in 11 Fällen
+Objekt 2. An allen 11 978 Stellen steht in der Datei bereits der Zieloffset relativ zum Zielobjekt.
+Der Loader addiert also nur die Objektbasis (`tools/exe/le2elf_verify.py`). rizin 0.7.4 (nativer
+LE-Loader) liefert dieselben 11 991 Stellen und Ziele. Es gibt
 2872 verschiedene Ziele, davon 1016 im Code. Das sind Sprungtabellen, Funktionszeiger und
 Callbacks, wichtig für die statische Analyse (§7).
 
