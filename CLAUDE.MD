@@ -20,7 +20,7 @@ Lies zuerst PLAN.md (Datei heißt `PLAN.MD`), dort stehen Ziel, Phasen und Arbei
   **Neuer Hauptweg: vollständige statische Rekompilierung.** Der Nutzer bringt seine Originaldateien
   einschließlich `DEMO.EXE` selbst mit. Das Rekompilat entsteht beim Nutzer und kommt nie ins Repo.
   Offen: SR (M-HT, MIT) als Werkzeug benutzen oder eigenen Rekompilierer schreiben; angepasster Phasenplan.
-- DOSBox-X mit Debugger wird gerade in `~/src/dosbox-x` gebaut (Log: `~/src/dbx_make.log`).
+- DOSBox-X mit Debugger: `~/src/dosbox-x/src/dosbox-x` (aus einem Terminal starten), siehe `docs/toolchain.md` §6.3.
 
 # Wichtige Fakten (Details und Belege in docs/inventory.md)
 
