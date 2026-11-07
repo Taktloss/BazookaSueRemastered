@@ -1,4 +1,4 @@
-# Rekompilierung mit SR (Phase 1.2)
+# Rekompilierung mit SR (Phase 1.2 und 1.3)
 
 Kennzeichnung: **[B]** = bestätigt (Beleg angegeben), **[V]** = Vermutung.
 Werkzeug: SR (M-HT) als Submodul `external/SR`, Commit `ac690dd`, Backend x64.
@@ -15,7 +15,11 @@ recomp/build-x64.sh <Pfad zu DEMO.EXE> [--nur-sr]
    `recomp/expand_sci.py` die Platzhalter `{DATA:loc_A-loc_B}` aus der EXE des Nutzers (§3.3).
 3. Ruft SR auf. Das Ergebnis `DEMO.asm` + `seg01.inc` … `seg03.inc` bleibt unter `build/` und wird
    nie eingecheckt.
-4. NASM: folgt in Phase 1.3.
+4. `recomp/compact_source.py` fasst gleiche `db`-Zeilen zusammen. Danach assembliert NASM
+   (`-felf64 -O1`). Die Include-Reihenfolge ist: Ausgabe, `recomp/x64/` (eigene `misc.inc`, `macros.inc`,
+   `extern.inc`), `external/SR/SR/x64-support/` (allgemeine SR-Makros). Zu weite kurze Sprünge
+   wandelt `repair_short_jumps.py` aus `SR-games/Albion` um, bis NASM fehlerfrei durchläuft.
+   Ergebnis: `build/recomp/DEMO.o`.
 
 Prüfwerkzeuge (`tools/recomp/`):
 - `sr_coverage.py` zählt, welche Ghidra-Funktionen SR als Code übersetzt hat.
@@ -106,7 +110,42 @@ Bisher nur `0x59446 → SR_fpu_emulator_install`: FPU-Emulator der Runtime (`sms
 ohne FPU aufgerufen und ist im Port nie nötig. Die Liste wächst in Phase 2/3, wenn Runtime und
 Sound-API durch eigene Funktionen ersetzt werden.
 
-## 4. Offene Punkte
+## 4. Assemblieren (Phase 1.3) **[B]**
+
+Durchlauf am 2026-11-07: SR ohne Fehler und Warnungen, NASM fehlerfrei im 3. Durchlauf (zwei Runden
+Sprungreparatur, 745 kurze Sprünge im ersten Durchlauf). Gesamtzeit unter 1 s ohne SR-Neubau.
+
+| Abschnitt | Größe | entspricht |
+|---|---:|---|
+| `cseg01` | 584 536 Byte | obj1 (Code, x64 übersetzt, original 330 055 Byte) |
+| `cseg02` | 138 Byte | obj2 (16-Bit-Helfer, als Daten) |
+| `dseg03` | 251 712 Byte | obj3 (Daten, = vsize 0x3D740) |
+
+Exportiert: `main_` (Einstieg), `stack_start`. Probeweise gelinkt mit Platzhaltern
+(`gcc -no-pie`): keine Fehler, keine Relocation-Überläufe.
+
+### 4.1 Schnittstelle zur Laufzeitschicht
+
+Der übersetzte Code braucht nur diese externen Symbole (`nm -u DEMO.o`):
+
+| Symbol | Herkunft | Aufgabe in Phase 2 |
+|---|---|---|
+| `x86_int` | SR (`asm_int.inc`) | alle Software-Interrupts: DOS `int 21h`, DPMI `int 31h`, Maus `int 33h`, `int 2Fh` (MSCDEX) … |
+| `x86_in_al_dx`, `x86_in_al_imm`, `x86_in_ax_dx` | SR (`asm_inout.inc`) | Port-Eingabe (Soundkarte, PIC, VGA-Status) |
+| `x86_out_dx_al`, `x86_out_dx_ax`, `x86_out_imm_al` | SR (`asm_inout.inc`) | Port-Ausgabe |
+| `X86_InterruptFlag` | SR (`asm_xti.inc`) | `cli`/`sti` |
+| `SR_CheckTimer` | `recomp/x64/macros.inc` | an Rückwärtssprüngen und Aufrufen: Timer-Ereignisse weitergeben |
+| `SR_fpu_emulator_install` | `external_procedures.sci` | nie aufgerufen (FPU vorhanden), Stub |
+
+Ersatzbefehle für NASM (zusätzlich zu §3.3):
+- `test ax`-Trick in je zwei Zeilen: Sprung + übersprungener Befehl mit Marke dahinter, weil SR für
+  Adressen ohne Verweis keine Marke anlegt und Sprungziele auch in ersetzte Bereiche verfolgt **[B]**
+  (Fehler `output not found` beim 4-Byte-Ersatz).
+- 0x2517B (Engine): `add ah, [esp+248h]`. `ah` ist zusammen mit der `r11d`-Adressierung (REX) nicht
+  kodierbar, deshalb Addition über `r8w`.
+- 4 × `mov cr0` in der FPU-Initialisierung der Runtime: Lesen ergibt 0, Schreiben entfällt.
+
+## 5. Offene Punkte
 
 - **Interrupt-Handler:** Welche Handler die Laufzeitschicht wann aufruft (Timer, Tastatur, Sound-IRQ, DMA),
   und ob die Stackumschaltung in den Handlern (`lss esp`) unter SR korrekt läuft. Gehört zu Phase 2.

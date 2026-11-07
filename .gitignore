@@ -26,3 +26,6 @@ DAT
 # Build
 /build/
 __pycache__/
+
+# Eigene NASM-Includes für den SR-Ausgabecode (keine SR-Ausgabe)
+!/recomp/x64/*.inc

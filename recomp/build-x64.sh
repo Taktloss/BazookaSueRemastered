@@ -47,8 +47,32 @@ if ! "$TOOL/SR.exe" DEMO.EXE DEMO.asm > sr_out.log 2> sr_err.log; then
     exit 1
 fi
 echo "SR fertig: $OUT/DEMO.asm"
-grep -c '^Warning' sr_err.log | sed 's/^/SR-Warnungen: /'
+grep -c '^Warning' sr_err.log | sed 's/^/SR-Warnungen: /' || true
 [ "$ONLY_SR" = "--nur-sr" ] && exit 0
 
-# 3. NASM (folgt in Phase 1.3)
-echo "NASM-Schritt noch nicht eingerichtet (Phase 1.3)" >&2
+# 3. NASM. Includes: zuerst eigene (recomp/x64: misc/macros/extern), dann die allgemeinen
+#    SR-Makros (external/SR/SR/x64-support). Kurze Sprünge, die nicht reichen, wandelt
+#    repair_short_jumps.py (aus SR-games, MIT) in lange um; dafür sind zwei Durchläufe nötig.
+python3 "$HERE/compact_source.py" "$OUT"
+REPAIR="$ROOT/external/SR/SR-games/Albion/SR/repair_short_jumps.py"
+nasm_run() {
+    nasm -felf64 -O1 -w+orphan-labels -w-number-overflow \
+        -i"$OUT/" -i"$HERE/x64/" -i"$SRC/x64-support/" DEMO.asm -o DEMO.o 2> a.a
+}
+for pass in 1 2 3; do
+    if nasm_run; then
+        echo "NASM fertig: $OUT/DEMO.o (Durchlauf $pass)"
+        rm -f a.a
+        exit 0
+    fi
+    if grep -q 'error: short jump is out of range' a.a && \
+       ! grep -v 'error: short jump is out of range' a.a | grep -q 'error'; then
+        python3 "$REPAIR"
+    else
+        break
+    fi
+done
+cp a.a nasm_err.log
+echo "NASM fehlgeschlagen, siehe $OUT/nasm_err.log:" >&2
+grep 'error' nasm_err.log | head -20 >&2
+exit 1

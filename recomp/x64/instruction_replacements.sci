@@ -1,6 +1,9 @@
-loc_56047,2,jmp loc_5604B ; Watcom-Runtime: "test ax, 0CF89h" (4 Byte) überspringt im Durchfall "mov edi, ecx" (loc_56049, Sprungziel mitten im Befehl); Flags werden danach nicht gelesen
-loc_5607C,2,jmp loc_56080 ; wie oben, zweite Stelle derselben Funktion (Sprungziel loc_5607E)
-loc_5A18E,2,jmp loc_5A192 ; wie oben, andere Funktion (Sprungziel loc_5A190)
+loc_56047,2,jmp loc_5604B ; Watcom-Runtime: "test ax, 0CF89h" (4 Byte) überspringt im Durchfall "mov edi, ecx" (ab loc_56049, Sprungziel mitten im Befehl); Flags werden danach nicht gelesen
+loc_56049,2,mov edi, ecx|loc_5604B: ; Gegenstück: Marke hinter dem übersprungenen Befehl (SR legt sie ohne Verweis nicht an)
+loc_5607C,2,jmp loc_56080 ; wie oben, zweite Stelle derselben Funktion
+loc_5607E,2,mov edi, ecx|loc_56080: ; wie oben
+loc_5A18E,2,jmp loc_5A192 ; wie oben, andere Funktion
+loc_5A190,2,mov edi, ecx|loc_5A192: ; wie oben
 loc_5603C,2,jecxz loc_56049 ; SR-x64 kennt jecxz nicht; nativ übernommen
 loc_56071,2,jecxz loc_5607E ; wie oben
 loc_5A183,2,jecxz loc_5A190 ; wie oben
@@ -77,3 +80,8 @@ loc_5FB7B,181,mov edi, loc_5FB80|RET|{DATA:loc_5FB80-loc_5FC30} ; Runtime: "call
 loc_5DD89,1,RET ; ISR (DOS/4GW Strg+C/kritischer Fehler): iretd -> RET [V]
 loc_5FB4A,2,movzx r8d, al|imul r8d, r8d, 205|shr r8d, 11|imul r9d, r8d, 10|sub al, r9b|shl r8d, 8|and eax, 0FFFF00FFh|or eax, r8d ; Runtime (Zahl -> Text): aam 0Ah gibt es im 64-Bit-Modus nicht; AH = AL / 10, AL = AL % 10 (x*205>>11 exakt für x <= 255); Flags danach ungenutzt
 loc_5FB4F,2,movzx r8d, al|imul r8d, r8d, 205|shr r8d, 11|imul r9d, r8d, 10|sub al, r9b|shl r8d, 8|and eax, 0FFFF00FFh|or eax, r8d ; Runtime (Zahl -> Text): aam 0Ah gibt es im 64-Bit-Modus nicht; AH = AL / 10, AL = AL % 10 (x*205>>11 exakt für x <= 255); Flags danach ungenutzt
+loc_2517B,7,movzx r8d, byte [r11d+0x248]|shl r8d, 8|add ax, r8w ; Engine: "add ah, [esp+248h]" – ah ist mit REX-Adressierung (r11d) nicht kodierbar; Addition im oberen Byte von ax (al bleibt, Übertrag aus Bit 15 entfällt wie beim 8-Bit-add); Flags danach ungenutzt (dec al, cmp)
+loc_5963C,3,xor ecx, ecx ; Runtime: "mov ecx, cr0" (FPU-Bits EM/MP) – im Port ohne Bedeutung, Flags werden vom folgenden and gesetzt
+loc_5964C,3,; Runtime: "mov cr0, ecx" entfällt
+loc_5D9C5,3,xor eax, eax ; Runtime: "mov eax, cr0" (FPU-Bit EM) – im Port ohne Bedeutung, Flags werden vom folgenden and gesetzt
+loc_5D9CA,3,; Runtime: "mov cr0, eax" entfällt
