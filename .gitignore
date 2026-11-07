@@ -1,0 +1,22 @@
+# Originale Spieldaten niemals einchecken
+*.img
+*.iso
+*.bin
+*.cue
+/gamedata/
+/extracted/
+CODE
+DAT
+*.WAV
+*.wav
+*.FLC
+*.flc
+*.PCX
+*.MID
+*.EXE
+*.exe
+*.FNT
+
+# Build
+/build/
+__pycache__/
