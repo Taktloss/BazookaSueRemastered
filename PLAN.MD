@@ -18,7 +18,15 @@ rätst nicht.
 
 ## Ziel
 Ein eigenständiger, nativer Port (keine ScummVM-Engine, kein Emulator-Wrapper), der die
-Original-Spieldaten lädt und das Spiel vollständig spielbar macht:
+Original-Spieldaten lädt und das Spiel vollständig spielbar macht.
+
+**Weg (Entscheidung vom 2026-11-07, siehe docs/decisions.md):** vollständige statische
+Rekompilierung von `DEMO.EXE` mit SR (M-HT, MIT-Lizenz) als Build-Werkzeug, plus eigene
+Laufzeitschicht. Danach werden Original-Funktionen schrittweise durch eigenen C++-Code ersetzt
+(Modell Syndicate-Wars-Port). Der Nutzer bringt alle nötigen Originaldateien selbst mit,
+einschließlich `DEMO.EXE`. Der rekompilierte Code entsteht beim Build auf dem Rechner des
+Nutzers und wird nie committet oder verteilt.
+
 - Zielplattformen: Linux (Hauptentwicklung, Nobara) und Windows. macOS vorerst nicht.
 - Sprache/Build: C++20, CMake, SDL3 (Grafik, Input, Audio). Keine weiteren Abhängigkeiten
   ohne Rückfrage.
@@ -36,30 +44,45 @@ Original-Spieldaten lädt und das Spiel vollständig spielbar macht:
    Kaitai Struct, DOSBox-X-Debugger als Referenz) – erst nach meinem OK installieren.
 4. Bewerte anhand des Executable-Typs, ob statische Rekompilierung (wie bei SR oder dem Syndicate-Wars-Port) eine sinnvolle Alternative oder Ergänzung zum Neubau wäre.
 
-### Phase 1 – Dateiformate
-Für jedes Format eine Spezifikation in docs/formats/<name>.md (Header, Felder, Kompression,
-Beispiel-Hexdump mit Erklärung) plus ein kleines Extraktions-/Ansichtstool unter tools/.
-Reihenfolge: Archive/Container → Paletten & Bilder → Animationen/Sprites → Texte →
-Sounds/Musik → Raum-/Szenen- und Skriptdaten.
-Jedes Format gilt erst als verstanden, wenn das Tool ALLE Dateien dieses Typs fehlerfrei
-verarbeitet (Testlauf über den kompletten Datenbestand).
+### Phase 1 – Rekompilierbarkeit herstellen (SR-Konfiguration)
+1. Ghidra: `__watcall`-Aufrufkonvention einrichten. Bereichsgrenzen Engine / Sound-Bibliothek /
+   Watcom-Runtime absichern.
+2. SR-Steuerdateien (`.sci`) für `DEMO.EXE` erstellen: Code/Daten-Klassifikation der Fixups,
+   `noret`- und 16-Bit-Bereiche, externe Prozeduren (Watcom-Runtime, Sound Drive, DOS/DPMI-,
+   VESA-, Maus-, MSCDEX-Aufrufe → Ersatzfunktionen), Befehlsersetzungen.
+3. Ziel: SR übersetzt `DEMO.EXE` vollständig und fehlerfrei, und das Ergebnis lässt sich assemblieren
+   bzw. kompilieren. Backend-Wahl (`x64` mit NASM oder `llasm` mit Clang) mit Rückfrage.
+4. Die Schnittstellen der zu ersetzenden Teile (API-Grenze Engine ↔ Sound Drive, genutzte
+   CRT-Funktionen, Interrupt-Aufrufe) dokumentieren in docs/engine/interfaces.md. Namen in
+   docs/symbols.md.
 
-### Phase 2 – Engine-Logik verstehen
-Skript-/Bytecode-System, Raumlogik, Verben/Inventar, Dialogsystem, Pfadfindung,
-Zustandsvariablen, Savegame-Format. Dokumentation in docs/engine/. Funktionen in Ghidra
-sinnvoll benennen und die Namen in docs/symbols.md festhalten.
+### Phase 2 – Laufzeitschicht (eigener Code, C++20 + SDL3)
+Modulare Architektur: runtime/ (Speicher, 32-Bit-Zeiger, Start), dos/ (Datei-I/O int 21h, CRT-Ersatz),
+gfx/ (VESA → SDL3, Palette, Scrolling/Pageflip), input/ (Maus int 33h, Tastatur int 16h),
+audio/ (Sound-Drive-API → SDL3, WAV, MIDI), cdaudio/ (MSCDEX/CD-Track → Audiodatei oder Image),
+platform/. Bei jedem Ersatz das Verhalten gegen DOSBox-X (Debugger/Logs) prüfen. Die
+MIT-lizenzierte SR-Laufzeitschicht von Albion darf als Vorlage dienen, mit Quellenangabe.
 
-### Phase 3 – Port
-Modulare Architektur: resources/, gfx/, audio/, script/, game/, platform/.
-Meilensteine, jeweils mit lauffähigem Build:
-1. Ein Raum wird mit korrekter Palette angezeigt
-2. Sue läuft durch den Raum (Animation + Walkbox/Pfadfindung)
-3. Verben, Hotspots, Inventar
-4. Skriptinterpreter führt den ersten Raum korrekt aus
-5. Dialoge mit Text und Sprachausgabe
-6. Musik und Soundeffekte
+### Phase 3 – Port lauffähig machen
+Meilensteine, jeweils mit lauffähigem Build (Linux, danach Windows):
+1. Rekompilat startet, Initialisierung und Config-Lesen (`sue.cfg`) laufen durch
+2. Erster Raum wird mit korrekter Palette angezeigt (VESA-Ersatz)
+3. Maus und Tastatur: Sue läuft, Verben/Inventar bedienbar
+4. Datei-I/O aus den Nutzerdaten (CODE, DAT, FLC, PCX), FLC-Sequenzen laufen
+5. Sprachausgabe und Soundeffekte (WAV)
+6. Musik (MIDI) und CD-Audio-Track
 7. Laden/Speichern
-8. Durchspielbar von Anfang bis Ende
+8. Durchspielbar von Anfang bis Ende (inkl. Intro über INTRO/CODE + INTRO/DAT)
+
+### Phase 4 – Ersetzen und Komfort
+- Original-Funktionen schrittweise durch eigenen, lesbaren C++-Code ersetzen, zuerst dort, wo
+  Komfortfunktionen ansetzen (Rendering/Skalierung, Savegames, Eingabe/Hotspots). Jede ersetzte
+  Funktion wird gegen das Original geprüft (Orakel: Rekompilat bzw. DOSBox-X).
+- Dateiformate dabei nach Bedarf spezifizieren: docs/formats/<name>.md plus Tool unter tools/.
+  Ein Format gilt erst als verstanden, wenn das Tool ALLE Dateien dieses Typs fehlerfrei verarbeitet.
+- Komfortfunktionen (Skalierung, Fenstermodus, Savegame-Slots, Text-/Sprachoptionen, Hotspots)
+  abschaltbar umsetzen.
+- Gestrichene Inhalte (docs/cut_content.md) mit dem dann vorhandenen Wissen vervollständigen.
 
 ## Arbeitsregeln
 - Pflege eine CLAUDE.md mit aktuellem Stand, offenen Fragen und nächsten Schritten, damit
@@ -68,7 +91,11 @@ Meilensteine, jeweils mit lauffähigem Build:
 - Kleine, thematisch saubere Commits mit aussagekräftigen Messages.
 - Vergleiche Verhalten im Zweifel mit dem Original in DOSBox-X (Screenshots/Logs) statt zu
   raten.
-- Keine Original-Assets, Disassembly-Dumps oder großen Code-Auszüge aus der EXE ins Repo;
-  der Port ist eigener Code, der die Originaldaten zur Laufzeit lädt.
+- Keine Original-Assets, Disassembly-Dumps, SR-Ausgaben (.asm/.inc/.llasm) oder großen
+  Code-Auszüge aus der EXE ins Repo. Ins Repo kommen nur eigener Code, die SR-Steuerdateien
+  (.sci) und Build-Scripts. Der rekompilierte Code wird beim Build aus der EXE des Nutzers
+  erzeugt; die Originaldaten lädt der Port zur Laufzeit.
+- Externe Werkzeuge im Build (SR, ggf. NASM) mit Version/Commit dokumentieren; neue nur nach
+  Rückfrage.
 - Wenn du an einer Stelle feststeckst oder zwei Wege möglich sind: kurz die Optionen
   darstellen und mich entscheiden lassen.

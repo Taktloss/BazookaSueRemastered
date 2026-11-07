@@ -17,6 +17,12 @@ DAT
 *.exe
 *.FNT
 
+# SR-Ausgaben (aus der EXE des Nutzers erzeugt) niemals einchecken
+*.asm
+*.inc
+*.llasm
+*.llinc
+
 # Build
 /build/
 __pycache__/

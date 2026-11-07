@@ -16,10 +16,16 @@ Lies zuerst PLAN.md (Datei heißt `PLAN.MD`), dort stehen Ziel, Phasen und Arbei
 - Nebenaufgabe auf Wunsch des Nutzers: gestrichene Inhalte → `docs/cut_content.md`
   (Tool: `python3 tools/cutcontent/find_unreferenced.py ~/dumps/BazookaSue_extracted`).
   Nach Phase 1 und 2 nachziehen: DAT-Grafiken, toter Skriptcode, CHEAT-Skript, ITEMS.PCX.
-- **Phase 0 ist abgeschlossen.** Entscheidungen des Nutzers: `docs/decisions.md`.
-  **Neuer Hauptweg: vollständige statische Rekompilierung.** Der Nutzer bringt seine Originaldateien
-  einschließlich `DEMO.EXE` selbst mit. Das Rekompilat entsteht beim Nutzer und kommt nie ins Repo.
-  Offen: SR (M-HT, MIT) als Werkzeug benutzen oder eigenen Rekompilierer schreiben; angepasster Phasenplan.
+- **Phase 0 ist abgeschlossen.** Entscheidungen des Nutzers: `docs/decisions.md`. `PLAN.MD` ist
+  entsprechend angepasst (neue Phasen 1–4).
+  **Weg: vollständige statische Rekompilierung mit SR, danach schrittweise durch eigenen Code ersetzen.**
+  Der Nutzer bringt seine Originaldateien einschließlich `DEMO.EXE` selbst mit. Das Rekompilat entsteht
+  beim Nutzer und kommt nie ins Repo.
+- SR-Test (`docs/static_recompilation.md` §6): SR lädt `DEMO.EXE` fehlerfrei. Die x64-Übersetzung bricht
+  ohne `.sci`-Dateien bei obj1+0x46049 ab (erwartet). SR liegt unter `~/src/SR` (Commit ac690dd),
+  Builds unter `~/src/SR-build-{ORIG,X64,LLASM}`, Ausgaben unter `~/dumps/BazookaSue_re/sr/`.
+- **Nächster Schritt: Phase 1** (SR-Konfiguration). Offen: Backend `x64` (NASM fehlt) oder `llasm`
+  (Clang vorhanden); SR als Git-Submodul oder externe Abhängigkeit.
 - DOSBox-X mit Debugger: `~/src/dosbox-x/src/dosbox-x` (aus einem Terminal starten), siehe `docs/toolchain.md` §6.3.
 
 # Wichtige Fakten (Details und Belege in docs/inventory.md)
