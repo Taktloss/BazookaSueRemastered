@@ -7,14 +7,18 @@ Lies zuerst PLAN.md (Datei heißt `PLAN.MD`), dort stehen Ziel, Phasen und Arbei
   Generator: `python3 tools/inventory/bs_inventory.py ~/dumps/BazookaSue.img > docs/inventory_files.md`
 - **Phase 0, Schritt 2 (Executable): erledigt** → `docs/executable.md`.
   Tool: `python3 tools/exe/le_info.py ~/dumps/BazookaSue_extracted/DEMO.EXE`
-- **Phase 0, Schritt 3 (Toolchain): Vorschlag in `docs/toolchain.md` vom Nutzer freigegeben.**
-  Installation, `le2elf.py` und Schritt 4 laufen gerade (Ergebnis in `docs/toolchain.md`,
-  `docs/static_recompilation.md`).
+- **Phase 0, Schritt 3 (Toolchain): erledigt** → `docs/toolchain.md` §6 (Installationsstand).
+  DOSBox-X (Flatpak) hat **keinen** Debugger; rizin 0.7.4 und gdb 17.2 sind vorhanden.
+- **Phase 0, Schritt 4 (statische Rekompilierung): Bewertung erledigt** → `docs/static_recompilation.md`.
+  Empfehlung: Neubau als Hauptweg, einzelne Original-Funktionen als Testorakel (Option C).
+- LE → ELF für Ghidra: `sh tools/exe/ghidra/import_demo.sh` (Ghidra-Projekt und ELF liegen in
+  `~/dumps/BazookaSue_re/`, nicht im Repo). Ghidra findet 1173 Funktionen; eine Watcom-Aufrufkonvention fehlt noch.
 - Nebenaufgabe auf Wunsch des Nutzers: gestrichene Inhalte → `docs/cut_content.md`
   (Tool: `python3 tools/cutcontent/find_unreferenced.py ~/dumps/BazookaSue_extracted`).
   Nach Phase 1 und 2 nachziehen: DAT-Grafiken, toter Skriptcode, CHEAT-Skript, ITEMS.PCX.
-- Danach: Installation, `tools/exe/le2elf.py` (Ghidra hat keinen LE-Loader),
-  danach Schritt 4: Bewertung statische Rekompilierung.
+- **Phase 0 ist abgeschlossen.** Vor Phase 1 stehen Entscheidungen des Nutzers aus:
+  (1) Neubau als Hauptweg bestätigen, (2) Option C (Orakel) einplanen, (3) DOSBox-X mit Debugger
+  selbst bauen? Danach Phase 1, beginnend mit den Containern `CODE`/`DAT` (Reihenfolge laut PLAN.MD).
 
 # Wichtige Fakten (Details und Belege in docs/inventory.md)
 
@@ -42,5 +46,5 @@ Siehe `docs/inventory.md` §5 und `docs/executable.md` §8.
   `python3 tools/inventory/bs_extract.py ~/dumps/BazookaSue.img ~/dumps/BazookaSue_extracted`
   (bricht ab, wenn das Ziel nicht leer ist).
 - Niemals Spieldaten ins Repo legen; `.gitignore` deckt die üblichen Pfade ab.
-- Bisher verwendet: Python 3 (nur Standardbibliothek), `isoinfo`, GNU `objdump`, `strings`. Die Toolchain wird in Phase 0.3
-  festgelegt.
+- Werkzeuge: Python 3 (nur Standardbibliothek), Ghidra 12.1.3 (Flatpak, headless; Scripts in Java), rizin, ImHex,
+  DOSBox-X/dosbox-staging (ohne Debugger), objdump, isoinfo, ffmpeg (nur zum Gegenprüfen).
