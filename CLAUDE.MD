@@ -7,7 +7,8 @@ Lies zuerst PLAN.md (Datei heißt `PLAN.MD`), dort stehen Ziel, Phasen und Arbei
   Generator: `python3 tools/inventory/bs_inventory.py ~/dumps/BazookaSue.img > docs/inventory_files.md`
 - **Phase 0, Schritt 2 (Executable): erledigt** → `docs/executable.md`.
   Tool: `python3 tools/exe/le_info.py ~/dumps/BazookaSue_extracted/DEMO.EXE`
-- Nächster Schritt: **Phase 0, Schritt 3** – Toolchain vorschlagen (erst nach OK installieren),
+- **Phase 0, Schritt 3 (Toolchain): Vorschlag in `docs/toolchain.md`, wartet auf OK des Nutzers.**
+- Danach: Installation, `tools/exe/le2elf.py` (Ghidra hat keinen LE-Loader),
   danach Schritt 4: Bewertung statische Rekompilierung.
 
 # Wichtige Fakten (Details und Belege in docs/inventory.md)
