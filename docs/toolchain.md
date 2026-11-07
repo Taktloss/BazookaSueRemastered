@@ -62,3 +62,53 @@ Ghidra 12.1.3 bringt Loader für MZ, NE, PE, ELF, COFF, OMF u. a. mit, **aber ke
 sudo dnf install rizin gdb
 flatpak install --user flathub com.dosbox_x.DOSBox-X
 ```
+
+## 6. Installationsstand (2026-11-07, nach Freigabe)
+
+| Werkzeug | Stand | Beleg |
+|---|---|---|
+| DOSBox-X | **installiert**: Flatpak `com.dosbox_x.DOSBox-X` 2026.10.01 (user, Flathub, Commit f1c4414) | `flatpak install --user -y flathub com.dosbox_x.DOSBox-X` → „Installation abgeschlossen“; Log: `DOSBox-X version 2026.10.01 Commit f1c4414 (Linux SDL2 64-bit)` |
+| rizin | **war schon installiert**: 0.7.4 (`rizin-0.7.4-9.fc43`) | `rpm -q rizin` |
+| gdb | **war schon installiert**: 17.2 (`gdb-17.2-4.fc44`) | `rpm -q gdb` |
+
+`sudo` braucht ein Passwort (`sudo -n true` → „Ein Passwort ist notwendig“). Ein dnf-Aufruf war aber
+nicht nötig, weil rizin und gdb zum Zeitpunkt der Installation schon vorhanden waren.
+
+### 6.1 DOSBox-X: Der integrierte Debugger fehlt im Flathub-Build **[B]**
+
+- Das Binary (`files/bin/dosbox-x` im Flatpak) linkt **kein (n)curses** (`objdump -p`: NEEDED u. a. SDL2,
+  libavcodec, fluidsynth, aber keine curses-Bibliothek). Es enthält auch keine curses-Symbole
+  (`initscr`, `wrefresh`, `newwin`: 0 Treffer in `strings`). Der DOSBox-X-Debugger benötigt curses.
+- Die Debugger-Befehle (`BPINT`, `BPLM`, `MEMDUMPBIN`, „Breakpoint list“) kommen im Binary nicht vor.
+  Vorhanden sind nur die Hilfetexte der Kommandozeile/Konfiguration (`-break-start`, „The run mode when the
+  DOSBox-X Debugger starts“). Diese Texte werden unabhängig von der Build-Option eingebaut.
+- Gegenprobe: `flatpak run --env=SDL_VIDEODRIVER=dummy com.dosbox_x.DOSBox-X -break-start -c exit`
+  läuft ohne Halt durch (Rückgabewert 0) und erzeugt dasselbe Log wie ohne `-break-start`. Ein Build mit
+  Debugger würde beim Start im Debugger anhalten.
+
+Folgen und Optionen (Entscheidung beim Nutzer, sobald Laufzeitbelege gebraucht werden, spätestens in Phase 2):
+
+1. DOSBox-X selbst aus den Quellen mit `--enable-debug` (bzw. `=heavy`) bauen. Dafür braucht es
+   zusätzlich `ncurses-devel` und die SDL2-/Build-Abhängigkeiten, also **neue Pakete → Rückfrage**.
+2. Ohne Debugger arbeiten: die Logging-Optionen von DOSBox-X (`[log]`, z. B. `logfile`, `int21`,
+   `fileio`; die Strings `debug_logint21`/`debug_logfileio` sind im Binary vorhanden) und gezielte
+   Speicherabbilder. Ob diese Optionen in diesem Build ohne Debugger wirklich Ausgaben erzeugen, ist
+   **[V]** und noch nicht geprüft.
+
+### 6.2 Ghidra headless (Flatpak)
+
+- Vor dem ersten Headless-Lauf muss `/var/config/ghidra.properties` in der Sandbox existieren. Sonst
+  bricht `analyzeHeadless` mit „Cannot launch from repo because Ghidra has not been compiled …“ ab, weil
+  `support/launch.properties` ein Symlink dorthin ist. Normalerweise legt der GUI-Starter die Datei an.
+  Einmalig von Hand:
+  `flatpak run --command=sh org.ghidra_sre.Ghidra -c '[ -f /var/config/ghidra.properties ] || cp /app/lib/ghidra/support/launch.properties.orig /var/config/ghidra.properties'`
+- Jython ist in Ghidra 12.1.3 nicht enthalten (kein `Ghidra/Features/Jython`). Die Scripts unter
+  `tools/exe/ghidra/` sind deshalb in Java geschrieben. JSON wird mit dem mitgelieferten Gson 2.13.2 gelesen.
+- Ghidra sieht in der Sandbox nur `$HOME` (`filesystems=home`). Scripts unter `/tmp` werden nicht
+  gefunden.
+- Kompletter Ablauf (LE → ELF → Prüfung → Ghidra-Projekt `~/dumps/BazookaSue_re/ghidra/BazookaSue`):
+  `sh tools/exe/ghidra/import_demo.sh`. Laufzeit ca. 20 s.
+- Ghidra 12.1.3 hat für x86-32 keine Watcom-Aufrufkonvention (Compiler-IDs in `x86.ldefs`: windows,
+  clangwindows, gcc, borlandcpp, borlanddelphi, golang) **[B]**. Das Projekt läuft vorerst mit `gcc`.
+  Für brauchbare Parameter im Decompiler muss man in Phase 2 eine `__watcall`-Prototyp-Erweiterung
+  (Specification Extension) anlegen.
