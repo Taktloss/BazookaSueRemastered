@@ -39,3 +39,16 @@ loc_17CA0,bs_orig_17CA0
 loc_17D00,bs_orig_17D00
 loc_17D50,bs_orig_17D50
 loc_186C0,bs_orig_186C0
+loc_13760,bs_orig_13760
+loc_137D0,bs_orig_137D0
+loc_15D30,bs_orig_15D30
+loc_168B0,bs_orig_168B0
+loc_16A60,bs_orig_16A60
+loc_16AD0,bs_orig_16AD0
+loc_18720,bs_orig_18720
+loc_18750,bs_orig_18750
+loc_18AF0,bs_orig_18AF0
+loc_18B20,bs_orig_18B20
+loc_17310,bs_orig_17310
+loc_17350,bs_orig_17350
+loc_17C60,bs_orig_17C60

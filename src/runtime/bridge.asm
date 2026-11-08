@@ -92,6 +92,19 @@ global bs_hook_17CA0
 global bs_hook_17D00
 global bs_hook_17D50
 global bs_hook_186C0
+global bs_hook_13760
+global bs_hook_137D0
+global bs_hook_15D30
+global bs_hook_168B0
+global bs_hook_16A60
+global bs_hook_16AD0
+global bs_hook_18720
+global bs_hook_18750
+global bs_hook_18AF0
+global bs_hook_18B20
+global bs_hook_17310
+global bs_hook_17350
+global bs_hook_17C60
 global SR_fpu_emulator_install
 
 %ifidn __OUTPUT_FORMAT__, elf64
@@ -321,6 +334,19 @@ HOOK bs_hook_17CA0, 0x17CA0
 HOOK bs_hook_17D00, 0x17D00
 HOOK bs_hook_17D50, 0x17D50
 HOOK bs_hook_186C0, 0x186C0
+HOOK bs_hook_13760, 0x13760
+HOOK bs_hook_137D0, 0x137D0
+HOOK bs_hook_15D30, 0x15D30
+HOOK bs_hook_168B0, 0x168B0
+HOOK bs_hook_16A60, 0x16A60
+HOOK bs_hook_16AD0, 0x16AD0
+HOOK bs_hook_18720, 0x18720
+HOOK bs_hook_18750, 0x18750
+HOOK bs_hook_18AF0, 0x18AF0
+HOOK bs_hook_18B20, 0x18B20
+HOOK bs_hook_17310, 0x17310
+HOOK bs_hook_17350, 0x17350
+HOOK bs_hook_17C60, 0x17C60
 
 ; Lage: [rsp] = id, [rsp+8] = Rücksprung. Rahmen: 112 Byte (32 Schattenbereich, Regs ab +32).
 align 16

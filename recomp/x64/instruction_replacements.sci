@@ -124,3 +124,16 @@ loc_17CA0,1,call bs_hook_17CA0|cmp byte [bs_hook_skip], 0|je loc_17CA0_orig|RET|
 loc_17D00,1,call bs_hook_17D00|cmp byte [bs_hook_skip], 0|je loc_17D00_orig|RET|loc_17D00_orig:|PUSH32 ebx ; Port: Ersatz Skriptbefehl BREAK
 loc_17D50,1,call bs_hook_17D50|cmp byte [bs_hook_skip], 0|je loc_17D50_orig|RET|loc_17D50_orig:|PUSH32 ebx ; Port: Ersatz Skriptbefehl IF_VAR_LT
 loc_186C0,1,call bs_hook_186C0|cmp byte [bs_hook_skip], 0|je loc_186C0_orig|RET|loc_186C0_orig:|PUSH32 edx ; Port: Ersatz Skriptbefehl GET_POINT
+loc_13760,1,call bs_hook_13760|cmp byte [bs_hook_skip], 0|je loc_13760_orig|RET|loc_13760_orig:|PUSH32 edx ; Port: Ersatz Skriptbefehl IF_AREA
+loc_137D0,1,call bs_hook_137D0|cmp byte [bs_hook_skip], 0|je loc_137D0_orig|RET|loc_137D0_orig:|PUSH32 edx ; Port: Ersatz Skriptbefehl IF_OBJECT
+loc_15D30,1,call bs_hook_15D30|cmp byte [bs_hook_skip], 0|je loc_15D30_orig|RET|loc_15D30_orig:|PUSH32 ebx ; Port: Ersatz Skriptbefehl SET_ACTUAL_SPRITE
+loc_168B0,1,call bs_hook_168B0|cmp byte [bs_hook_skip], 0|je loc_168B0_orig|RET|loc_168B0_orig:|PUSH32 ebx ; Port: Ersatz Skriptbefehl SET_SPRITE_EBENE
+loc_16A60,1,call bs_hook_16A60|cmp byte [bs_hook_skip], 0|je loc_16A60_orig|RET|loc_16A60_orig:|PUSH32 ebx ; Port: Ersatz Skriptbefehl POINT_FROM_SPRITE
+loc_16AD0,1,call bs_hook_16AD0|cmp byte [bs_hook_skip], 0|je loc_16AD0_orig|RET|loc_16AD0_orig:|PUSH32 ebx ; Port: Ersatz Skriptbefehl SET_SPRITE_TEXT
+loc_18720,1,call bs_hook_18720|cmp byte [bs_hook_skip], 0|je loc_18720_orig|RET|loc_18720_orig:|PUSH32 edx ; Port: Ersatz Skriptbefehl SPRITE_FLAG1_ON
+loc_18750,1,call bs_hook_18750|cmp byte [bs_hook_skip], 0|je loc_18750_orig|RET|loc_18750_orig:|PUSH32 edx ; Port: Ersatz Skriptbefehl SPRITE_FLAG1_OFF
+loc_18AF0,1,call bs_hook_18AF0|cmp byte [bs_hook_skip], 0|je loc_18AF0_orig|RET|loc_18AF0_orig:|PUSH32 edx ; Port: Ersatz Skriptbefehl SPRITE_FULLRECT_ON
+loc_18B20,1,call bs_hook_18B20|cmp byte [bs_hook_skip], 0|je loc_18B20_orig|RET|loc_18B20_orig:|PUSH32 edx ; Port: Ersatz Skriptbefehl SPRITE_FULLRECT_OFF
+loc_17310,1,call bs_hook_17310|cmp byte [bs_hook_skip], 0|je loc_17310_orig|RET|loc_17310_orig:|PUSH32 ebx ; Port: Ersatz Skriptbefehl WAIT
+loc_17350,1,call bs_hook_17350|cmp byte [bs_hook_skip], 0|je loc_17350_orig|RET|loc_17350_orig:|PUSH32 ebx ; Port: Ersatz Skriptbefehl WAIT_RANDOM
+loc_17C60,1,call bs_hook_17C60|cmp byte [bs_hook_skip], 0|je loc_17C60_orig|RET|loc_17C60_orig:|PUSH32 ebx ; Port: Ersatz Skriptbefehl RANDOM

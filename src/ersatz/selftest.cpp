@@ -358,14 +358,21 @@ void run_script_selftest() {
     static constexpr uint32_t kOps[][2] = {
         {0x02, 0x136E0}, {0x03, 0x13720}, {0x06, 0x13840}, {0x0A, 0x14BD0}, {0x0B, 0x14C50}, {0x0C, 0x14C80},
         {0x0D, 0x14D20}, {0x0E, 0x14DA0}, {0x18, 0x15720}, {0x29, 0x16E50}, {0x2B, 0x16EF0}, {0x2C, 0x16F20},
-        {0x33, 0x17C10}, {0x34, 0x17CA0}, {0x35, 0x17D00}, {0x36, 0x17D50}, {0x3B, 0x186C0}};
+        {0x33, 0x17C10}, {0x34, 0x17CA0}, {0x35, 0x17D00}, {0x36, 0x17D50}, {0x3B, 0x186C0},
+        {0x1C, 0x15D30}, {0x24, 0x168B0}, {0x26, 0x16A60}, {0x4D, 0x16AD0}, {0x45, 0x18720}, {0x46, 0x18750},
+        {0x49, 0x18AF0}, {0x4A, 0x18B20}, {0x2E, 0x17310}, {0x2F, 0x17350}, {0x58, 0x17C60}};
+    // Sprite-Datensätze (0xA7310 + 0x46·S) und rand()-Startwert werden verändert und zurückgesetzt
+    constexpr uint32_t kSpr = 0xA7310, kSprSize = 0x46, kSprCount = 100;
+    std::vector<uint8_t> saved_spr(&mem::obj3<uint8_t>(kSpr), &mem::obj3<uint8_t>(kSpr) + kSprSize * kSprCount);
+    const uint32_t saved_seed = mem::obj3<uint32_t>(0x90F14), saved_ticks = mem::obj3<uint32_t>(0x8774C);
+    const uint32_t pic = mem::alloc_block(16);
     constexpr int kNumVars = 64;
     uint8_t saved_vm[0x3C];
     std::memcpy(saved_vm, &mem::obj3<uint8_t>(0xA6830), sizeof saved_vm);
     const uint8_t saved_fade = mem::obj3<uint8_t>(0xABC52);
     const uint32_t proc = mem::alloc_block(0x128), vars = mem::alloc_block(4 * kNumVars), code = mem::alloc_block(64);
     int cases = 0, bad = 0, skipped = 0;
-    for (int n = 0; n < 6000; ++n) {
+    for (int n = 0; n < 12000; ++n) {
         const auto &op = kOps[size_t(n) % std::size(kOps)];
         auto *pp = static_cast<uint32_t *>(mem::ptr(proc));
         for (int i = 0; i < 0x128 / 4; ++i) pp[i] = any();
@@ -381,7 +388,19 @@ void run_script_selftest() {
         auto put32 = [&](int off, int32_t v) { std::memcpy(pc + off, &v, 4); };
         const uint16_t v1 = uint16_t(rnd(0, kNumVars - 1)), v2 = uint16_t(rnd(0, kNumVars - 1));
         const int32_t near = pv[v1] + rnd(-1, 1);
+        const uint8_t sn = uint8_t(rnd(0, int(kSprCount) - 1));
+        const uint32_t spr = mem::obj3_lin(kSpr) + kSprSize * sn;
+        for (uint32_t i = 0; i < kSprSize; ++i) static_cast<uint8_t *>(mem::ptr(spr))[i] = uint8_t(any());
+        for (int i = 0; i < 16; ++i) static_cast<uint8_t *>(mem::ptr(pic))[i] = uint8_t(any());
+        const uint32_t pic_ptr = op[0] == 0x1C && !rnd(0, 5) ? 0 : pic + 10, used = rnd(0, 5) ? any() | 1 : 0;
+        std::memcpy(mem::ptr(spr + 0x38), &pic_ptr, 4);
+        std::memcpy(mem::ptr(spr), &used, 4);
+        mem::obj3<uint32_t>(0x90F14) = any(), mem::obj3<uint32_t>(0x8774C) = any();
         switch (op[0]) {
+            case 0x1C: case 0x26: case 0x45: case 0x46: case 0x49: case 0x4A: case 0x24: pc[1] = sn; break;
+            case 0x2E: put32(1, int32_t(any())); break;
+            case 0x2F: put32(1, rnd(0, 1) ? rnd(0, 3000) : int32_t(any())), put32(5, rnd(0, 1) ? rnd(0, 3000) : int32_t(any())); break;
+            case 0x58: put32(1, rnd(0, 3) ? rnd(-3, 100) : int32_t(any())), put16(5, v1); break;
             case 0x02: case 0x06: case 0x34: case 0x36: put16(1, v1), put32(3, rnd(0, 1) ? near : int32_t(any())); break;
             case 0x0B: put16(1, v1); break;
             case 0x0C: put32(1, rnd(0, 1) ? rnd(0, 3) : int32_t(any())); break;
@@ -397,6 +416,8 @@ void run_script_selftest() {
         mem::obj3<uint32_t>(0xA6848) = code + 1;
         mem::obj3<uint32_t>(0xA6860) = any();
         mem::obj3<uint32_t>(0xA6868) = proc;
+        mem::obj3<uint32_t>(0xA6864) = rnd(0, 7) ? spr : any();
+        if (op[0] == 0x24 || op[0] == 0x4D) mem::obj3<uint32_t>(0xA6864) = spr;
         if (!script_covers(op[1])) {
             ++skipped;
             continue;
@@ -404,11 +425,72 @@ void run_script_selftest() {
         ++cases;
         if (!check_call(op[1], Regs{any(), any(), any(), any(), any(), any(), any()}, {})) ++bad;
     }
-    mem::free_block(code), mem::free_block(vars), mem::free_block(proc);
+    mem::free_block(code), mem::free_block(vars), mem::free_block(proc), mem::free_block(pic);
+    std::memcpy(&mem::obj3<uint8_t>(kSpr), saved_spr.data(), saved_spr.size());
+    mem::obj3<uint32_t>(0x90F14) = saved_seed, mem::obj3<uint32_t>(0x8774C) = saved_ticks;
     std::memcpy(&mem::obj3<uint8_t>(0xA6830), saved_vm, sizeof saved_vm);
     mem::obj3<uint8_t>(0xABC52) = saved_fade;
     log::info("Selbsttest Skriptbefehle: %d Fälle, %d Abweichungen (%d Fehlerfälle dem Original überlassen)", cases, bad,
               skipped);
+}
+
+// IF_AREA/IF_OBJECT (0x13760/0x137D0) mit dem echten Treffertest: Punkt zufällig im geladenen Raum.
+// Erst möglich, wenn Mausmaske und Skript geladen sind; false bis dahin.
+bool run_hit_selftest() {
+    if (mem::obj3<uint32_t>(0xA6F60) == 0 || mem::obj3<uint32_t>(0xA6860) == 0 || mem::obj3<uint32_t>(0xA6868) == 0)
+        return false;
+    const int rw = mem::obj3<uint16_t>(0xABA26), rh = mem::obj3<uint16_t>(0xABA24);
+    if (rw <= 0 || rh <= 0) return false;
+    std::mt19937 rng(1996);
+    auto rnd = [&](int lo, int hi) { return std::uniform_int_distribution<int>(lo, hi)(rng); };
+    uint8_t saved_vm[0x3C];
+    std::memcpy(saved_vm, &mem::obj3<uint8_t>(0xA6830), sizeof saved_vm);
+    static constexpr uint32_t kHitVars[] = {0xA6F64, 0xA6F68, 0xA6870, 0xABA2A};  // + 0xABA2C (in ABA2A+2)
+    uint32_t saved_hit[std::size(kHitVars)];
+    for (size_t i = 0; i < std::size(kHitVars); ++i) saved_hit[i] = mem::obj3<uint32_t>(kHitVars[i]);
+    // Rechtecke der Objekte (Liste ab [0x86830], +4 nächstes, Lage +0x0E/+0x12, Größe +0x26/+0x2A)
+    struct Rect { int x, y, w, h; };
+    std::vector<Rect> objs;
+    const uint32_t end = mem::obj3_lin(0x86874);
+    uint32_t o = mem::obj3<uint32_t>(0x86830);
+    for (int guard = 0; o && o != end && guard < 1024; ++guard, o = *static_cast<uint32_t *>(mem::ptr(o + 4))) {
+        auto i32 = [&](uint32_t off) { return *static_cast<int32_t *>(mem::ptr(o + off)); };
+        if (i32(0x26) > 0 && i32(0x2A) > 0 && i32(0x26) < 2048 && i32(0x2A) < 1024)
+            objs.push_back({i32(0x0E), i32(0x12), i32(0x26), i32(0x2A)});
+    }
+    if (objs.size() < 3) return false;  // Raum noch im Aufbau
+    const uint32_t code = mem::alloc_block(16);
+    int cases = 0, bad = 0, hits[3] = {};
+    for (int n = 0; n < 3000; ++n) {
+        const bool area = n & 1;
+        auto *pc = static_cast<uint8_t *>(mem::ptr(code));
+        for (int i = 0; i < 16; ++i) pc[i] = uint8_t(rng());
+        pc[0] = area ? 4 : 5;
+        mem::obj3<int32_t>(0xA6830) = rnd(-5, rw + 5), mem::obj3<int32_t>(0xA6834) = rnd(-5, rh + 5);
+        if (!objs.empty() && rnd(0, 1)) {
+            const Rect &b = objs[size_t(rnd(0, int(objs.size()) - 1))];
+            mem::obj3<int32_t>(0xA6830) = b.x + rnd(0, b.w - 1), mem::obj3<int32_t>(0xA6834) = b.y + rnd(0, b.h - 1);
+        }
+        // Nummer: oft die getroffene, damit beide Sprungwege vorkommen
+        Regs h{};
+        h.eax = uint32_t(mem::obj3<int32_t>(0xA6830)), h.edx = uint32_t(mem::obj3<int32_t>(0xA6834));
+        mem::obj3<uint32_t>(0xA6870) = 1;  // Treffertest erzwingen
+        hit_test(h);
+        const uint16_t kind = mem::obj3<uint16_t>(0xABA2A);
+        ++hits[std::min<int>(kind, 2)];
+        if (rnd(0, 1)) pc[1] = uint8_t(mem::obj3<uint16_t>(0xABA2C));
+        mem::obj3<uint32_t>(0xA6870) = uint32_t(rnd(0, 1));
+        mem::obj3<uint32_t>(0xA6848) = code + 1;
+        ++cases;
+        if (!check_call(area ? 0x13760 : 0x137D0, Regs{1, 2, 3, 4, 5, 6, 7}, {})) ++bad;
+    }
+    mem::free_block(code);
+    std::memcpy(&mem::obj3<uint8_t>(0xA6830), saved_vm, sizeof saved_vm);
+    for (size_t i = 0; i < std::size(kHitVars); ++i) mem::obj3<uint32_t>(kHitVars[i]) = saved_hit[i];
+    mem::obj3<uint32_t>(0xA6870) = 1;
+    log::info("Selbsttest Treffer-Befehle: %zu Objekte, %d Fälle (ohne Treffer %d, Objekt %d, Bereich %d), %d Abweichungen", objs.size(),
+              cases, hits[0], hits[1], hits[2], bad);
+    return true;
 }
 
 // Bildschirmausgabe (0x269F0) und Füllen (0x21C30) auf den echten Bildspeicher. Erst möglich, wenn

@@ -18,7 +18,7 @@ void bs_call_guest_regs(uint32_t *esp_slot, uint32_t address, bs::ersatz::Regs *
 extern bs::ersatz::Regs bs_call_guest_result;  // Register nach dem Aufruf (bridge.asm)
 extern uint32_t bs_timer_pending;
 void bs_run_timer();
-extern uint8_t bs_orig_13170[], bs_orig_1DF30[], bs_orig_28EE0[], bs_orig_27710[], bs_orig_27AA0[], bs_orig_284A0[], bs_orig_27310[], bs_orig_26660[], bs_orig_202E0[], bs_orig_224C0[], bs_orig_22820[], bs_orig_23A40[], bs_orig_23CF0[], bs_orig_27540[], bs_orig_269F0[], bs_orig_21C30[], bs_orig_136E0[], bs_orig_13720[], bs_orig_13840[], bs_orig_14BD0[], bs_orig_14C50[], bs_orig_14C80[], bs_orig_14D20[], bs_orig_14DA0[], bs_orig_15720[], bs_orig_16E50[], bs_orig_16EF0[], bs_orig_16F20[], bs_orig_17C10[], bs_orig_17CA0[], bs_orig_17D00[], bs_orig_17D50[], bs_orig_186C0[];
+extern uint8_t bs_orig_13170[], bs_orig_1DF30[], bs_orig_28EE0[], bs_orig_27710[], bs_orig_27AA0[], bs_orig_284A0[], bs_orig_27310[], bs_orig_26660[], bs_orig_202E0[], bs_orig_224C0[], bs_orig_22820[], bs_orig_23A40[], bs_orig_23CF0[], bs_orig_27540[], bs_orig_269F0[], bs_orig_21C30[], bs_orig_136E0[], bs_orig_13720[], bs_orig_13840[], bs_orig_14BD0[], bs_orig_14C50[], bs_orig_14C80[], bs_orig_14D20[], bs_orig_14DA0[], bs_orig_15720[], bs_orig_16E50[], bs_orig_16EF0[], bs_orig_16F20[], bs_orig_17C10[], bs_orig_17CA0[], bs_orig_17D00[], bs_orig_17D50[], bs_orig_186C0[], bs_orig_13760[], bs_orig_137D0[], bs_orig_15D30[], bs_orig_168B0[], bs_orig_16A60[], bs_orig_16AD0[], bs_orig_18720[], bs_orig_18750[], bs_orig_18AF0[], bs_orig_18B20[], bs_orig_17310[], bs_orig_17350[], bs_orig_17C60[];
 }
 
 namespace bs::ersatz {
@@ -165,6 +165,20 @@ std::vector<Entry> &table() {
         {0x17D00, "BREAK", op_break, bs_orig_17D00, {{0xA6830, 0x3C}, {0xABC52, 1}}, false, 0, script_out<0x17D00>, nullptr, script_covers},
         {0x17D50, "IF_VAR_LT", op_if_var_lt, bs_orig_17D50, {{0xA6830, 0x3C}, {0xABC52, 1}}, false, 0, script_out<0x17D50>, nullptr, script_covers},
         {0x186C0, "GET_POINT", op_get_point, bs_orig_186C0, {{0xA6830, 0x3C}, {0xABC52, 1}}, false, 0, script_out<0x186C0>, nullptr, script_covers},
+        // Zweiter Block: Sprite-Zustand, Warten, Zufall (Startwert 0x90F14), Treffertest am Punkt
+        {0x13760, "IF_AREA", op_if_area, bs_orig_13760, {{0xA6830, 0x3C}, {0xABC52, 1}, {0xA6F64, 4}, {0xA6F68, 4}, {0xA6870, 4}, {0xABA2A, 2}, {0xABA2C, 2}}, false, 0, script_out<0x13760>, nullptr, script_covers},
+        {0x137D0, "IF_OBJECT", op_if_object, bs_orig_137D0, {{0xA6830, 0x3C}, {0xABC52, 1}, {0xA6F64, 4}, {0xA6F68, 4}, {0xA6870, 4}, {0xABA2A, 2}, {0xABA2C, 2}}, false, 0, script_out<0x137D0>, nullptr, script_covers},
+        {0x15D30, "SET_ACTUAL_SPRITE", op_set_actual_sprite, bs_orig_15D30, {{0xA6830, 0x3C}, {0xABC52, 1}}, false, 0, script_out<0x15D30>, nullptr, script_covers},
+        {0x168B0, "SET_SPRITE_EBENE", op_set_sprite_ebene, bs_orig_168B0, {{0xA6830, 0x3C}, {0xABC52, 1}}, false, 0, script_out<0x168B0>, nullptr, script_covers},
+        {0x16A60, "POINT_FROM_SPRITE", op_point_from_sprite, bs_orig_16A60, {{0xA6830, 0x3C}, {0xABC52, 1}}, false, 0, script_out<0x16A60>, nullptr, script_covers},
+        {0x16AD0, "SET_SPRITE_TEXT", op_set_sprite_text, bs_orig_16AD0, {{0xA6830, 0x3C}, {0xABC52, 1}}, false, 0, script_out<0x16AD0>, nullptr, script_covers},
+        {0x18720, "SPRITE_FLAG1_ON", op_sprite_flag1_on, bs_orig_18720, {{0xA6830, 0x3C}, {0xABC52, 1}}, false, 0, script_out<0x18720>, nullptr, script_covers},
+        {0x18750, "SPRITE_FLAG1_OFF", op_sprite_flag1_off, bs_orig_18750, {{0xA6830, 0x3C}, {0xABC52, 1}}, false, 0, script_out<0x18750>, nullptr, script_covers},
+        {0x18AF0, "SPRITE_FULLRECT_ON", op_sprite_fullrect_on, bs_orig_18AF0, {{0xA6830, 0x3C}, {0xABC52, 1}}, false, 0, script_out<0x18AF0>, nullptr, script_covers},
+        {0x18B20, "SPRITE_FULLRECT_OFF", op_sprite_fullrect_off, bs_orig_18B20, {{0xA6830, 0x3C}, {0xABC52, 1}}, false, 0, script_out<0x18B20>, nullptr, script_covers},
+        {0x17310, "WAIT", op_wait, bs_orig_17310, {{0xA6830, 0x3C}, {0xABC52, 1}}, false, 0, script_out<0x17310>, nullptr, script_covers},
+        {0x17350, "WAIT_RANDOM", op_wait_random, bs_orig_17350, {{0xA6830, 0x3C}, {0xABC52, 1}, {0x90F14, 4}}, false, 0, script_out<0x17350>, nullptr, script_covers},
+        {0x17C60, "RANDOM", op_random, bs_orig_17C60, {{0xA6830, 0x3C}, {0xABC52, 1}, {0x90F14, 4}}, false, 0, script_out<0x17C60>, nullptr, script_covers},
         // 0x21C30: einziger Aufrufer 0x21B20 sichert alle Register selbst [B]
         {0x21C30, "Füllen", screen_fill, bs_orig_21C30, {}, false, 1, nullptr, screen_fill_range},
         {0x269F0, "Bildschirmausgabe", screen_output, bs_orig_269F0, {}, false, 0, nullptr, screen_output_range},
@@ -372,10 +386,11 @@ extern "C" uint32_t bs_hook_dispatch(uint32_t id, bs::ersatz::Regs *r) {
         const char *e = std::getenv("BS_ERSATZ");
         return e && !std::strcmp(e, "selbsttest");
     }();
-    static bool selftest_done = false, text_done = false, screen_done = false;
+    static bool selftest_done = false, text_done = false, screen_done = false, hit_done = false;
     if (selftest && !selftest_done) selftest_done = true, run_selftest();
     if (selftest && !text_done && !g_in_original) text_done = run_text_selftest();
     if (selftest && !screen_done && !g_in_original) screen_done = run_screen_selftest();
+    if (selftest && !hit_done && !g_in_original) hit_done = run_hit_selftest();
     for (Entry &e : table()) {
         if (e.id != id) continue;
         if (disabled(id) || (e.covers && !e.covers(id))) return 0;

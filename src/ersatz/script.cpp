@@ -18,6 +18,10 @@ constexpr uint32_t kPointX = 0xA6830, kPointY = 0xA6834;
 constexpr uint32_t kForReturn = 0xA683C, kForCount = 0xA6840;  // innerste FOR-Schleife
 constexpr uint32_t kVars = 0xA6844, kPc = 0xA6848, kBase = 0xA6860, kProcess = 0xA6868;
 constexpr uint32_t kFadeLevel = 0xABC52;
+constexpr uint32_t kCurSprite = 0xA6864, kSprites = 0xA7310, kSpriteSize = 0x46;  // Sprite-Datensätze
+constexpr uint32_t kTicks = 0x8774C;      // Spielzeit in PIT-Takten
+constexpr uint32_t kRandSeed = 0x90F14;   // Startwert von rand() (Watcom, 0x55EFB)
+constexpr uint32_t kHitKind = 0xABA2A, kHitId = 0xABA2C;  // Ergebnis des Treffertests 0x13170
 // Prozessdatensatz [B]
 constexpr uint32_t kGosubDepth = 0x20, kGosubStack = 0x24, kForDepth = 0x74, kForReturns = 0x78, kForCounts = 0xCC;
 constexpr uint32_t kStackMax = 20;
@@ -46,6 +50,19 @@ T take() {
 uint32_t var_addr(uint16_t n) { return g(kVars) + 4u * n; }
 uint32_t proc() { return g(kProcess); }
 uint32_t pfield(uint32_t off) { return rd<uint32_t>(proc() + off); }
+
+uint32_t sprite(uint8_t n) { return mem::obj3_lin(kSprites) + kSpriteSize * n; }
+uint32_t cur_sprite() { return g(kCurSprite); }
+
+// 0x13140: Zufall(n) = rand() % n (vorzeichenbehaftet), 0 bei n = 0. rand(): lineare Kongruenz,
+// Ergebnis Bits 16–30 [B].
+int32_t script_random(int32_t n) {
+    if (n == 0) return 0;
+    uint32_t &seed = g(kRandSeed);
+    seed = seed * 0x41C64E6Du + 0x3039u;
+    const int32_t v = int32_t(seed >> 16 & 0x7FFF);
+    return n == -1 ? 0 : v % n;
+}
 
 // Bedingter Sprung: Bedingung erfüllt → PC = Basis + Ziel, sonst Ziel überspringen
 void branch(bool taken) {
@@ -141,6 +158,71 @@ void op_get_point(Regs &) {
     wr<int32_t>(var_addr(take<uint16_t>()), point_y());
 }
 
+// 0x04/0x05 IF_AREA/IF_OBJECT b j: Treffertest am Punkt, Art 2 = Maskenbereich, 1 = Objekt.
+// Ohne Treffer der richtigen Art 5 Byte weiter, sonst Nummer vergleichen und springen.
+static void if_hit(uint16_t kind) {
+    Regs h{};
+    h.eax = uint32_t(point_x()), h.edx = uint32_t(point_y());
+    hit_test(h);
+    if (mem::obj3<uint16_t>(kHitKind) != kind) {
+        g(kPc) += 5;
+        return;
+    }
+    const uint8_t want = take<uint8_t>();
+    branch(want == mem::obj3<uint16_t>(kHitId));
+}
+void op_if_area(Regs &) { if_hit(2); }
+void op_if_object(Regs &) { if_hit(1); }
+// 0x1C SET_ACTUAL_SPRITE S (nur belegte Sprites, +0x38 Bild ≠ 0)
+void op_set_actual_sprite(Regs &) { g(kCurSprite) = sprite(take<uint8_t>()); }
+// 0x24 SET_SPRITE_EBENE b: Priorität des aktuellen Sprites, Bit 1 von +0x42 löschen
+void op_set_sprite_ebene(Regs &) {
+    wr<uint16_t>(cur_sprite() + 0x36, take<uint8_t>());
+    wr<uint8_t>(cur_sprite() + 0x42, rd<uint8_t>(cur_sprite() + 0x42) & 0xFD);
+}
+// 0x26 POINT_FROM_SPRITE S: Punkt = Lage + Bezugspunkt des Bildes (Bild-Kopf −8/−6); leer → (0, 0)
+void op_point_from_sprite(Regs &) {
+    const uint32_t s = sprite(take<uint8_t>());
+    if (rd<uint32_t>(s) == 0) {
+        point_x() = 0, point_y() = 0;
+        return;
+    }
+    const uint32_t pic = rd<uint32_t>(s + 0x38);
+    point_x() = rd<int32_t>(s + 0x0E) + rd<int16_t>(pic - 8);
+    point_y() = rd<int32_t>(s + 0x12) + rd<int16_t>(pic - 6);
+}
+// 0x4D SET_SPRITE_TEXT: Punkt = (x + w/2, y + h − 32) des aktuellen Sprites
+void op_set_sprite_text(Regs &) {
+    const uint32_t s = cur_sprite();
+    point_x() = rd<int32_t>(s + 0x26) / 2 + rd<int32_t>(s + 0x0E);
+    point_y() = rd<int32_t>(s + 0x12) + rd<int32_t>(s + 0x2A) - 0x20;
+}
+// 0x45/0x46 SPRITE_FLAG1_ON/OFF S (+0x42 Bit 0), 0x49/0x4A SPRITE_FULLRECT_ON/OFF S (+0x0D Bit 6)
+static void sprite_bit(uint32_t off, uint8_t set, uint8_t keep) {
+    const uint32_t a = sprite(take<uint8_t>()) + off;
+    wr<uint8_t>(a, uint8_t((rd<uint8_t>(a) & keep) | set));
+}
+void op_sprite_flag1_on(Regs &) { sprite_bit(0x42, 0x01, 0xFF); }
+void op_sprite_flag1_off(Regs &) { sprite_bit(0x42, 0x00, 0xFE); }
+void op_sprite_fullrect_on(Regs &) { sprite_bit(0x0D, 0x40, 0xFF); }
+void op_sprite_fullrect_off(Regs &) { sprite_bit(0x0D, 0x00, 0xBF); }
+// 0x2E WAIT u: Wartebeginn = jetzt, Dauer = u · 1193 Takte
+void op_wait(Regs &) {
+    wr<uint32_t>(proc() + 0x0C, g(kTicks));
+    wr<uint32_t>(proc() + 0x10, take<uint32_t>() * 0x4A9u);
+}
+// 0x2F WAIT_RANDOM a b: Dauer = (Zufall(a − b) + b) · 1193
+void op_wait_random(Regs &) {
+    wr<uint32_t>(proc() + 0x0C, g(kTicks));
+    const int32_t a = take<int32_t>(), b = take<int32_t>();
+    wr<uint32_t>(proc() + 0x10, uint32_t(script_random(int32_t(uint32_t(a) - uint32_t(b))) + b) * 0x4A9u);
+}
+// 0x58 RANDOM u v: var = Zufall(u)
+void op_random(Regs &) {
+    const int32_t r = script_random(take<int32_t>());
+    wr<int32_t>(var_addr(take<uint16_t>()), r);
+}
+
 // Fälle, die das Original übernimmt: Fehlerpfade und RETURN ohne GOSUB (Prozess endet).
 bool script_covers(uint32_t id) {
     switch (id) {
@@ -148,6 +230,8 @@ bool script_covers(uint32_t id) {
         case 0x14D20: return pfield(kGosubDepth) < kStackMax;     // GOSUB
         case 0x14C80: return pfield(kForDepth) < kStackMax;       // FOR
         case 0x15720: case 0x17D00: return pfield(kForDepth) != 0;  // NEXT, BREAK
+        case 0x15D30: return rd<uint32_t>(sprite(rd<uint8_t>(g(kPc))) + 0x38) != 0;  // SET_ACTUAL_SPRITE
+        case 0x168B0: case 0x16AD0: return rd<uint32_t>(cur_sprite()) != 0;  // aktuelles Sprite leer
         default: return true;
     }
 }
@@ -161,6 +245,11 @@ void script_ranges(uint32_t id, std::vector<std::pair<uint32_t, uint32_t>> &out)
         case 0x136E0: case 0x13840: case 0x17CA0: case 0x17D50: case 0x14C50: var_at(0); break;
         case 0x16E50: var_at(4); break;
         case 0x17C10: case 0x186C0: var_at(0), var_at(2); break;
+        case 0x17C60: var_at(4); break;
+        case 0x18720: case 0x18750: case 0x18AF0: case 0x18B20: case 0x16A60:
+            out.push_back({sprite(rd<uint8_t>(pc)), kSpriteSize});
+            break;
+        case 0x168B0: case 0x16AD0: out.push_back({cur_sprite(), kSpriteSize}); break;
         default: break;
     }
 }

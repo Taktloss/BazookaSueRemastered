@@ -43,6 +43,7 @@ void run_flc_selftest();
 // Selbsttest der Textausgabe; false, solange die Schriften noch nicht geladen sind.
 bool run_text_selftest();
 bool run_screen_selftest();
+bool run_hit_selftest();
 
 // Treffertest Maus → Objekt/Bereich (Original 0x13170).
 void hit_test(Regs &r);
@@ -96,6 +97,19 @@ void op_return(Regs &r);
 void op_set_fade_level(Regs &r);
 void op_set_point(Regs &r);
 void op_set_var(Regs &r);
+void op_if_area(Regs &r);
+void op_if_object(Regs &r);
+void op_set_actual_sprite(Regs &r);
+void op_set_sprite_ebene(Regs &r);
+void op_point_from_sprite(Regs &r);
+void op_set_sprite_text(Regs &r);
+void op_sprite_flag1_on(Regs &r);
+void op_sprite_flag1_off(Regs &r);
+void op_sprite_fullrect_on(Regs &r);
+void op_sprite_fullrect_off(Regs &r);
+void op_wait(Regs &r);
+void op_wait_random(Regs &r);
+void op_random(Regs &r);
 bool script_covers(uint32_t id);
 void script_ranges(uint32_t id, std::vector<std::pair<uint32_t, uint32_t>> &out);
 void screen_fill_range(const Regs &r, uint8_t *&start, size_t &size);
