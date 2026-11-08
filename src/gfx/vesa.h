@@ -22,5 +22,16 @@ struct View {
     int width = 0, height = 0;     // 0: Textmodus, nichts anzeigen
 };
 View view();
+// Bildspeicher als Bank (64 KiB, wie Fenster A) + Versatz; nullptr außerhalb. Für Ersatzfunktionen,
+// die direkt schreiben statt über das Fenster (src/ersatz/screen.cpp).
+uint8_t *vram_at(uint32_t bank, uint32_t offset);
+// Schreiben an Bank·64 KiB + Versatz, kohärent mit dem Fenster (unter Windows ist es eine Kopie).
+// Bytes außerhalb des Bildspeichers fallen weg.
+void vram_write(uint32_t bank, uint32_t offset, const uint8_t *src, uint32_t n);
+// Fensterkopie ↔ Bildspeicher abgleichen (nur Windows, sonst ohne Wirkung): flush vor dem Lesen
+// über vram_at, reload nach dem Schreiben über vram_at.
+void vram_flush();
+void vram_reload();
+constexpr uint32_t kBankSize = 0x10000, kVramBytes = 4u << 20;
 
 }  // namespace bs::gfx::vesa

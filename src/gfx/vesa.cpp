@@ -1,3 +1,4 @@
+#include <algorithm>
 #include "gfx/vesa.h"
 
 #include <cstring>
@@ -206,6 +207,21 @@ void int10(RealModeRegs &r) {
     }
     log::fatal("int 10h AX=%04X nicht umgesetzt", uint16_t(r.eax));
 }
+
+static_assert(kVramBytes == kVramSize && kBankSize == kWindowSize);
+
+uint8_t *vram_at(uint32_t bank, uint32_t offset) {
+    const uint64_t a = uint64_t(bank) * kWindowSize + offset;
+    return g_vram && a < kVramSize ? g_vram + a : nullptr;
+}
+
+void vram_write(uint32_t bank, uint32_t offset, const uint8_t *src, uint32_t n) {
+    const uint64_t a = uint64_t(bank) * kWindowSize + offset;
+    if (!g_vram || a >= kVramSize) return;
+    g_shared.write(size_t(a), src, size_t(std::min<uint64_t>(n, kVramSize - a)));
+}
+void vram_flush() { g_shared.sync(); }
+void vram_reload() { g_shared.reload(); }
 
 View view() {
     g_shared.sync();

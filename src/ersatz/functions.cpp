@@ -288,6 +288,20 @@ void blit_regs(Regs &r, bool transparent) {
 }  // namespace
 
 void blit_opaque(Regs &r) { blit_regs(r, false); }
+
+// 0x27540: auf das Zielbild zuschneiden, dann deckend kopieren (0x27710). Register wie 0x27710,
+// Stack: erste Zeile, Breite, Höhe. Links/oben verschiebt der Zuschnitt Spalte und Zeile im Sprite.
+void blit_opaque_clipped(Regs &r) {
+    int32_t x = int32_t(r.edx), y = int32_t(r.ebx), skip = int32_t(r.ecx);
+    int32_t row0 = int32_t(stack_arg(0)), w = int32_t(stack_arg(1)), h = int32_t(stack_arg(2));
+    if (x < 0) w += x, skip -= x, x = 0;
+    if (y < 0) row0 -= y, h += y, y = 0;
+    const uint32_t buf = mem::obj3<uint32_t>(kTarget);
+    const int32_t stride = rd<int16_t>(buf), height = rd<int16_t>(buf + 2);
+    if (x + w > stride) w = stride - x;
+    if (y + h > height) h = height - y;
+    if (h > 0 && w > 0) blit(r.eax, uint32_t(x), uint32_t(y), skip, uint32_t(row0), w, uint32_t(h), false, r);
+}
 void blit_transparent(Regs &r) { blit_regs(r, true); }
 
 // ---------------------------------------------------------------------------------------------

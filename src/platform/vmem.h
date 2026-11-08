@@ -37,6 +37,11 @@ public:
     bool map_at(uintptr_t addr, size_t offset, size_t bytes, bool replace);
     // Vor dem Lesen von host(): Inhalt eines kopierten Fensters zurückschreiben.
     void sync();
+    // Nach dem Ändern von host() an der Fensterkopie vorbei: Kopie neu aus host() füllen.
+    void reload();
+    // Direkt in den Speicher schreiben, ohne Fenster: host() und, falls dort eingeblendet, die
+    // Fensterkopie, damit ein späteres sync() nichts überschreibt.
+    void write(size_t offset, const void *src, size_t bytes);
 
 private:
     uint8_t *m_host = nullptr;

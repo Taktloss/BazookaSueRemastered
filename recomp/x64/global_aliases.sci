@@ -20,3 +20,4 @@ loc_224C0,bs_orig_224C0
 loc_22820,bs_orig_22820
 loc_23A40,bs_orig_23A40
 loc_23CF0,bs_orig_23CF0
+loc_27540,bs_orig_27540

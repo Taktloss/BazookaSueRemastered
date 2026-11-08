@@ -40,6 +40,8 @@ Wird ein Name in `recomp/x64/global_aliases.sci` übernommen, steht das in der S
 | 0x23CF0 | `palette_upload` | ✓ | **[B]** | `(Quelle = EAX, Index = DX, Anzahl = BX)` → DAC 3C8h/3C9h |
 | 0x239F0 | Palette mit Helligkeit setzen | | **[B]** | ruft 0x23A40 (Puffer [0xABCBC] → [0xABCCC]) und 0x23CF0 |
 | 0x5658B / 0x56583 | `outp` / `inp` | | **[B]** | `(Port = EAX, Wert = DL)` bzw. `(Port = EAX)` |
+| 0x269F0 | `screen_output` | ✓ | **[B]** | `(Bild = EAX, x = EDX, y = EBX)` → Bildspeicher über Fenster A, `docs/ersatz.md` |
+| 0x27540 | `blit_opaque_clipped` | ✓ | **[B]** | zuschneiden, dann 0x27710 |
 | 0x21C30 | Füllen mit Bankwechsel | | **[V]** | Rechteck füllen, 4F05h je Bank |
 
 ## 2. Skriptbefehle **[B]**

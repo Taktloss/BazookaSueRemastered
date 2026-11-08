@@ -26,6 +26,12 @@ Im Prüfmodus läuft das Original ohne innere Ersatzhaken (z. B. 0x1DF30 innerha
 Neben dem Gastspeicher wird bei jedem Aufruf auch der Zustand des nachgebildeten VGA-DAC (Palette,
 Lese-/Schreibzeiger) gesichert, zurückgesetzt und verglichen; er liegt auf der Host-Seite.
 
+Für den Bildspeicher (Host-Seite) gibt es eigene Bereiche (`host` im Tabelleneintrag). Unter Windows ist
+das Fenster bei 0xA0000 eine Kopie der eingeblendeten Bank (`platform/vmem`). Direkte Schreibzugriffe
+gehen deshalb über `vesa::vram_write`, das auch die Kopie nachführt. Sonst überschriebe das
+Zurückkopieren beim nächsten Bankwechsel die Ausgabe. Der Prüfmodus gleicht Kopie und Bildspeicher
+vor und nach jedem Lauf ab **[B]**: Ohne das meldete Wine 1274 von 3420 Ausgaben als abweichend.
+
 `bs_call_guest_regs` legt die Register nach dem Aufruf in der festen Ablage `bs_call_guest_result`
 ab. Vorher stand der Zeiger auf die Register in einem Heimplatz des Stackrahmens. Unter Win64
 benutzen die SR-Hilfsroutinen für Port-Ein-/Ausgabe genau diese Plätze als Zwischenspeicher, und der
@@ -47,6 +53,8 @@ erste Vergleich einer Originalfunktion mit `out` (0x23CF0) stürzte unter Wine a
 | 0x22820 | `draw_text` (`text.cpp`) | Text zeichnen: Schriftart 0 (1 Bit, Farbe aus dem Aufruf) oder 1 (8 Bit, optional Schlüsselfarbe → Farbe), x-Versatz- und Vorschubtabelle, danach Bereich ausgeben (0x26660). Schriftaufbau im Dateikopf | Zielbild und Zwischenspeicher; Register nicht (Aufrufer 0x22760/0x227C0 und deren Aufrufer lesen EAX–EDX nicht) **[B]** |
 | 0x23A40 | `palette_brightness` (`palette.cpp`) | Helligkeitsstufe auf Farben anwenden: 64 = unverändert (& 0x3F), darunter c · s / 64, darüber c + (63 − c) · (s − 64) / 64 (arithmetisch geschoben), Ergebnis 6 Bit | alle Register, Zielfarben |
 | 0x23CF0 | `palette_upload` (`palette.cpp`) | Farben in den VGA-DAC schreiben (3C8h Index, 3C9h je Kanal), direkt an `gfx/vga` statt über die Ports | alle Register, DAC-Zustand |
+| 0x27540 | `blit_opaque_clipped` | auf das Zielbild [0x868BC] zuschneiden (links/oben verschiebt Spalte und erste Zeile im Sprite), dann deckend kopieren wie 0x27710. Die Geschwister 0x275D0 (durchsichtig) und 0x27660 (Rechteck) sowie 0x274E0/0x27500/0x27520 sind toter Code **[B]** | ganzes Zielbild; Register nicht (Aufrufer 0x1A32F, 0x1A818, 0x1B29A, 0x1B428, 0x1B4D0 lesen EAX–EDX nicht) **[B]** |
+| 0x269F0 | `screen_output` (`screen.cpp`) | Bild auf den Bildschirm: dieselben Bänke und Versätze wie das Original (auch der Wechsel mitten in der Zeile), aber direkt in den Bildspeicher statt über Fenster A und int 10h 4F05h. Eingeblendete Bank und [0xABC78] bleiben unverändert und damit stimmig. Andere Fenstergeometrie als die des Ports → Original | Bildspeicher (Host); Register nicht (Aufrufer lesen nur ECX) **[B]** |
 | 0x28EE0 | `crc32` | CRC-32 (Tabelle 0x86958, Startwert 0, ohne Endinvertierung), Prüfsumme der Skripte und Spielstände | alle Register |
 
 `object_pixel` (Teil des Treffertests) nutzt auch die Hotspot-Anzeige (docs/hotspots.md).
@@ -75,6 +83,13 @@ Testlauf: Mausraster über drei Räume, Rechtsklickmenü, Raumwechsel.
 - Palette: Testlauf 64 Helligkeits- und 34 DAC-Aufrufe, Selbsttest 1000 Fälle, keine Abweichung
   (Linux und Wine). Gegenproben: falscher DAC-Wert 525 (Spiel) bzw. 491 (Selbsttest), falsche
   Abdunklung 278 bzw. 216 Abweichungen.
+- Sprite zugeschnitten (0x27540): Selbsttest 2000 Fälle mit Lage teils/ganz außerhalb, keine
+  Abweichung; Gegenprobe (Zeilenversatz oben vergessen) 66.
+- Bildschirmausgabe (0x269F0): Testlauf Linux 3490, Wine 3463 Aufrufe, keine Abweichung. Gegenproben:
+  Versatz im normalen Pfad 3490, im Bankwechsel mitten in der Zeile 1411 Abweichungen (der Fall ist
+  also häufig). Bildschirmfotos mit und ohne Ersatz byte-gleich (Linux 6 Läufe, Wine). Ein
+  einzelner Linux-Lauf zeigte nach einem Klick eine Figur in anderer Animationsphase (30 × 60
+  Pixel). Drei Wiederholungen waren wieder gleich, das ist Echtzeit-Schwankung beim Laufen.
 - Filmverwaltung (0x1F980 öffnen, 0x200D0 weiterschalten, 0x1FFC0 schließen) bleibt vorerst
   Original: Sie liest Dateien und reserviert Speicher, im Prüfmodus liefe das doppelt.
 - Gegenprobe: Mit absichtlich eingebauten Fehlern meldet der Prüfmodus 901 bzw. 11 798

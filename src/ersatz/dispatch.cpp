@@ -1,11 +1,13 @@
 // Verteiler für die Haken aus bridge.asm, Betriebsarten an/aus/pruefen (docs/ersatz.md).
 #include <algorithm>
+#include <cstddef>
 #include <cstdlib>
 #include <cstring>
 #include <string>
 #include <vector>
 
 #include "ersatz/ersatz.h"
+#include "gfx/vesa.h"
 #include "gfx/vga.h"
 #include "platform/log.h"
 #include "runtime/game_state.h"
@@ -16,7 +18,7 @@ void bs_call_guest_regs(uint32_t *esp_slot, uint32_t address, bs::ersatz::Regs *
 extern bs::ersatz::Regs bs_call_guest_result;  // Register nach dem Aufruf (bridge.asm)
 extern uint32_t bs_timer_pending;
 void bs_run_timer();
-extern uint8_t bs_orig_13170[], bs_orig_1DF30[], bs_orig_28EE0[], bs_orig_27710[], bs_orig_27AA0[], bs_orig_284A0[], bs_orig_27310[], bs_orig_26660[], bs_orig_202E0[], bs_orig_224C0[], bs_orig_22820[], bs_orig_23A40[], bs_orig_23CF0[];
+extern uint8_t bs_orig_13170[], bs_orig_1DF30[], bs_orig_28EE0[], bs_orig_27710[], bs_orig_27AA0[], bs_orig_284A0[], bs_orig_27310[], bs_orig_26660[], bs_orig_202E0[], bs_orig_224C0[], bs_orig_22820[], bs_orig_23A40[], bs_orig_23CF0[], bs_orig_27540[], bs_orig_269F0[];
 }
 
 namespace bs::ersatz {
@@ -40,6 +42,7 @@ struct Entry {
     bool compare_regs;         // false: Aufrufer lesen die Register nicht [B]
     uint32_t stack_args = 0;   // Anzahl Stack-Argumente (der Aufgerufene räumt sie ab)
     void (*dynamic)(const Regs &, std::vector<Range> &) = nullptr;  // weitere Speicherwirkung
+    void (*host)(const Regs &, uint8_t *&, size_t &) = nullptr;     // Host-Speicher (Bildspeicher)
     uint64_t calls = 0, diffs = 0;
 };
 
@@ -99,11 +102,12 @@ void flc_outputs(const Regs &r, std::vector<Range> &out) {
     clamped(img, 6 + int64_t(s16(img)) * s16(img + 2), out);
 }
 
-// Text zeichnen (0x22820): Zielbild und Zwischenspeicher der Ausgabe
-void text_outputs(const Regs &r, std::vector<Range> &out) {
+// Ganzes Zielbild [0x868BC] (Text zeichnen, zugeschnittenes Sprite). Den Zwischenspeicher der
+// Ausgabe nicht: Die Ausgabe (0x26660) hat im Prüfmodus schon das Original erledigt, der Ersatz
+// lässt sie dann aus.
+void target_image(const Regs &, std::vector<Range> &out) {
     const uint32_t tgt = mem::obj3<uint32_t>(0x868BC);
     clamped(tgt, 6 + int64_t(s16(tgt)) * s16(tgt + 2), out);
-    staging(r, out);
 }
 
 // Helligkeit (0x23A40): Zielfarben
@@ -131,7 +135,12 @@ std::vector<Entry> &table() {
         // 0x22820: Aufrufer (0x22760, 0x227C0 und deren Aufrufer) lesen EAX–EDX nicht [B]
         {0x23A40, "Helligkeit", palette_brightness, bs_orig_23A40, {}, true, 0, brightness_out},
         {0x23CF0, "Palette in DAC", palette_upload, bs_orig_23CF0, {}, true},
-        {0x22820, "Text zeichnen", draw_text, bs_orig_22820, {{0xABCC4, 4}}, false, 2, text_outputs},
+        // 0x269F0: Aufrufer (0x2403B, 0x268BC, 0x2690A, 0x26974) lesen danach nur ECX [B]. Die Bank
+        // bleibt beim Ersatz unverändert, [0xABC78] deshalb nicht vergleichen.
+        {0x269F0, "Bildschirmausgabe", screen_output, bs_orig_269F0, {}, false, 0, nullptr, screen_output_range},
+        {0x22820, "Text zeichnen", draw_text, bs_orig_22820, {}, false, 2, target_image},
+        // 0x27540: Aufrufer (0x1A32F, 0x1A818, 0x1B29A, 0x1B428, 0x1B4D0) lesen EAX–EDX nicht [B]
+        {0x27540, "Sprite zugeschnitten", blit_opaque_clipped, bs_orig_27540, {}, false, 3, target_image},
     };
     return t;
 }
@@ -209,6 +218,10 @@ void check(Entry &e, Regs &r) {
     const auto rs = ranges(e, r);
     const auto before = snapshot(rs);
     const gfx::vga::DacState dac_before = gfx::vga::dac_state();  // Palette liegt auf der Host-Seite
+    uint8_t *host = nullptr;
+    size_t host_size = 0;
+    if (e.host) e.host(r, host, host_size), gfx::vesa::vram_flush();  // Windows: Fensterkopie zuerst
+    const std::vector<uint8_t> host_before(host, host + host_size);
     Regs orig = r;
     std::vector<uint32_t> args;
     for (uint32_t i = 0; i < e.stack_args; ++i) args.push_back(stack_arg(int(i)));
@@ -217,6 +230,9 @@ void check(Entry &e, Regs &r) {
     g_in_original = false;
     const auto after_orig = snapshot(rs);
     const gfx::vga::DacState dac_orig = gfx::vga::dac_state();
+    if (host_size) gfx::vesa::vram_flush();
+    const std::vector<uint8_t> host_orig(host, host + host_size);
+    if (host_size) std::memcpy(host, host_before.data(), host_size), gfx::vesa::vram_reload();
     restore(rs, before);
     if (!(dac_orig == dac_before)) gfx::vga::set_dac_state(dac_before);
     Regs mine = r;
@@ -225,14 +241,21 @@ void check(Entry &e, Regs &r) {
     g_checking = false;
     const auto after_mine = snapshot(rs);
     const bool dac_differs = !(gfx::vga::dac_state() == dac_orig);
+    if (host_size) gfx::vesa::vram_flush();
+    const bool host_differs = host_size && std::memcmp(host, host_orig.data(), host_size) != 0;
     ++e.calls;
     const bool regs_differ = e.compare_regs && std::memcmp(&orig, &mine, sizeof orig) != 0;
-    if (regs_differ || dac_differs || after_orig != after_mine) {
+    if (regs_differ || dac_differs || host_differs || after_orig != after_mine) {
         if (++e.diffs <= 20) {
             log::warn("Ersatz %s weicht ab, Eingabe %s", e.name, describe(r).c_str());
             log::warn("  Original %s", describe(orig).c_str());
             log::warn("  Ersatz   %s", describe(mine).c_str());
             if (dac_differs) log::warn("  VGA-DAC (Palette) weicht ab");
+            for (size_t k = 0; host_differs && k < host_size; ++k)
+                if (host[k] != host_orig[k]) {
+                    log::warn("  Bildspeicher +%zu: Original %02X, Ersatz %02X", k, host_orig[k], host[k]);
+                    break;
+                }
             size_t i = 0;
             for (const Range &v : rs) {
                 for (uint32_t k = 0; k < v.size; ++k)
@@ -247,6 +270,7 @@ void check(Entry &e, Regs &r) {
     }
     restore(rs, after_orig);  // weiter mit dem Ergebnis des Originals
     if (dac_differs) gfx::vga::set_dac_state(dac_orig);
+    if (host_differs) std::memcpy(host, host_orig.data(), host_size), gfx::vesa::vram_reload();
     r = orig;
 }
 
@@ -257,6 +281,17 @@ void check(Entry &e, Regs &r) {
 uint32_t stack_arg(int n) { return guest_u32(*game::esp_slot() + 4 + 4 * uint32_t(n)); }
 
 bool checking() { return g_checking; }
+
+void call_original(uint32_t id, Regs &r) {
+    for (Entry &e : table())
+        if (e.id == id) {
+            const bool was = g_in_original;
+            g_in_original = true;  // Haken lassen das Original durch
+            call_guest(uint32_t(reinterpret_cast<uintptr_t>(e.orig)), r);
+            g_in_original = was;
+            return;
+        }
+}
 
 void poll_timer() {
     if (bs_timer_pending) bs_run_timer();

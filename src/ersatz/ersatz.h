@@ -26,6 +26,8 @@ void call_guest(uint32_t orig_addr, Regs &r, const std::vector<uint32_t> &stack 
 // true, während im Prüfmodus der Ersatz nach dem Original läuft: Aufrufe mit Nebenwirkung, die das
 // Original schon gemacht hat (z. B. 0x26660), dann auslassen.
 bool checking();
+// Original-Funktion id statt des Ersatzes ausführen (für Fälle, die der Ersatz nicht abdeckt).
+void call_original(uint32_t id, Regs &r);
 // Anstehende Timer-Interrupts ausführen, wie es das Rekompilat bei Rücksprüngen und Aufrufen tut
 // (SR_CheckTimer). Ersatzfunktionen rufen das in ihren Schleifen auf, damit Animationen im selben
 // Takt weiterlaufen wie mit dem Original.
@@ -50,6 +52,8 @@ void mask_row_value(Regs &r);
 // Sprite in den Bildpuffer kopieren, deckend (0x27710) bzw. mit Farbe 0 durchsichtig (0x27AA0).
 void blit_opaque(Regs &r);
 void blit_transparent(Regs &r);
+// dasselbe deckend, vorher auf das Zielbild zugeschnitten (0x27540).
+void blit_opaque_clipped(Regs &r);
 // Rechteck aus dem Zielpuffer in ein Bild kopieren (0x284A0).
 void copy_rect(Regs &r);
 // Weltausschnitt mit allen Objekten in ein Bild zusammensetzen (0x27310).
@@ -68,5 +72,8 @@ void draw_text(Regs &r);
 // Palette: Helligkeitsstufe anwenden (0x23A40), Farben in den DAC schreiben (0x23CF0), palette.cpp.
 void palette_brightness(Regs &r);
 void palette_upload(Regs &r);
+// Bild auf den Bildschirm (0x269F0, screen.cpp); Bereich des Bildspeichers für den Prüfmodus.
+void screen_output(Regs &r);
+void screen_output_range(const Regs &r, uint8_t *&start, size_t &size);
 
 }  // namespace bs::ersatz

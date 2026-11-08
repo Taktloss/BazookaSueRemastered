@@ -104,3 +104,5 @@ loc_224C0,1,call bs_hook_224C0|cmp byte [bs_hook_skip], 0|je loc_224C0_orig|RET|
 loc_22820,1,call bs_hook_22820|cmp byte [bs_hook_skip], 0|je loc_22820_orig|RET 8|loc_22820_orig:|PUSH32 esi ; Port: Ersatz Text zeichnen
 loc_23A40,1,call bs_hook_23A40|cmp byte [bs_hook_skip], 0|je loc_23A40_orig|RET|loc_23A40_orig:|PUSH32 esi ; Port: Ersatz Helligkeit
 loc_23CF0,1,call bs_hook_23CF0|cmp byte [bs_hook_skip], 0|je loc_23CF0_orig|RET|loc_23CF0_orig:|PUSH32 ecx ; Port: Ersatz Palette in den DAC
+loc_27540,1,call bs_hook_27540|cmp byte [bs_hook_skip], 0|je loc_27540_orig|RET 12|loc_27540_orig:|PUSH32 esi ; Port: Ersatz Sprite zugeschnitten
+loc_269F0,1,call bs_hook_269F0|cmp byte [bs_hook_skip], 0|je loc_269F0_orig|RET|loc_269F0_orig:|PUSH32 ecx ; Port: Ersatz Bildschirmausgabe

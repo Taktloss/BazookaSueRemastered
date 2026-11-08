@@ -244,13 +244,13 @@ void run_selftest() {
     auto rnd = [&](int lo, int hi) { return std::uniform_int_distribution<int>(lo, hi)(rng); };
     // eigener Zielpuffer; die Bereichsliste (0x26660) bleibt währenddessen aus
     const uint32_t buf = mem::alloc_block(6 + kStride * kRows);
-    const uint16_t stride = kStride;
-    std::memcpy(mem::ptr(buf), &stride, 2);
+    const uint16_t dims[2] = {kStride, kRows};  // Breite, Höhe (0x27540 schneidet darauf zu)
+    std::memcpy(mem::ptr(buf), dims, 4);
     const uint32_t old_target = mem::obj3<uint32_t>(kTarget), old_list = mem::obj3<uint32_t>(kDirtyList);
     mem::obj3<uint32_t>(kTarget) = buf;
     mem::obj3<uint32_t>(kDirtyList) = 0;
     int cases = 0, bad = 0;
-    for (uint32_t id : {0x27710u, 0x27AA0u})
+    for (uint32_t id : {0x27710u, 0x27AA0u, 0x27540u})
         for (int fmt = 0; fmt <= 4; ++fmt)
             for (int mir = 0; mir <= 1; ++mir)
                 for (int n = 0; n < 200; ++n) {
@@ -258,7 +258,10 @@ void run_selftest() {
                     const int sw = rnd(1, 120), sh = rnd(1, 40);
                     const uint32_t spr = make_sprite(rng, fmt, mir, sw, sh);
                     const int skip = rnd(0, sw - 1), w = rnd(1, sw - skip), row0 = rnd(0, sh - 1), h = rnd(1, sh - row0);
-                    const int x = rnd(0, kStride - w), y = rnd(0, kRows - h);
+                    // 0x27540 schneidet selbst zu: Lage auch teils oder ganz außerhalb
+                    const bool clip = id == 0x27540u;
+                    const int x = clip ? rnd(-w - 5, kStride + 5) : rnd(0, kStride - w);
+                    const int y = clip ? rnd(-h - 5, kRows + 5) : rnd(0, kRows - h);
                     const Regs r{spr, uint32_t(y), uint32_t(skip), uint32_t(x), 0x11111111, 0x22222222, 0x33333333};
                     ++cases;
                     if (!check_call(id, r, {uint32_t(row0), uint32_t(w), uint32_t(h)})) ++bad;

@@ -1,3 +1,4 @@
+#include <algorithm>
 #include "platform/vmem.h"
 
 #ifdef _WIN32
@@ -91,6 +92,17 @@ void Shared::sync() {
     if (m_copy) std::memcpy(m_host + m_copy_off, m_copy, m_copy_size);
 }
 
+void Shared::reload() {
+    if (m_copy) std::memcpy(m_copy, m_host + m_copy_off, m_copy_size);
+}
+
+void Shared::write(size_t offset, const void *src, size_t bytes) {
+    std::memcpy(m_host + offset, src, bytes);
+    if (!m_copy) return;
+    const size_t lo = std::max(offset, m_copy_off), hi = std::min(offset + bytes, m_copy_off + m_copy_size);
+    if (lo < hi) std::memcpy(m_copy + (lo - m_copy_off), static_cast<const uint8_t *>(src) + (lo - offset), hi - lo);
+}
+
 #else
 
 size_t granularity() { return size_t(sysconf(_SC_PAGESIZE)); }
@@ -132,6 +144,8 @@ bool Shared::map_at(uintptr_t addr, size_t offset, size_t bytes, bool replace) {
 }
 
 void Shared::sync() {}  // echte Abbildung, nichts zu kopieren
+void Shared::reload() {}
+void Shared::write(size_t offset, const void *src, size_t bytes) { std::memcpy(m_host + offset, src, bytes); }
 
 #endif
 
