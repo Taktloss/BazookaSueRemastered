@@ -59,6 +59,9 @@ Lies zuerst PLAN.md (Datei heißt `PLAN.MD`), dort stehen Ziel, Phasen und Arbei
 - **Neu entdeckt:** `INTRO/DEMO.EXE` ist eine **andere** EXE (504 335 statt 519 547 Byte). Die Haupt-EXE
   spielt das Intro mit den Intro-Daten vollständig ab **[B]**; ob sich die Intro-EXE anders verhält, ist offen **[V]**. Sie ist ein älterer
   Beta-Build derselben Engine (Text „Testen der BETA Version“, ohne Inventar); für das Intro unnötig.
+- **Phase 4 begonnen (2026-11-08).** Format `CODE` vollständig (docs/formats/code.md,
+  tools/formats/bs_code.py `check`: 111 Skripte, 263 103 Befehle, 0 Fehler). Sprachzeilen haben Text
+  im Skript (Zweig ohne Sprache, `SET_TEXT`) → Untertitel möglich. Format `DAT` in Arbeit.
 - **Schnellspeichern F5 / Schnellladen F9** (2026-11-08, docs/quicksave.md): Engine-Routinen über einen
   Haken zwischen zwei Skriptbefehlen (bs_vm_hook); Linux und Wine geprüft.
 - **Bildfilter und Overlay** (2026-11-08, docs/gfx.md §5): F11 öffnet Einstellungen im Spiel (ImGui);
