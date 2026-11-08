@@ -142,6 +142,15 @@ uint32_t resize_block(uint32_t linear, uint32_t new_size) {
     return n;
 }
 
+bool containing_block(uint32_t linear, uint32_t *start, uint32_t *size) {
+    auto it = g_blocks.upper_bound(linear);
+    if (it == g_blocks.begin()) return false;
+    --it;
+    if (linear - it->first >= it->second.size) return false;
+    *start = it->first, *size = it->second.size;
+    return true;
+}
+
 uint32_t block_size(uint32_t linear) {
     auto it = g_blocks.find(linear);
     return it == g_blocks.end() ? 0 : it->second.size;

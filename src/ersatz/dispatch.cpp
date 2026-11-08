@@ -1,4 +1,5 @@
 // Verteiler für die Haken aus bridge.asm, Betriebsarten an/aus/pruefen (docs/ersatz.md).
+#include <algorithm>
 #include <cstdlib>
 #include <cstring>
 #include <string>
@@ -11,7 +12,7 @@
 
 extern "C" {
 void bs_call_guest_regs(uint32_t *esp_slot, uint32_t address, bs::ersatz::Regs *r);
-extern uint8_t bs_orig_13170[], bs_orig_1DF30[], bs_orig_28EE0[];
+extern uint8_t bs_orig_13170[], bs_orig_1DF30[], bs_orig_28EE0[], bs_orig_27710[], bs_orig_27AA0[];
 }
 
 namespace bs::ersatz {
@@ -22,6 +23,9 @@ enum class Mode { On, Off, Check };
 struct Var {
     uint32_t orig, size;  // Original-Adresse in obj3, Größe in Byte
 };
+struct Range {
+    uint32_t lin, size;  // lineare Adresse, Größe in Byte
+};
 
 struct Entry {
     uint32_t id;
@@ -30,8 +34,24 @@ struct Entry {
     uint8_t *orig;
     std::vector<Var> outputs;  // Speicherwirkung, die verglichen wird
     bool compare_regs;         // false: Aufrufer lesen die Register nicht [B]
+    uint32_t stack_args = 0;   // Anzahl Stack-Argumente (der Aufgerufene räumt sie ab)
+    void (*dynamic)(const Regs &, std::vector<Range> &) = nullptr;  // weitere Speicherwirkung
     uint64_t calls = 0, diffs = 0;
 };
+
+// Zeilen des Bildpuffers, die ein Sprite-Kopieren berühren kann (eine Zeile Rand je Seite).
+void blit_rows(const Regs &r, std::vector<Range> &out) {
+    const uint32_t buf = mem::obj3<uint32_t>(0x868BC);
+    const int32_t stride = *static_cast<const int16_t *>(mem::ptr(buf));
+    const uint32_t h = stack_arg(2);
+    if (stride <= 0 || h > 4096) return;
+    int64_t lo = int64_t(buf) + 6 + (int64_t(int32_t(r.ebx)) - 1) * stride, hi = lo + int64_t(h + 2) * stride;
+    // auf den Pufferblock begrenzen, damit der Vergleich nicht über das Ende des Speichers liest
+    uint32_t bstart, bsize;
+    if (!mem::containing_block(buf, &bstart, &bsize)) return;  // unbekannter Puffer: nicht vergleichen
+    lo = std::max<int64_t>(lo, bstart), hi = std::min<int64_t>(hi, int64_t(bstart) + bsize);
+    if (hi > lo) out.push_back({uint32_t(lo), uint32_t(hi - lo)});
+}
 
 std::vector<Entry> &table() {
     static std::vector<Entry> t = {
@@ -39,6 +59,9 @@ std::vector<Entry> &table() {
         {0x13170, "Treffertest", hit_test, bs_orig_13170, {{0xA6F64, 4}, {0xA6F68, 4}, {0xA6870, 4}, {0xABA2A, 2}, {0xABA2C, 2}}, false},
         {0x1DF30, "Maskenzeile", mask_row_value, bs_orig_1DF30, {}, true},
         {0x28EE0, "CRC-32", crc32, bs_orig_28EE0, {}, true},
+        // 0x27710/0x27AA0: Aufrufer 0x27310/0x27540 laden danach alle Register neu [B]
+        {0x27710, "Sprite deckend", blit_opaque, bs_orig_27710, {}, false, 3, blit_rows},
+        {0x27AA0, "Sprite durchsichtig", blit_transparent, bs_orig_27AA0, {}, false, 3, blit_rows},
     };
     return t;
 }
@@ -46,7 +69,8 @@ std::vector<Entry> &table() {
 Mode mode() {
     static const Mode m = [] {
         const char *e = std::getenv("BS_ERSATZ");
-        const Mode v = !e ? Mode::On : !std::strcmp(e, "aus") ? Mode::Off : !std::strcmp(e, "pruefen") ? Mode::Check : Mode::On;
+        const bool check = e && (!std::strcmp(e, "pruefen") || !std::strcmp(e, "selbsttest"));
+        const Mode v = !e ? Mode::On : !std::strcmp(e, "aus") ? Mode::Off : check ? Mode::Check : Mode::On;
         log::info("Ersatzfunktionen: %s", v == Mode::On ? "an" : v == Mode::Off ? "aus" : "pruefen");
         if (v == Mode::Check) {
             table();  // vor atexit anlegen, sonst ist sie beim Bericht schon abgebaut
@@ -62,18 +86,31 @@ Mode mode() {
 }
 
 bool g_in_original = false;  // Original läuft gerade zum Vergleich: innere Haken nicht ersetzen
+bool g_checking = false;     // Ersatz läuft im Prüfmodus nach dem Original
 
-std::vector<uint8_t> snapshot(const Entry &e) {
+std::vector<Range> ranges(const Entry &e, const Regs &r) {
+    std::vector<Range> out;
+    for (const Var &v : e.outputs) out.push_back({mem::obj3_lin(v.orig), v.size});
+    if (e.dynamic) e.dynamic(r, out);
+    return out;
+}
+std::vector<uint8_t> snapshot(const std::vector<Range> &rs) {
     std::vector<uint8_t> s;
-    for (const Var &v : e.outputs) {
-        const uint8_t *p = mem::obj3_ptr(v.orig);
+    for (const Range &v : rs) {
+        const uint8_t *p = static_cast<const uint8_t *>(mem::ptr(v.lin));
         s.insert(s.end(), p, p + v.size);
     }
     return s;
 }
-void restore(const Entry &e, const std::vector<uint8_t> &s) {
+void restore(const std::vector<Range> &rs, const std::vector<uint8_t> &s) {
     size_t i = 0;
-    for (const Var &v : e.outputs) std::memcpy(mem::obj3_ptr(v.orig), &s[i], v.size), i += v.size;
+    for (const Range &v : rs) std::memcpy(mem::ptr(v.lin), &s[i], v.size), i += v.size;
+}
+
+uint32_t guest_u32(uint32_t lin) {
+    uint32_t v;
+    std::memcpy(&v, mem::ptr(lin), 4);
+    return v;
 }
 
 std::string describe(const Regs &r) {
@@ -84,16 +121,21 @@ std::string describe(const Regs &r) {
 }
 
 void check(Entry &e, Regs &r) {
-    const auto before = snapshot(e);
+    const auto rs = ranges(e, r);
+    const auto before = snapshot(rs);
     Regs orig = r;
+    std::vector<uint32_t> args;
+    for (uint32_t i = 0; i < e.stack_args; ++i) args.push_back(stack_arg(int(i)));
     g_in_original = true;
-    bs_call_guest_regs(game::esp_slot(), uint32_t(reinterpret_cast<uintptr_t>(e.orig)), &orig);
+    call_guest(uint32_t(reinterpret_cast<uintptr_t>(e.orig)), orig, args);
     g_in_original = false;
-    const auto after_orig = snapshot(e);
-    restore(e, before);
+    const auto after_orig = snapshot(rs);
+    restore(rs, before);
     Regs mine = r;
+    g_checking = true;
     e.impl(mine);
-    const auto after_mine = snapshot(e);
+    g_checking = false;
+    const auto after_mine = snapshot(rs);
     ++e.calls;
     const bool regs_differ = e.compare_regs && std::memcmp(&orig, &mine, sizeof orig) != 0;
     if (regs_differ || after_orig != after_mine) {
@@ -102,22 +144,62 @@ void check(Entry &e, Regs &r) {
             log::warn("  Original %s", describe(orig).c_str());
             log::warn("  Ersatz   %s", describe(mine).c_str());
             size_t i = 0;
-            for (const Var &v : e.outputs) {
-                if (std::memcmp(&after_orig[i], &after_mine[i], v.size)) {
-                    uint32_t a = 0, m = 0;
-                    std::memcpy(&a, &after_orig[i], v.size);
-                    std::memcpy(&m, &after_mine[i], v.size);
-                    log::warn("  [0x%X] Original %X, Ersatz %X", v.orig, a, m);
-                }
+            for (const Range &v : rs) {
+                for (uint32_t k = 0; k < v.size; ++k)
+                    if (after_orig[i + k] != after_mine[i + k]) {
+                        log::warn("  [lin %08X +%u] Original %02X, Ersatz %02X (erste Abweichung im Bereich)", v.lin, k,
+                                  after_orig[i + k], after_mine[i + k]);
+                        break;
+                    }
                 i += v.size;
             }
         }
     }
-    restore(e, after_orig);  // weiter mit dem Ergebnis des Originals
+    restore(rs, after_orig);  // weiter mit dem Ergebnis des Originals
     r = orig;
 }
 
 }  // namespace
+
+// Beim Eintritt in die gehakte Funktion liegt die Rücksprungadresse auf dem Gaststack, darüber
+// die Stack-Argumente.
+uint32_t stack_arg(int n) { return guest_u32(*game::esp_slot() + 4 + 4 * uint32_t(n)); }
+
+bool checking() { return g_checking; }
+
+bool check_call(uint32_t id, const Regs &r, const std::vector<uint32_t> &stack) {
+    for (Entry &e : table()) {
+        if (e.id != id) continue;
+        // Aufruf nachstellen: Argumente und eine Schein-Rücksprungadresse auf den Gaststack
+        uint32_t *slot = game::esp_slot();
+        const uint32_t esp0 = *slot;
+        uint32_t esp = esp0;
+        for (size_t i = stack.size(); i-- > 0;) esp -= 4, std::memcpy(mem::ptr(esp), &stack[i], 4);
+        esp -= 4;
+        std::memset(mem::ptr(esp), 0, 4);
+        *slot = esp;
+        const uint64_t diffs = e.diffs;
+        Regs copy = r;
+        check(e, copy);
+        *slot = esp0;
+        return e.diffs == diffs;
+    }
+    return false;
+}
+
+void call_guest(uint32_t addr, Regs &r, const std::vector<uint32_t> &args) {
+    uint32_t *slot = game::esp_slot();
+    const uint32_t esp0 = *slot;
+    uint32_t esp = esp0;
+    for (size_t i = args.size(); i-- > 0;) {
+        esp -= 4;
+        std::memcpy(mem::ptr(esp), &args[i], 4);
+    }
+    *slot = esp;
+    bs_call_guest_regs(slot, addr, &r);
+    if (*slot != esp0) log::fatal("Ersatz: Gaststack nach Aufruf von %08X verschoben (%08X statt %08X)", addr, *slot, esp0);
+}
+
 }  // namespace bs::ersatz
 
 // Rückgabe 1: Original überspringen (Register stehen in *r), 0: Original ausführen.
@@ -125,6 +207,11 @@ extern "C" uint32_t bs_hook_dispatch(uint32_t id, bs::ersatz::Regs *r) {
     using namespace bs::ersatz;
     const Mode m = mode();
     if (m == Mode::Off || g_in_original) return 0;
+    static bool selftest_done = false;
+    if (!selftest_done) {
+        selftest_done = true;
+        if (const char *e = std::getenv("BS_ERSATZ"); e && !std::strcmp(e, "selbsttest")) run_selftest();
+    }
     for (Entry &e : table()) {
         if (e.id != id) continue;
         if (m == Mode::Check) check(e, *r);

@@ -156,3 +156,121 @@ void crc32(Regs &r) {
 }
 
 }  // namespace bs::ersatz
+
+// ---------------------------------------------------------------------------------------------
+// Sprites in den Bildpuffer (docs/ersatz.md, Formate docs/hotspots.md) [B]
+//
+// EAX Sprite, EDX Ziel-x, EBX Ziel-y, ECX erste Quellspalte; Stack: erste Quellzeile, Breite, Höhe.
+// Ziel: Puffer [0x868BC] (+0 s16 Zeilenlänge, +6 Pixel). Gespiegelte Sprites (Bit 0 von +4) laufen
+// von rechts nach links; die Quellspalte zählt dann von rechts. Zum Schluss meldet die Funktion das
+// Rechteck an 0x26660 (Liste der geänderten Bereiche).
+namespace bs::ersatz {
+namespace {
+
+constexpr uint32_t kTarget = 0x868BC;
+extern "C" uint8_t bs_orig_26660[];  // Rechteck in die Liste der geänderten Bereiche
+
+void blit(Regs &r, bool transparent) {
+    const uint32_t sprite = r.eax, x = r.edx, y = r.ebx;
+    int32_t skip = int32_t(r.ecx);
+    const uint32_t row0 = stack_arg(0);
+    const int32_t W = int32_t(stack_arg(1));
+    const uint32_t H = stack_arg(2);
+    const uint32_t buf = mem::obj3<uint32_t>(kTarget);
+    const int32_t stride = rd<int16_t>(buf), sw = rd<int16_t>(sprite);
+    uint32_t rowp = buf + 6 + x + uint32_t(int32_t(y) * stride);
+    const bool mirrored = b(sprite + 4) & 1;
+    if (mirrored) skip = sw - (W + skip);
+
+    int fmt = 0;
+    switch (rd<uint16_t>(sprite + 4) & 0x0F00) {
+        case 0x100: fmt = 1; break;
+        case 0x200: fmt = 2; break;
+        case 0x300: fmt = 3; break;
+        case 0x400: fmt = 4; break;
+        default: break;
+    }
+    static constexpr uint32_t kEntry[] = {0, 4, 8, 4, 6};
+    uint32_t e = sprite + 6 + row0 * kEntry[fmt];
+    uint32_t raw = sprite + 6 + uint32_t(skip) + uint32_t(sw) * row0;  // nur Format 0
+
+    for (uint32_t row = 0; row < H; ++row, rowp += uint32_t(stride)) {
+        int32_t n = W, len, start = 0;
+        uint32_t src;
+        bool holes = true;  // Zeile enthält Farbe 0 (sonst wird einfach kopiert)
+        uint32_t off_mask = 0;
+        if (fmt == 0) {
+            len = W, src = raw;
+        } else {
+            switch (fmt) {
+                case 1:
+                    len = b(e + 3), start = b(e + 2), off_mask = rd<uint16_t>(e);
+                    holes = off_mask & 0x8000, src = e + (off_mask & 0x7FFF);
+                    break;
+                case 2: {
+                    const uint32_t v = rd<uint32_t>(e);
+                    len = rd<uint16_t>(e + 6), start = rd<uint16_t>(e + 4);
+                    holes = v & 0x80000000u, src = e + (v & 0x7FFFFFFF);
+                    break;
+                }
+                case 3: {
+                    const uint32_t v = rd<uint32_t>(e);
+                    len = int32_t((v >> 17) & 0xFF), start = int32_t((v >> 25) & 0x3F);
+                    holes = v & 0x80000000u, src = e + (v & 0x1FFFF);
+                    break;
+                }
+                default: {  // 4: u16 Anfang (Bit 15 = Löcher), dann u32 wie oben
+                    const uint16_t s = rd<uint16_t>(e);
+                    const uint32_t v = rd<uint32_t>(e + 2);
+                    start = s & 0xFFF, holes = s & 0x8000;
+                    len = int32_t(v >> 20), src = e + 2 + (v & 0xFFFFF);
+                    break;
+                }
+            }
+            e += kEntry[fmt];
+        }
+        // Linke Kante: Zeile beginnt erst nach der ersten sichtbaren Spalte → Ziel verschieben,
+        // sonst die übersprungenen Quellpixel auslassen.
+        int32_t off = 0;
+        if (fmt != 0) {
+            off = skip - start;
+            if (off < 0) {
+                n += off;
+            } else {
+                src += uint32_t(off), len -= off, off = 0;
+            }
+        }
+        if (!transparent) holes = false;
+        int32_t done = 0;
+        if (n > 0 && len > 0) {
+            if (n > len) n = len;
+            uint8_t *s = static_cast<uint8_t *>(mem::ptr(src));
+            if (!mirrored) {
+                uint8_t *d = static_cast<uint8_t *>(mem::ptr(rowp - uint32_t(off)));
+                if (holes) {
+                    for (int32_t i = 0; i < n; ++i)
+                        if (s[i]) d[i] = s[i];
+                } else {
+                    std::memmove(d, s, size_t(n));
+                }
+            } else {
+                uint8_t *d = static_cast<uint8_t *>(mem::ptr(rowp + uint32_t(off + W - 1)));
+                for (int32_t i = 0; i < n; ++i)
+                    if (!holes || s[i]) *(d - i) = s[i];
+            }
+            done = n;
+        }
+        if (fmt == 0) raw += uint32_t(done) + uint32_t(sw - W);
+    }
+    if (!checking()) {
+        Regs d{x, uint32_t(W), H, y, r.esi, r.edi, r.ebp};
+        call_guest(uint32_t(reinterpret_cast<uintptr_t>(bs_orig_26660)), d, {0});
+    }
+}
+
+}  // namespace
+
+void blit_opaque(Regs &r) { blit(r, false); }
+void blit_transparent(Regs &r) { blit(r, true); }
+
+}  // namespace bs::ersatz

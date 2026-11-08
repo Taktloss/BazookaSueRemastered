@@ -9,6 +9,7 @@
 #pragma once
 
 #include <cstdint>
+#include <vector>
 
 namespace bs::ersatz {
 
@@ -17,6 +18,21 @@ struct Regs {
     uint32_t eax, ebx, ecx, edx, esi, edi, ebp;
 };
 
+// Für Ersatzfunktionen: n-tes Stack-Argument (Watcom: ab dem 5. Parameter, rechts nach links).
+uint32_t stack_arg(int n);
+// Original-Funktion aufrufen (Register in r, Stack-Argumente in Aufrufreihenfolge; der Aufgerufene
+// räumt sie ab wie im Original).
+void call_guest(uint32_t orig_addr, Regs &r, const std::vector<uint32_t> &stack = {});
+// true, während im Prüfmodus der Ersatz nach dem Original läuft: Aufrufe mit Nebenwirkung, die das
+// Original schon gemacht hat (z. B. 0x26660), dann auslassen.
+bool checking();
+
+// Selbsttest (BS_ERSATZ=selbsttest): ruft Original und Ersatz mit den Registern r und den
+// Stack-Argumenten auf und vergleicht; true bei Gleichheit.
+bool check_call(uint32_t id, const Regs &r, const std::vector<uint32_t> &stack);
+// Zufallsfälle für Funktionen, deren Varianten im normalen Spiel selten vorkommen (selftest.cpp).
+void run_selftest();
+
 // Treffertest Maus → Objekt/Bereich (Original 0x13170).
 void hit_test(Regs &r);
 // Hat das Objekt (Datensatz, lineare Adresse) am Punkt (lx, ly) relativ zu seiner linken oberen
@@ -24,6 +40,9 @@ void hit_test(Regs &r);
 bool object_pixel(uint32_t obj, int32_t lx, int32_t ly);
 // Wert einer Zeile der Mausmaske im Format 1 (Original 0x1DF30).
 void mask_row_value(Regs &r);
+// Sprite in den Bildpuffer kopieren, deckend (0x27710) bzw. mit Farbe 0 durchsichtig (0x27AA0).
+void blit_opaque(Regs &r);
+void blit_transparent(Regs &r);
 // CRC-32 ohne Vor- und Nachbearbeitung (Original 0x28EE0).
 void crc32(Regs &r);
 

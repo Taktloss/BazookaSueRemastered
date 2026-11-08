@@ -19,6 +19,7 @@ Jede ersetzte Funktion wird im laufenden Spiel gegen das Original geprüft.
 |---|---|
 | `an` (Standard) | nur der Ersatz läuft |
 | `aus` | nur das Original läuft |
+| `selbsttest` | wie `pruefen`, zusätzlich beim ersten Haken 4000 Zufallsfälle für das Sprite-Kopieren (alle Formate, gespiegelt/ungespiegelt; `src/ersatz/selftest.cpp`) |
 | `pruefen` | beide laufen. Verglichen werden Register und die angegebene Speicherwirkung; Abweichungen kommen ins Log (die ersten 20 je Funktion), beim Beenden steht eine Zählung. Das Spiel läuft mit dem Ergebnis des Originals weiter. |
 
 Im Prüfmodus läuft das Original ohne innere Ersatzhaken (z. B. 0x1DF30 innerhalb von 0x13170).
@@ -29,6 +30,8 @@ Im Prüfmodus läuft das Original ohne innere Ersatzhaken (z. B. 0x1DF30 innerha
 |---|---|---|---|
 | 0x13170 | `hit_test` | Treffertest Maus → Objekt (pixelgenau, Formate 0x100–0x400, roh) bzw. Bereich der Mausmaske | Speicher: 0xA6F64, 0xA6F68, 0xA6870, 0xABA2A, 0xABA2C. Register nicht: die drei Aufrufer lesen danach nur 0xABA2A/0xABA2C **[B]** |
 | 0x1DF30 | `mask_row_value` | Wert an x in einer RLE-Zeile der Mausmaske (Format 1) | alle Register |
+| 0x27710 | `blit_opaque` | Sprite deckend in den Bildpuffer [0x868BC] (Formate 0–4, Spiegelung, Beschnitt links), meldet das Rechteck an 0x26660 | Zeilen des Zielpuffers; Register nicht (Aufrufer 0x27310/0x27540 laden neu) **[B]** |
+| 0x27AA0 | `blit_transparent` | wie oben, Farbe 0 durchsichtig, außer in Zeilen ohne Löcher-Bit | wie oben |
 | 0x28EE0 | `crc32` | CRC-32 (Tabelle 0x86958, Startwert 0, ohne Endinvertierung), Prüfsumme der Skripte und Spielstände | alle Register |
 
 `object_pixel` (Teil des Treffertests) nutzt auch die Hotspot-Anzeige (docs/hotspots.md).
@@ -39,8 +42,20 @@ Testlauf: Mausraster über drei Räume, Rechtsklickmenü, Raumwechsel.
 
 - Linux: Treffertest 19 807 Aufrufe, Maskenzeile 11 799, CRC 4, keine Abweichung.
 - Windows (Wine): 21 864 / 11 721 / 4, keine Abweichung.
+- Sprite-Kopieren: Intro komplett geprüft, 59 736 durchsichtige und 4 deckende Aufrufe, keine
+  Abweichung. Im Spiel kommen nur die Formate 0x100, 0x300, 0x400 ungespiegelt vor; der Selbsttest
+  deckt den Rest ab: 4000 Fälle, keine Abweichung (Linux und Wine). Gegenprobe mit falscher
+  Spiegelung: 1693 Abweichungen.
 - Gegenprobe: Mit absichtlich eingebauten Fehlern meldet der Prüfmodus 901 bzw. 11 798
   Abweichungen; das Orakel greift also.
+
+## Funktionen mit Stack-Argumenten
+
+Watcom übergibt ab dem 5. Parameter auf dem Stack, der Aufgerufene räumt ab (`RET n`). Der Haken
+endet dann mit `RET n` (siehe `instruction_replacements.sci`), der Ersatz liest die Argumente mit
+`stack_arg(i)`. Im Prüfmodus legt `call_guest` sie für das Original neu ab. Aufrufe mit Nebenwirkung,
+die das Original schon gemacht hat (0x26660), lässt der Ersatz im Prüfmodus aus (`checking()`).
+Der verglichene Pufferbereich wird auf den Heap-Block begrenzt (`mem::containing_block`).
 
 ## Neue Funktion ersetzen
 

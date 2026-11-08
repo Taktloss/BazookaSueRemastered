@@ -49,6 +49,8 @@ uint32_t alloc_block(uint32_t size);
 bool free_block(uint32_t linear);
 uint32_t resize_block(uint32_t linear, uint32_t new_size);  // darf verschieben
 uint32_t block_size(uint32_t linear);                       // 0, wenn unbekannt
+// Heap-Block, in dem die Adresse liegt: Anfang und Größe; false, wenn sie in keinem liegt.
+bool containing_block(uint32_t linear, uint32_t *start, uint32_t *size);
 
 // DOS-Speicher in Paragraphen (16 Byte). Rückgabe: Segment oder 0; bei 0 steht in *largest der
 // größte freie Block.

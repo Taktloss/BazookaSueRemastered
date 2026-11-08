@@ -9,3 +9,6 @@ loc_1DFC0,bs_engine_load_room
 loc_13170,bs_orig_13170
 loc_1DF30,bs_orig_1DF30
 loc_28EE0,bs_orig_28EE0
+loc_27710,bs_orig_27710
+loc_27AA0,bs_orig_27AA0
+loc_26660,bs_orig_26660

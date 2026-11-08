@@ -22,3 +22,5 @@ extern bs_hook_skip
 extern bs_hook_13170
 extern bs_hook_1DF30
 extern bs_hook_28EE0
+extern bs_hook_27710
+extern bs_hook_27AA0

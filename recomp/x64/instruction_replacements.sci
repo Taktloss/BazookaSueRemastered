@@ -94,3 +94,5 @@ loc_13045,5,call bs_vm_hook|mov eax, [loc_A6848] ; wie oben, Hauptschleife der S
 loc_13170,1,call bs_hook_13170|cmp byte [bs_hook_skip], 0|je loc_13170_orig|RET|loc_13170_orig:|PUSH32 ebx ; Port: Ersatz Treffertest (src/ersatz/, docs/ersatz.md)
 loc_1DF30,1,call bs_hook_1DF30|cmp byte [bs_hook_skip], 0|je loc_1DF30_orig|RET|loc_1DF30_orig:|PUSH32 esi ; Port: Ersatz Zeilendecoder der Mausmaske
 loc_28EE0,1,call bs_hook_28EE0|cmp byte [bs_hook_skip], 0|je loc_28EE0_orig|RET|loc_28EE0_orig:|PUSH32 ebx ; Port: Ersatz CRC-32
+loc_27710,1,call bs_hook_27710|cmp byte [bs_hook_skip], 0|je loc_27710_orig|RET 12|loc_27710_orig:|PUSH32 esi ; Port: Ersatz Sprite deckend kopieren
+loc_27AA0,1,call bs_hook_27AA0|cmp byte [bs_hook_skip], 0|je loc_27AA0_orig|RET 12|loc_27AA0_orig:|PUSH32 esi ; Port: Ersatz Sprite durchsichtig kopieren
