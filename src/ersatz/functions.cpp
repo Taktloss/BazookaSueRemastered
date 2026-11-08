@@ -426,6 +426,8 @@ void copy_rect(Regs &r) {
 void compose(Regs &r) { compose(int32_t(r.eax), int32_t(r.edx), int32_t(r.ebx), int32_t(r.ecx), stack_arg(0)); }
 
 // EAX x, EDX y, EBX Breite, ECX Höhe; Stack: Bit 0 = nur sammeln.
+void update_area(int32_t x, int32_t y, int32_t w, int32_t h, bool defer) { update(x, y, w, h, defer); }
+
 void update_rect(Regs &r) {
     update(int32_t(r.eax), int32_t(r.edx), int32_t(r.ebx), int32_t(r.ecx), stack_arg(0) & 1);
 }

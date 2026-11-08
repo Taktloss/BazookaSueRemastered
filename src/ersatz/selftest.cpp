@@ -1,5 +1,6 @@
 // Selbsttest der Ersatzfunktionen mit Zufallsfällen (BS_ERSATZ=selbsttest, docs/ersatz.md).
 // Läuft beim ersten Haken im Spiel; Original und Ersatz bekommen dieselben Eingaben.
+#include <algorithm>
 #include <cstring>
 #include <random>
 #include <vector>
@@ -62,7 +63,181 @@ uint32_t make_sprite(std::mt19937 &rng, int fmt, bool mirrored, int sw, int sh) 
     return lin;
 }
 
+
+// ---- FLC-Bilder (0x202E0) ----
+
+struct Bytes {
+    std::vector<uint8_t> v;
+    void b(int x) { v.push_back(uint8_t(x)); }
+    void w(int x) { b(x), b(x >> 8); }
+    void d(uint32_t x) { w(int(x)), w(int(x >> 16)); }
+};
+
+// Ein Unter-Chunk der Art type mit gültigen Daten für einen Film fw × fh.
+std::vector<uint8_t> make_chunk(std::mt19937 &rng, int type, int fw, int fh) {
+    auto rnd = [&](int lo, int hi) { return std::uniform_int_distribution<int>(lo, hi)(rng); };
+    Bytes o;
+    switch (type) {
+        case 4:
+        case 11: {  // Palette: Pakete aus Sprung, Anzahl (0 = 256), Farben
+            const int packets = rnd(1, 3);
+            o.w(packets);
+            int idx = 0;
+            for (int i = 0; i < packets; ++i) {
+                const int skip = rnd(0, 20), n = idx + skip >= 256 ? 1 : rnd(1, std::min(60, 256 - idx - skip));
+                const bool all = rnd(0, 15) == 0 && idx == 0 && i == 0;
+                o.b(all ? 0 : skip), o.b(all ? 0 : n);
+                for (int k = 0; k < (all ? 256 : n) * 3; ++k) o.b(rnd(0, 255));
+                idx += all ? 256 : skip + n;
+                if (idx >= 256) {
+                    o.v[0] = uint8_t(i + 1);  // Paketanzahl kürzen
+                    break;
+                }
+            }
+            break;
+        }
+        case 7: {  // DELTA_FLC: Zeilen mit Wortpaketen
+            const size_t at = o.v.size();
+            o.w(0);
+            int y = 0, lines = 0;
+            while (y < fh && lines < rnd(1, fh)) {
+                if (rnd(0, 2) == 0 && y + 1 < fh) {
+                    const int k = rnd(1, std::min(8, fh - y - 1));
+                    o.w(0x10000 - k);  // Zeilen überspringen
+                    y += k;
+                }
+                if (rnd(0, 4) == 0) o.w(0x8000 | rnd(0, 255));  // letztes Pixel der Zeile
+                const int packets = rnd(0, 4);
+                o.w(packets);
+                for (int x = 0, i = 0; i < packets; ++i) {
+                    const int skip = std::min(rnd(0, 10), fw - x) & ~1;
+                    x += skip;
+                    const int room = (fw - x) / 2;
+                    const int n = room ? rnd(1, std::min(room, 20)) : 0;
+                    o.b(skip);
+                    if (n > 0 && rnd(0, 1)) {  // Anzahl 0 liest die Engine als Wiederholung
+                        o.b(n);
+                        for (int k = 0; k < 2 * n; ++k) o.b(rnd(0, 255));
+                    } else {
+                        o.b(-n), o.w(rnd(0, 0xFFFF));
+                    }
+                    x += 2 * n;
+                }
+                ++y, ++lines;
+            }
+            o.v[at] = uint8_t(lines), o.v[at + 1] = uint8_t(lines >> 8);
+            break;
+        }
+        case 12: {  // DELTA_FLI in der Lesart der Engine: Spaltenversatz, Paketanzahl, Pakete
+            const int y0 = rnd(0, fh - 1), lines = rnd(1, fh - y0);
+            o.w(y0), o.w(lines);
+            for (int l = 0; l < lines; ++l) {
+                int x = rnd(0, std::min(20, fw - 1));
+                const int packets = rnd(0, 4);
+                o.b(x), o.b(packets);
+                for (int i = 0; i < packets; ++i) {
+                    const int skip = rnd(0, std::min(10, fw - x));
+                    x += skip;
+                    const int n = fw - x ? rnd(1, std::min(fw - x, 40)) : 0;
+                    o.b(skip);
+                    if (n > 0 && rnd(0, 1)) {
+                        o.b(n);
+                        for (int k = 0; k < n; ++k) o.b(rnd(0, 255));
+                    } else {
+                        o.b(-n), o.b(rnd(0, 255));
+                    }
+                    x += n;
+                }
+            }
+            break;
+        }
+        case 15:  // BYTE_RUN: je Zeile Läufe, die genau die Filmbreite füllen
+            for (int y = 0; y < fh; ++y) {
+                o.b(0);
+                for (int x = 0; x < fw;) {
+                    const int n = rnd(1, std::min(fw - x, 100));
+                    if (rnd(0, 1)) {
+                        o.b(n), o.b(rnd(0, 255));
+                    } else {
+                        o.b(-n);
+                        for (int k = 0; k < n; ++k) o.b(rnd(0, 255));
+                    }
+                    x += n;
+                }
+            }
+            break;
+        case 16:
+            for (int k = 0; k < fw * fh; ++k) o.b(rnd(0, 255));
+            break;
+        default: break;  // 13 (BLACK) und unbekannte Arten ohne Daten
+    }
+    return o.v;
+}
+
+void put32(uint32_t lin, uint32_t v) { std::memcpy(mem::ptr(lin), &v, 4); }
+void put16(uint32_t lin, uint16_t v) { std::memcpy(mem::ptr(lin), &v, 2); }
+
 }  // namespace
+
+void run_flc_selftest() {
+    std::mt19937 rng(1996);
+    auto rnd = [&](int lo, int hi) { return std::uniform_int_distribution<int>(lo, hi)(rng); };
+    static constexpr int kTypes[] = {4, 11, 7, 12, 13, 15, 16, 18};
+    int cases = 0, bad = 0;
+    for (int n = 0; n < 3000; ++n) {
+        const int fw = rnd(1, 60) * 2, fh = rnd(1, 50);
+        const int iw = rnd(20, 160), ih = rnd(10, 100);
+        const bool fast = rnd(0, 2) == 0 && fw <= iw && fh <= ih;
+        // Bild: optional ein Präfix-Chunk 0xF100, dann 0xF1FA mit 1–3 Unter-Chunks
+        Bytes f;
+        if (rnd(0, 3) == 0) {
+            f.d(8), f.w(0xF100), f.w(0);
+        }
+        const size_t head = f.v.size();
+        const int chunks = rnd(1, 3);
+        f.d(0), f.w(0xF1FA), f.w(chunks), f.d(0), f.d(0);
+        for (int c = 0; c < chunks; ++c) {
+            const int type = kTypes[rnd(0, int(sizeof kTypes / sizeof *kTypes) - 1)];
+            const std::vector<uint8_t> data = make_chunk(rng, type, fw, fh);
+            f.d(uint32_t(6 + data.size())), f.w(type);
+            f.v.insert(f.v.end(), data.begin(), data.end());
+        }
+        const uint32_t size = uint32_t(f.v.size() - head);
+        std::memcpy(&f.v[head], &size, 4);
+        f.v.resize(f.v.size() + 64);  // Lesereserve wie in einer Datei
+
+        const uint32_t data = mem::alloc_block(uint32_t(f.v.size()));
+        std::memcpy(mem::ptr(data), f.v.data(), f.v.size());
+        const uint32_t img = mem::alloc_block(uint32_t(6 + iw * ih));
+        put16(img, uint16_t(iw)), put16(img + 2, uint16_t(ih));
+        for (int i = 0; i < iw * ih; ++i) static_cast<uint8_t *>(mem::ptr(img + 6))[i] = uint8_t(rnd(0, 255));
+        const uint32_t pal = mem::alloc_block(3 * 600);
+        for (int i = 0; i < 3 * 600; ++i) static_cast<uint8_t *>(mem::ptr(pal))[i] = uint8_t(rnd(0, 255));
+        const uint32_t rec = mem::alloc_block(0xC0);
+        for (int i = 0; i < 0xC0; ++i) static_cast<uint8_t *>(mem::ptr(rec))[i] = uint8_t(rnd(0, 255));
+        put32(rec + 0x02, data);
+        put16(rec + 0x6B, uint16_t(fw)), put16(rec + 0x6D, uint16_t(fh));
+        put32(rec + 0x53, img);
+        put32(rec + 0x5B, rnd(0, 7) ? pal : 0);
+        put32(rec + 0x3F, uint32_t(rnd(0, 7) ? rnd(1, 300) : rnd(-5, 0)));
+        if (fast) {
+            put32(rec + 0x23, uint32_t(rnd(0, iw - fw))), put32(rec + 0x27, uint32_t(rnd(0, ih - fh)));
+            put32(rec + 0x2B, 0), put32(rec + 0x2F, 0), put32(rec + 0x33, uint32_t(fw)), put32(rec + 0x37, uint32_t(fh));
+            *static_cast<uint8_t *>(mem::ptr(rec + 0x3B)) = 0;
+        } else {
+            const int sx = rnd(0, fw - 1), sy = rnd(0, fh - 1);
+            put32(rec + 0x2B, uint32_t(sx)), put32(rec + 0x2F, uint32_t(sy));
+            put32(rec + 0x33, uint32_t(rnd(1, fw - sx))), put32(rec + 0x37, uint32_t(rnd(1, fh - sy)));
+            put32(rec + 0x23, uint32_t(rnd(-30, iw + 10))), put32(rec + 0x27, uint32_t(rnd(-30, ih + 10)));
+            *static_cast<uint8_t *>(mem::ptr(rec + 0x3B)) = uint8_t(rnd(0, 1) ? 0 : rnd(0, 255));
+        }
+        ++cases;
+        if (!check_call(0x202E0, Regs{rec, 0x11111111, 0x22222222, 0x33333333, 0x44444444, 0x55555555, 0x66666666}, {}))
+            ++bad;
+        for (uint32_t b : {rec, pal, img, data}) mem::free_block(b);
+    }
+    log::info("Selbsttest FLC: %d Fälle, %d Abweichungen", cases, bad);
+}
 
 void run_selftest() {
     std::mt19937 rng(1996);
@@ -93,6 +268,59 @@ void run_selftest() {
     mem::obj3<uint32_t>(kDirtyList) = old_list;
     mem::free_block(buf);
     log::info("Selbsttest Sprite-Kopieren: %d Fälle, %d Abweichungen", cases, bad);
+    run_flc_selftest();
+}
+
+// Textausgabe mit den beiden Schriften der Engine (0x867E0 Systemschrift, 0xA102C) [B: Aufrufer
+// 0x1452E, 0x1EAB5]. Erst möglich, wenn das Spiel sie geladen hat; false bis dahin.
+bool run_text_selftest() {
+    std::vector<uint32_t> fonts;
+    for (uint32_t f : {0x867E0u, 0xA102Cu}) {
+        const uint32_t *p = &mem::obj3<uint32_t>(f);
+        if (p[0] <= 1 && p[1] <= 255 && p[2] != 0 && p[2] <= 64 && p[5] && p[7]) fonts.push_back(f);
+    }
+    if (fonts.empty()) return false;
+    std::mt19937 rng(1996);
+    auto rnd = [&](int lo, int hi) { return std::uniform_int_distribution<int>(lo, hi)(rng); };
+    constexpr int kW = 640, kH = 140;
+    const uint32_t buf = mem::alloc_block(6 + kW * kH);
+    const int16_t head[2] = {kW, kH};
+    std::memcpy(mem::ptr(buf), head, 4);
+    const uint32_t old_target = mem::obj3<uint32_t>(kTarget), old_list = mem::obj3<uint32_t>(kDirtyList);
+    mem::obj3<uint32_t>(kTarget) = buf;
+    mem::obj3<uint32_t>(kDirtyList) = 0;
+    static constexpr uint8_t kSpecial[] = {0x84, 0x94, 0x81, 0x8E, 0x99, 0x9A, 0xE1, 0xE4, 0xF6, 0xFC,
+                                           0xC4, 0xD6, 0xDC, 0xDF, 1, 9, 31, 200, 255};
+    int cases = 0, bad = 0;
+    const uint32_t str = mem::alloc_block(32);
+    for (uint32_t f : fonts) {
+        log::info("Selbsttest Text: Schrift 0x%X (Art %u)", f, mem::obj3<uint32_t>(f));
+        const uint32_t font = mem::obj3_lin(f);
+        const int32_t h = int32_t(mem::obj3<uint32_t>(f + 8)), base = int32_t(mem::obj3<uint32_t>(f + 0x10));
+        for (int n = 0; n < 500; ++n) {
+            uint8_t *s = static_cast<uint8_t *>(mem::ptr(str));
+            const int len = rnd(0, 12);
+            for (int i = 0; i < len; ++i)
+                s[i] = rnd(0, 2) ? uint8_t(rnd(32, 126)) : kSpecial[rnd(0, int(sizeof kSpecial) - 1)];
+            s[len] = 0;
+            for (int i = 0; i < 6 + kW * kH - 6; ++i) static_cast<uint8_t *>(mem::ptr(buf + 6))[i] = uint8_t(rnd(0, 255));
+            ++cases;
+            if (!check_call(0x224C0, Regs{str, 0x11111111, 0x22222222, font, 0x33333333, 0x44444444, 0x55555555}, {}))
+                ++bad;
+            const int x = rnd(16, 200), y = base + rnd(0, std::max(0, kH - h - 1));
+            const uint32_t key = rnd(0, 1) ? 0xFFFFFFFFu : uint32_t(rnd(1, 255));
+            ++cases;
+            if (!check_call(0x22820, Regs{uint32_t(x), str, font, uint32_t(y), 0x11111111, 0x22222222, 0x33333333},
+                            {uint32_t(rnd(0, 255)), key}))
+                ++bad;
+        }
+    }
+    mem::free_block(str);
+    mem::obj3<uint32_t>(kTarget) = old_target;
+    mem::obj3<uint32_t>(kDirtyList) = old_list;
+    mem::free_block(buf);
+    log::info("Selbsttest Text: %d Fälle, %d Abweichungen", cases, bad);
+    return true;
 }
 
 }  // namespace bs::ersatz

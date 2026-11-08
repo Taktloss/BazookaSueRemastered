@@ -36,6 +36,9 @@ void poll_timer();
 bool check_call(uint32_t id, const Regs &r, const std::vector<uint32_t> &stack);
 // Zufallsfälle für Funktionen, deren Varianten im normalen Spiel selten vorkommen (selftest.cpp).
 void run_selftest();
+void run_flc_selftest();
+// Selbsttest der Textausgabe; false, solange die Schriften noch nicht geladen sind.
+bool run_text_selftest();
 
 // Treffertest Maus → Objekt/Bereich (Original 0x13170).
 void hit_test(Regs &r);
@@ -53,7 +56,14 @@ void copy_rect(Regs &r);
 void compose(Regs &r);
 // Geänderten Bereich neu zusammensetzen und auf den Bildschirm bringen (0x26660).
 void update_rect(Regs &r);
+// dasselbe aus C++ heraus (für Ersatzfunktionen, die 0x26660 aufrufen)
+void update_area(int32_t x, int32_t y, int32_t w, int32_t h, bool defer);
 // CRC-32 ohne Vor- und Nachbearbeitung (Original 0x28EE0).
 void crc32(Regs &r);
+// Nächstes Bild eines FLC-Films dekodieren (0x202E0, flc.cpp).
+void flc_frame(Regs &r);
+// Breite eines Textes in Pixeln (0x224C0) und Text zeichnen (0x22820, text.cpp).
+void text_width(Regs &r);
+void draw_text(Regs &r);
 
 }  // namespace bs::ersatz

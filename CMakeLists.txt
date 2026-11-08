@@ -82,6 +82,8 @@ add_executable(bazookasue
     src/gfx/flc.cpp
     src/ersatz/dispatch.cpp
     src/ersatz/functions.cpp
+    src/ersatz/flc.cpp
+    src/ersatz/text.cpp
     src/ersatz/selftest.cpp
     src/launcher/archive.cpp
     src/launcher/archive_view.cpp

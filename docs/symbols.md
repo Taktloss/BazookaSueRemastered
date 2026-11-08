@@ -30,6 +30,12 @@ Wird ein Name in `recomp/x64/global_aliases.sci` übernommen, steht das in der S
 | 0x110A0 | `sound_init` (Glue) | | **[B]** | `jv_init` 0x4019C mit `<PATCH>jvsound.cfg`, 1 = Erfolg; sonst Meldung 0x80AE0 |
 | 0x2E853 | `isr_jv_timer` | | **[B]** | Timer-Handler der Soundbibliothek, addiert den Teiler auf [0x8774C] |
 | 0x210B0 | `vesa_init` | | **[B]** | `docs/gfx.md` §1 |
+| 0x1F980 / 0x1FFC0 | `flc_open` / `flc_close` | | **[V]** | Aufrufe aus `PLAY_ANIM_FILE` (0x17590); öffnet die Datei (0x55519) bzw. schließt sie (0x5578B) und gibt Speicher frei |
+| 0x200D0 | `flc_step` | | **[B]** | `(Bild = EAX, −1 = nächstes; Datensatz = EDX)`, ruft 0x202E0 je Bild, Rückgabe Bildnummer, Bits 30/31 = Flags des Dekoders |
+| 0x202E0 | `flc_frame` | ✓ | **[B]** | FLC-Bild dekodieren, `docs/ersatz.md` |
+| 0x224C0 | `text_width` | ✓ | **[B]** | `(Text = EAX, Schrift = EDX)` → Breite in Pixeln, `docs/ersatz.md` |
+| 0x22820 | `draw_text` | ✓ | **[B]** | `(x, y, Text, Schrift; Stack: Farbe, Schlüsselfarbe)`, `RET 8` |
+| 0x22760 / 0x227C0 | Text in Bild / Text mit Schlüsselfarbe −1 | | **[B]** | rufen 0x22820; 0x22760 setzt dafür kurz das Zielbild [0x868BC] um |
 | 0x21C30 | Füllen mit Bankwechsel | | **[V]** | Rechteck füllen, 4F05h je Bank |
 
 ## 2. Skriptbefehle **[B]**

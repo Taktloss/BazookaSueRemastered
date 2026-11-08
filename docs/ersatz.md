@@ -19,7 +19,7 @@ Jede ersetzte Funktion wird im laufenden Spiel gegen das Original geprüft.
 |---|---|
 | `an` (Standard) | nur der Ersatz läuft |
 | `aus` | nur das Original läuft |
-| `selbsttest` | wie `pruefen`, zusätzlich beim ersten Haken 4000 Zufallsfälle für das Sprite-Kopieren (alle Formate, gespiegelt/ungespiegelt; `src/ersatz/selftest.cpp`) |
+| `selbsttest` | wie `pruefen`, zusätzlich Zufallsfälle (`src/ersatz/selftest.cpp`): beim ersten Haken 4000 für das Sprite-Kopieren (alle Formate, gespiegelt/ungespiegelt) und 3000 erzeugte FLC-Bilder (alle Chunk-Arten, mit Zuschnitt, Quellversatz und Farbversatz), sobald eine Schrift geladen ist 1000 für die Textausgabe (Zufallstexte mit Umlauten in CP437 und Latin-1, Steuerzeichen, Schlüsselfarbe) |
 | `pruefen` | beide laufen. Verglichen werden Register und die angegebene Speicherwirkung; Abweichungen kommen ins Log (die ersten 20 je Funktion), beim Beenden steht eine Zählung. Das Spiel läuft mit dem Ergebnis des Originals weiter. |
 
 Im Prüfmodus läuft das Original ohne innere Ersatzhaken (z. B. 0x1DF30 innerhalb von 0x13170).
@@ -35,6 +35,9 @@ Im Prüfmodus läuft das Original ohne innere Ersatzhaken (z. B. 0x1DF30 innerha
 | 0x284A0 | `copy_rect` | Rechteck aus dem Zielpuffer in ein Bild kopieren | Zielbild bis zur letzten Zeile |
 | 0x27310 | `compose` | Weltausschnitt zusammensetzen: Hintergrund (0x284A0), dann Zeichenliste [0x86874] (über +0 verkettet, Endmarke 0x8682C) von hinten nach vorn; Spiegelbits des Objekts (+8) werden kurz ins Sprite übernommen; sichtbar wenn (+0x0C & 0xF) = 1; Quellversatz +0x16/+0x1A | Bildpuffer (Stack-Argument) |
 | 0x26660 | `update_rect` | geänderten Bereich auf den Ausschnitt [0xABCA4…] beschneiden, auf 4 Pixel ausrichten, in Streifen über den Zwischenspeicher [0x868C0, 0x868C4) zusammensetzen und mit 0x269F0 (VESA, bleibt Original) ausgeben; Stack-Bit 0 = nur sammeln | Zeiger 0xABCC4 und Zwischenspeicher |
+| 0x202E0 | `flc_frame` (`flc.cpp`) | nächstes FLC-Bild dekodieren (Chunks 4, 7, 11, 12, 13, 15, 16; 0xF100 übersprungen) direkt ins Zielbild des Film-Datensatzes, mit Zuschnitt, Quellversatz und Farbversatz; schneller Pfad bei genauer Passung merkt sich das geänderte Rechteck (+0x43…+0x4F). Rückgabe Bit 0 Pixel, Bit 1 Palette. Eigenheiten des Originals (zugeschnittenes DELTA_FLC nur erste Zeile, DELTA_FLI mit Spaltenversatz je Zeile, 16-Bit-Übertrag beim Farbversatz) sind nachgebildet, Liste im Dateikopf | alle Register; Lesezeiger, Änderungsrechteck, Palette ab dem Farbversatz, Zielbild |
+| 0x224C0 | `text_width` (`text.cpp`) | Breite eines Textes: CP437-Umlaute → Latin-1, fehlende Umlaut-Glyphen als „ae“/„Ae“/„AE“/„ss“, Zeichen unter dem ersten Zeichen der Schrift übersprungen | alle Register (EDX endet mit DL = DH = 0) |
+| 0x22820 | `draw_text` (`text.cpp`) | Text zeichnen: Schriftart 0 (1 Bit, Farbe aus dem Aufruf) oder 1 (8 Bit, optional Schlüsselfarbe → Farbe), x-Versatz- und Vorschubtabelle, danach Bereich ausgeben (0x26660). Schriftaufbau im Dateikopf | Zielbild und Zwischenspeicher; Register nicht (Aufrufer 0x22760/0x227C0 und deren Aufrufer lesen EAX–EDX nicht) **[B]** |
 | 0x28EE0 | `crc32` | CRC-32 (Tabelle 0x86958, Startwert 0, ohne Endinvertierung), Prüfsumme der Skripte und Spielstände | alle Register |
 
 `object_pixel` (Teil des Treffertests) nutzt auch die Hotspot-Anzeige (docs/hotspots.md).
@@ -51,6 +54,15 @@ Testlauf: Mausraster über drei Räume, Rechtsklickmenü, Raumwechsel.
   Spiegelung: 1693 Abweichungen.
 - Bildausgabe (0x26660 mit Zusammensetzen): Intro komplett 5096 Aufrufe, Testlauf 4551, unter Wine
   3951, keine Abweichung. Gegenprobe (deckend/durchsichtig vertauscht): 3552 Abweichungen.
+- FLC-Bild: Intro (Prüfmodus) 1365 Aufrufe, keine Abweichung, unter Wine im Selbsttest ebenso. Das
+  Intro nutzt nur den schnellen Pfad (Chunks 4, 7, 15 und Briefmarke 18), der Selbsttest deckt den
+  Rest ab: 3000 Fälle, keine Abweichung (Linux und Wine). Gegenproben: falsche Palettenverschiebung
+  275, kein Bytetausch bei zugeschnittenen Wortpaaren 4, DELTA_FLI ohne Spaltenversatz 93, falscher
+  Lauf im zugeschnittenen BYTE_RUN 87 Abweichungen. Dabei fiel auf, dass die Palette vorher gar nicht
+  verglichen wurde (liegt nicht im Heap); der Vergleich nimmt jetzt den Bereich ab dem Farbversatz.
+- Textausgabe: im Testlauf ohne Aufruf (Text erscheint vor allem in Dialogauswahlen), Selbsttest mit
+  der Systemschrift 0x867E0 (Art 0): 1000 Fälle, keine Abweichung (Linux und Wine). Gegenprobe mit
+  falschem Bit: 465 Abweichungen. Schriftart 1 und die zweite Schrift 0xA102C sind noch ungeprüft.
 - Gegenprobe: Mit absichtlich eingebauten Fehlern meldet der Prüfmodus 901 bzw. 11 798
   Abweichungen; das Orakel greift also.
 
@@ -82,7 +94,7 @@ Der verglichene Pufferbereich wird auf den Heap-Block begrenzt (`mem::containing
 
 1. Funktion lesen (`build/recomp/seg01.inc`), Aufrufer prüfen: Welche Register und Speicherstellen
    lesen sie danach?
-2. Ersatz in `src/ersatz/functions.cpp`, Eintrag in `table()` (`dispatch.cpp`) mit Speicherwirkung.
+2. Ersatz in `src/ersatz/functions.cpp` (oder eigene Datei wie `flc.cpp`, `text.cpp`), Eintrag in `table()` (`dispatch.cpp`) mit Speicherwirkung.
 3. Haken: Zeile in `instruction_replacements.sci`, `extern` in `extern.inc`, `HOOK`-Zeile und
    `global` in `bridge.asm`, Alias in `global_aliases.sci`.
 4. Mit `BS_ERSATZ=pruefen` spielen, Gegenprobe mit einem absichtlichen Fehler.

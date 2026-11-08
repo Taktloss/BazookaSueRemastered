@@ -66,6 +66,9 @@ global bs_hook_27AA0
 global bs_hook_284A0
 global bs_hook_27310
 global bs_hook_26660
+global bs_hook_202E0
+global bs_hook_224C0
+global bs_hook_22820
 global SR_fpu_emulator_install
 
 %ifidn __OUTPUT_FORMAT__, elf64
@@ -272,6 +275,9 @@ HOOK bs_hook_27AA0, 0x27AA0
 HOOK bs_hook_284A0, 0x284A0
 HOOK bs_hook_27310, 0x27310
 HOOK bs_hook_26660, 0x26660
+HOOK bs_hook_202E0, 0x202E0
+HOOK bs_hook_224C0, 0x224C0
+HOOK bs_hook_22820, 0x22820
 
 ; Lage: [rsp] = id, [rsp+8] = Rücksprung. Rahmen: 112 Byte (32 Schattenbereich, Regs ab +32).
 align 16

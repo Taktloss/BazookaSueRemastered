@@ -99,3 +99,6 @@ loc_27AA0,1,call bs_hook_27AA0|cmp byte [bs_hook_skip], 0|je loc_27AA0_orig|RET 
 loc_284A0,1,call bs_hook_284A0|cmp byte [bs_hook_skip], 0|je loc_284A0_orig|RET 12|loc_284A0_orig:|PUSH32 esi ; Port: Ersatz Rechteck kopieren
 loc_27310,1,call bs_hook_27310|cmp byte [bs_hook_skip], 0|je loc_27310_orig|RET 4|loc_27310_orig:|PUSH32 esi ; Port: Ersatz Ausschnitt zusammensetzen
 loc_26660,1,call bs_hook_26660|cmp byte [bs_hook_skip], 0|je loc_26660_orig|RET 4|loc_26660_orig:|PUSH32 esi ; Port: Ersatz geänderten Bereich ausgeben
+loc_202E0,1,call bs_hook_202E0|cmp byte [bs_hook_skip], 0|je loc_202E0_orig|RET|loc_202E0_orig:|PUSH32 ebx ; Port: Ersatz FLC-Bilddekoder
+loc_224C0,1,call bs_hook_224C0|cmp byte [bs_hook_skip], 0|je loc_224C0_orig|RET|loc_224C0_orig:|PUSH32 ebx ; Port: Ersatz Textbreite
+loc_22820,1,call bs_hook_22820|cmp byte [bs_hook_skip], 0|je loc_22820_orig|RET 8|loc_22820_orig:|PUSH32 esi ; Port: Ersatz Text zeichnen

@@ -14,7 +14,7 @@ extern "C" {
 void bs_call_guest_regs(uint32_t *esp_slot, uint32_t address, bs::ersatz::Regs *r);
 extern uint32_t bs_timer_pending;
 void bs_run_timer();
-extern uint8_t bs_orig_13170[], bs_orig_1DF30[], bs_orig_28EE0[], bs_orig_27710[], bs_orig_27AA0[], bs_orig_284A0[], bs_orig_27310[], bs_orig_26660[];
+extern uint8_t bs_orig_13170[], bs_orig_1DF30[], bs_orig_28EE0[], bs_orig_27710[], bs_orig_27AA0[], bs_orig_284A0[], bs_orig_27310[], bs_orig_26660[], bs_orig_202E0[], bs_orig_224C0[], bs_orig_22820[];
 }
 
 namespace bs::ersatz {
@@ -78,6 +78,32 @@ void staging(const Regs &, std::vector<Range> &out) {
     if (a && e > a) clamped(a, e - a, out);
 }
 
+// FLC-Bild (0x202E0): Lesezeiger und Änderungsrechteck im Datensatz, Palette, Zielbild
+uint32_t u32at(uint32_t lin) {
+    uint32_t v;
+    std::memcpy(&v, mem::ptr(lin), 4);
+    return v;
+}
+void flc_outputs(const Regs &r, std::vector<Range> &out) {
+    out.push_back({r.eax + 0x02, 4});
+    out.push_back({r.eax + 0x43, 16});
+    // Palette ab dem Farbversatz, so viele Farben wie erlaubt (liegt nicht unbedingt im Heap)
+    if (const uint32_t pal = u32at(r.eax + 0x5B)) {
+        const uint8_t c = *static_cast<const uint8_t *>(mem::ptr(r.eax + 0x3B));
+        const int32_t n = std::min<int32_t>(int32_t(u32at(r.eax + 0x3F)), 256 - c);
+        if (n > 0) out.push_back({pal + c * 3u, uint32_t(n) * 3});
+    }
+    const uint32_t img = u32at(r.eax + 0x53);
+    clamped(img, 6 + int64_t(s16(img)) * s16(img + 2), out);
+}
+
+// Text zeichnen (0x22820): Zielbild und Zwischenspeicher der Ausgabe
+void text_outputs(const Regs &r, std::vector<Range> &out) {
+    const uint32_t tgt = mem::obj3<uint32_t>(0x868BC);
+    clamped(tgt, 6 + int64_t(s16(tgt)) * s16(tgt + 2), out);
+    staging(r, out);
+}
+
 std::vector<Entry> &table() {
     static std::vector<Entry> t = {
         // 0x13170: Aufrufer (0x13760, 0x137D0, 0x17240) lesen nur kHitKind/kHitId, nicht EAX/EDX [B]
@@ -91,6 +117,11 @@ std::vector<Entry> &table() {
         {0x284A0, "Rechteck kopieren", copy_rect, bs_orig_284A0, {}, false, 3, copy_rows},
         {0x27310, "Ausschnitt zusammensetzen", compose, bs_orig_27310, {}, false, 1, image_pixels},
         {0x26660, "Bereich ausgeben", update_rect, bs_orig_26660, {{0xABCC4, 4}}, false, 1, staging},
+        {0x202E0, "FLC-Bild", flc_frame, bs_orig_202E0, {}, true, 0, flc_outputs},
+        // 0x224C0: Aufrufer lesen EAX; EDX wird geändert und mitverglichen
+        {0x224C0, "Textbreite", text_width, bs_orig_224C0, {}, true},
+        // 0x22820: Aufrufer (0x22760, 0x227C0 und deren Aufrufer) lesen EAX–EDX nicht [B]
+        {0x22820, "Text zeichnen", draw_text, bs_orig_22820, {{0xABCC4, 4}}, false, 2, text_outputs},
     };
     return t;
 }
@@ -255,11 +286,13 @@ extern "C" uint32_t bs_hook_dispatch(uint32_t id, bs::ersatz::Regs *r) {
     using namespace bs::ersatz;
     const Mode m = mode();
     if (m == Mode::Off || g_in_original) return 0;
-    static bool selftest_done = false;
-    if (!selftest_done) {
-        selftest_done = true;
-        if (const char *e = std::getenv("BS_ERSATZ"); e && !std::strcmp(e, "selbsttest")) run_selftest();
-    }
+    static const bool selftest = [] {
+        const char *e = std::getenv("BS_ERSATZ");
+        return e && !std::strcmp(e, "selbsttest");
+    }();
+    static bool selftest_done = false, text_done = false;
+    if (selftest && !selftest_done) selftest_done = true, run_selftest();
+    if (selftest && !text_done && !g_in_original) text_done = run_text_selftest();
     for (Entry &e : table()) {
         if (e.id != id) continue;
         if (disabled(id)) return 0;
