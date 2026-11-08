@@ -63,6 +63,7 @@ add_executable(bazookasue
     src/gfx/display.cpp
     src/input/keyboard.cpp
     src/input/mouse.cpp
+    src/input/script.cpp
     src/platform/ports.cpp
     src/platform/pit.cpp
     src/platform/log.cpp

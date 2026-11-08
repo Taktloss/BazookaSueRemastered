@@ -2,6 +2,7 @@
 
 #include <SDL3/SDL.h>
 
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <string>
@@ -9,7 +10,9 @@
 
 #include "gfx/vesa.h"
 #include "gfx/vga.h"
+#include "input/keyboard.h"
 #include "input/mouse.h"
+#include "input/script.h"
 #include "platform/log.h"
 #include "runtime/game_state.h"
 
@@ -24,6 +27,7 @@ uint32_t g_argb[256];
 bool g_pal_dirty = true;
 std::vector<uint32_t> g_pixels;
 uint64_t g_last_present = 0;
+uint32_t g_mouse_buttons = 0;
 
 // Bildschirmfotos zum Testen: BS_SHOTS=<Verzeichnis> speichert jedes BS_SHOT_EVERY-te Bild (Standard
 // 60) als BMP.
@@ -41,39 +45,25 @@ void update_palette() {
     g_pal_dirty = false;
 }
 
-void save_shot(int w, int h) {
-    SDL_Surface *s = SDL_CreateSurfaceFrom(w, h, SDL_PIXELFORMAT_XRGB8888, g_pixels.data(), w * 4);
+void write_bmp(const char *name) {
+    if (!g_shot_dir || g_tex_w == 0) return;
+    SDL_Surface *s = SDL_CreateSurfaceFrom(g_tex_w, g_tex_h, SDL_PIXELFORMAT_XRGB8888, g_pixels.data(),
+                                           g_tex_w * 4);
     if (!s) return;
-    char name[512];
-    std::snprintf(name, sizeof name, "%s/frame_%05u.bmp", g_shot_dir, g_frame);
-    if (!SDL_SaveBMP(s, name)) log::warn("Bildschirmfoto %s: %s", name, SDL_GetError());
+    const std::string path = std::string(g_shot_dir) + "/" + name + ".bmp";
+    if (!SDL_SaveBMP(s, path.c_str())) log::warn("Bildschirmfoto %s: %s", path.c_str(), SDL_GetError());
     SDL_DestroySurface(s);
 }
 
-void pump_events() {
-    SDL_Event e;
-    while (SDL_PollEvent(&e)) {
-        switch (e.type) {
-            case SDL_EVENT_QUIT:
-                log::info("Fenster geschlossen");
-                game::exit_game(0);
-            case SDL_EVENT_MOUSE_MOTION:
-            case SDL_EVENT_MOUSE_BUTTON_DOWN:
-            case SDL_EVENT_MOUSE_BUTTON_UP: {
-                // Fensterkoordinaten -> Pixel des Spielbildes (logische Darstellung)
-                float wx = 0, wy = 0, lx = 0, ly = 0;
-                const SDL_MouseButtonFlags b = SDL_GetMouseState(&wx, &wy);
-                SDL_RenderCoordinatesFromWindow(g_renderer, wx, wy, &lx, &ly);
-                uint32_t buttons = 0;
-                if (b & SDL_BUTTON_LMASK) buttons |= 1;
-                if (b & SDL_BUTTON_RMASK) buttons |= 2;
-                if (b & SDL_BUTTON_MMASK) buttons |= 4;
-                input::mouse::update(int(lx), int(ly), buttons);
-                break;
-            }
-            default: break;
-        }
-    }
+// Fensterkoordinaten -> Pixel des Spielbildes (logische Darstellung)
+void mouse_event(float wx, float wy) {
+    float lx = 0, ly = 0;
+    SDL_RenderCoordinatesFromWindow(g_renderer, wx, wy, &lx, &ly);
+    input::mouse::update(int(lx), int(ly), g_mouse_buttons);
+}
+
+uint32_t button_bit(uint8_t b) {
+    return b == SDL_BUTTON_LEFT ? 1u : b == SDL_BUTTON_RIGHT ? 2u : b == SDL_BUTTON_MIDDLE ? 4u : 0u;
 }
 
 }  // namespace
@@ -85,7 +75,11 @@ void init() {
         log::fatal("Fenster: %s", SDL_GetError());
     SDL_SetRenderVSync(g_renderer, 0);
     g_shot_dir = std::getenv("BS_SHOTS");
-    if (const char *n = std::getenv("BS_SHOT_EVERY")) g_shot_every = std::atoi(n) > 0 ? unsigned(std::atoi(n)) : 60;
+    // BS_SHOT_EVERY=0: nur Bilder aus dem Eingabe-Script („shot“)
+    if (const char *n = std::getenv("BS_SHOT_EVERY")) g_shot_every = unsigned(std::max(0, std::atoi(n)));
+    // Die Engine zeichnet ihren eigenen Mauszeiger [B] (Bildschirmfotos, docs/input.md).
+    SDL_HideCursor();
+    input::script::init();
     log::info("Grafik: SDL-Videotreiber %s", SDL_GetCurrentVideoDriver());
 }
 
@@ -98,13 +92,45 @@ void shutdown() {
 
 void palette_changed() { g_pal_dirty = true; }
 
+void save_shot(const char *name) { write_bmp(name); }
+
+void pump() {
+    SDL_Event e;
+    while (SDL_PollEvent(&e)) {
+        switch (e.type) {
+            case SDL_EVENT_QUIT:
+                log::info("Fenster geschlossen");
+                game::exit_game(0);
+            case SDL_EVENT_KEY_DOWN:
+                // Alt+Enter: Vollbild umschalten (Port, nicht im Original)
+                if (e.key.scancode == SDL_SCANCODE_RETURN && (e.key.mod & SDL_KMOD_ALT)) {
+                    if (!e.key.repeat)
+                        SDL_SetWindowFullscreen(g_window, !(SDL_GetWindowFlags(g_window) & SDL_WINDOW_FULLSCREEN));
+                    break;
+                }
+                input::key_down(e.key.scancode, e.key.mod);
+                break;
+            case SDL_EVENT_MOUSE_MOTION: mouse_event(e.motion.x, e.motion.y); break;
+            case SDL_EVENT_MOUSE_BUTTON_DOWN:
+            case SDL_EVENT_MOUSE_BUTTON_UP:
+                if (e.button.down) g_mouse_buttons |= button_bit(e.button.button);
+                else g_mouse_buttons &= ~button_bit(e.button.button);
+                mouse_event(e.button.x, e.button.y);
+                break;
+            case SDL_EVENT_WINDOW_FOCUS_LOST: g_mouse_buttons = 0; break;
+            default: break;
+        }
+    }
+    input::script::poll();
+}
+
 void present_if_due() {
     if (SDL_GetTicksNS() - g_last_present >= 1'000'000'000ull / 60) present();
 }
 
 void present() {
     g_last_present = SDL_GetTicksNS();
-    pump_events();
+    pump();
     const vesa::View v = vesa::view();
     if (v.width == 0 || g_renderer == nullptr) return;
     if (v.width != g_tex_w || v.height != g_tex_h) {
@@ -134,7 +160,11 @@ void present() {
     SDL_RenderTexture(g_renderer, g_texture, nullptr, nullptr);
     SDL_RenderPresent(g_renderer);
     ++g_frame;
-    if (g_shot_dir && g_frame % g_shot_every == 0) save_shot(v.width, v.height);
+    if (g_shot_dir && g_shot_every && g_frame % g_shot_every == 0) {
+        char name[32];
+        std::snprintf(name, sizeof name, "frame_%05u", g_frame);
+        write_bmp(name);
+    }
 }
 
 }  // namespace bs::gfx::display

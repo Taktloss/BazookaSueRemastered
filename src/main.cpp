@@ -3,7 +3,7 @@
 // Aufruf: bazookasue <Spielverzeichnis> [--save <Verzeichnis>] [-- <Befehlszeile für das Spiel>]
 //   Spielverzeichnis: Ordner mit den Originaldaten (CODE, DAT, FLC, …), z. B. die entpackte CD.
 //   --save: Ordner für alles, was das Spiel schreibt (Standard: SDL-Pref-Pfad).
-//   --keys: Tasten, die das Spiel zuerst bekommt (vorläufig, bis die SDL-Eingabe steht).
+//   --keys: Zeichen, die das Spiel zuerst als Tasten bekommt (zum Testen; sonst SDL-Eingabe).
 // Umgebung: BS_TRACE=int,dos,dpmi,port,mem|all; BS_SHOTS=<Verzeichnis> (Bildschirmfotos),
 //           BS_SHOT_EVERY=<n> (jedes n-te Bild, Standard 60)
 #include <SDL3/SDL.h>

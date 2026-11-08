@@ -41,8 +41,9 @@ build/bazookasue <Spielverzeichnis> [--save <Verzeichnis>] [--keys <Tasten>] [--
 | `src/dos/vfs.*` | DOS-Pfade → Host-Dateien |
 | `src/dos/install.*` | Ersatz für `INSTALL.EXE`: `sue.cfg`, `jvsound.cfg` |
 | `src/cdaudio/mscdex.*` | MSCDEX-Gerätebefehle (noch ohne Wiedergabe) |
-| `src/input/keyboard.*` | Tastatur-Warteschlange (vorläufig) |
+| `src/input/keyboard.*` | Tastatur `int 16h` aus SDL-Ereignissen (`docs/input.md`) |
 | `src/input/mouse.*` | Maus `int 33h` aus SDL-Ereignissen |
+| `src/input/script.*` | Eingabe-Script zum Testen (`BS_INPUT`) |
 | `src/gfx/vesa.*`, `vga.*`, `display.*` | VESA, VGA-Ports, SDL3-Fenster (`docs/gfx.md`) |
 | `src/runtime/timer.cpp`, `src/platform/pit.*` | PIT, Taktquelle, Aufruf der Timer-Handler (`docs/timer.md`) |
 | `src/platform/ports.cpp` | Port-Ein-/Ausgabe (ohne Hardware, protokolliert) |
@@ -157,7 +158,7 @@ auf stdout und wartete per `int 16h/00h` auf eine Taste. In diesem Pfad kommt zu
 ## 7. Offene Punkte
 
 - **Meilenstein „Grafik“ erreicht** (2026-11-08, `docs/gfx.md` §4): erste Szene mit Animation.
-- **Eingabe:** Tastatur über SDL statt Warteschlange/stdin; Maus mit echter Eingabe prüfen.
+- **Eingabe über SDL** steht (2026-11-08, `docs/input.md`): Zeiger, Klick, Funktionstasten geprüft.
 - **Timer:** offene Punkte in `docs/timer.md` §6.
 - **CD-Audio:** Wiedergabe der Audiospur (Datei oder Image); Spur-2-Adresse gegen DOSBox-X prüfen.
 - **`int 21h/41h`** löscht nur im Speicherverzeichnis. Ob das Spiel Originaldateien löscht, ist offen.

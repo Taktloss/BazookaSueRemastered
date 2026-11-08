@@ -14,5 +14,9 @@ void palette_changed();
 // Wie ein Monitor, der den Bildspeicher laufend ausliest: gibt ein Bild aus, wenn seit dem letzten
 // mehr als 1/60 s vergangen ist. Aufruf aus dem Timer (runtime/timer.cpp).
 void present_if_due();
+// Fensterereignisse abarbeiten (Tastatur, Maus, Schließen) und das Eingabe-Script abfragen.
+void pump();
+// Aktuelles Bild als BMP speichern (Eingabe-Script „shot“), Name ohne Endung unter BS_SHOTS.
+void save_shot(const char *name);
 
 }  // namespace bs::gfx::display

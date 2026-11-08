@@ -24,6 +24,14 @@ void clamp() {
     g_y = std::clamp(g_y, g_min_y, g_max_y);
 }
 
+// Pixel -> Treiberkoordinaten über den eingestellten Bereich. Die Engine setzt Breite·8 bzw.
+// Höhe·8 und teilt die Werte aus 03h durch 8 [B] (0x28D30, 0x28E80).
+void remap() {
+    g_x = g_min_x + g_last_px * (g_max_x - g_min_x + 1) / std::max(1, g_screen_w);
+    g_y = g_min_y + g_last_py * (g_max_y - g_min_y + 1) / std::max(1, g_screen_h);
+    clamp();
+}
+
 }  // namespace
 
 void set_screen(int width, int height) {
@@ -32,14 +40,11 @@ void set_screen(int width, int height) {
 }
 
 void update(int px, int py, uint32_t buttons) {
-    g_mickey_x += (px - g_last_px) * 8 / 8;
-    g_mickey_y += (py - g_last_py) * 8 / 8;
+    g_mickey_x += px - g_last_px;  // Mickeys: 1 je Pixel [V], die Engine nutzt 0Bh nicht
+    g_mickey_y += py - g_last_py;
     g_last_px = px;
     g_last_py = py;
-    // Pixel -> Treiberkoordinaten über den eingestellten Bereich
-    g_x = g_min_x + px * (g_max_x - g_min_x + 1) / std::max(1, g_screen_w);
-    g_y = g_min_y + py * (g_max_y - g_min_y + 1) / std::max(1, g_screen_h);
-    clamp();
+    remap();
     for (int b = 0; b < 3; ++b) {
         const bool was = g_buttons & (1u << b), is = buttons & (1u << b);
         if (is && !was) ++g_press_count[b], g_press_x[b] = g_x, g_press_y[b] = g_y;
@@ -83,12 +88,12 @@ void int33(CpuRegs &r) {
         case 0x07:  // waagrechter Bereich CX..DX
             g_min_x = std::min<int>(int16_t(r.ecx.w.x), int16_t(r.edx.w.x));
             g_max_x = std::max<int>(int16_t(r.ecx.w.x), int16_t(r.edx.w.x));
-            clamp();
+            remap();
             return;
         case 0x08:  // senkrechter Bereich
             g_min_y = std::min<int>(int16_t(r.ecx.w.x), int16_t(r.edx.w.x));
             g_max_y = std::max<int>(int16_t(r.ecx.w.x), int16_t(r.edx.w.x));
-            clamp();
+            remap();
             return;
         case 0x0B:  // Mickey-Zähler seit letztem Aufruf
             r.ecx.w.x = uint16_t(int16_t(g_mickey_x));

@@ -44,10 +44,7 @@ VGA-Ports (über die Runtime-Helfer `inp` 0x56583 / `outp` 0x5658B) **[B]**:
 - **Bildtakt:** Im Spielbetrieb fragt die Engine den Rücklauf nicht ab. Darum gibt der Timer
   (`timer.cpp`) zusätzlich höchstens 60 Bilder pro Sekunde aus, wie ein Monitor, der laufend ausliest.
   Dabei kann Tearing entstehen, wie auf echter Hardware ohne Synchronisation.
-- **Maus** (`input/mouse.cpp`): Die Engine ruft int 33h direkt im Protected Mode auf **[B]**. Beim Start:
-  00h, 07h/08h mit Bereich 0..0, 04h, 0Fh (1:1), danach laufend 03h. SDL-Mauskoordinaten werden in
-  Spielpixel umgerechnet. Welche Werte die Engine wirklich nutzt (Position aus 03h oder Mickeys aus
-  0Bh), ist offen **[V]**.
+- **Maus und Tastatur:** siehe `docs/input.md`.
 
 ## 3. Testen ohne Fenster
 
@@ -64,6 +61,5 @@ das Intro ist eine eigene EXE (`INTRO/DEMO.EXE`).
 
 ## 5. Offene Punkte
 
-- Maus mit echter Eingabe prüfen (Zeiger, Klicks); Tastatur über SDL statt Warteschlange.
 - Echte Bildsynchronisation statt fester 60 Hz (Tearing beim Scrollen?).
 - Rückkehr in den Textmodus am Ende (03h) ist umgesetzt, aber noch nicht erprobt.
