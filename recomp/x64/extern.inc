@@ -3,3 +3,17 @@
 extern SR_CheckTimer
 extern SR_fpu_emulator_install
 extern bs_int_stubs
+extern bs_glue_init
+extern bs_glue_exit
+extern bs_glue_music_load
+extern bs_glue_music_volume
+extern bs_glue_music_start
+extern bs_glue_stop_everything
+extern bs_glue_music_stop
+extern bs_glue_music_ended
+extern bs_glue_music_unload
+extern bs_glue_sample_load
+extern bs_glue_sample_free
+extern bs_glue_sample_play
+extern bs_glue_sample_stop
+extern bs_glue_stop_samples

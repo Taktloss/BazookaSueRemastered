@@ -20,8 +20,9 @@ Welcher Handler läuft, entscheidet `engine_init` bei 0x12B5A–0x12B67 **[B]**:
 | Weiterleitung an BIOS | alle 65536 Takte (`edi = 1`), im Rekompilat entfernt | bei Überlauf von [0x2E84B], im Rekompilat entfernt |
 | eigener Stack | nein | für den Musik-Aufruf 0x33FF8: 0xADCD4 (`lss`), von SR übersetzt |
 
-Im Port läuft mit „No music card“ (`midi=none`, `wave=none`) der **Bibliothekshandler** **[B]**, weil
-`jv_init` Erfolg meldet. Im DOSBox-X-Lauf des Analyse-Agenten lief nach dessen Auswertung der
+Seit der eigenen Sound-Glue (`docs/sound.md` §4) läuft im Port der **Engine-Handler** **[B]**: Der
+Ersatz für `sound_init` gibt 0 zurück. Vorher lief mit „No music card“ der Bibliothekshandler, weil
+`jv_init` Erfolg meldete. Im DOSBox-X-Lauf des Analyse-Agenten lief nach dessen Auswertung der
 Engine-Handler **[V]**; ob dort `jvsound.cfg` gleich war, ist nicht gesichert. Beide Wege sind im
 Original vorgesehen und erhöhen dieselbe Spielzeit [0x8774C].
 

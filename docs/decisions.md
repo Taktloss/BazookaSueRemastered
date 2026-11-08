@@ -41,3 +41,11 @@
 8. **Laufzeitschicht in C++20** (wie PLAN), nicht in C wie bei Albion. Von Albion werden nur Ideen
    übernommen, kein Code. Unverändert aus dem Submodul eingebunden sind nur die allgemeinen SR-Brücken
    `asm_int.asm` und `asm_inout.asm` (MIT).
+
+## 2026-11-08 – Sound
+
+9. **Sound über Ersatz der Glue-Funktionen** 0x110A0–0x118F0 (`docs/sound.md` §3, Weg B), nicht über
+   Hardware-Emulation. WAV, Sprache und Effekte über SDL3.
+10. **Musik als OPL3-FM mit den Originalbänken** (`jv_2op.op3`, `fat4.op3`): OPL3-Emulator (Vorschlag
+    ymfm, BSD-3) plus eigener Parser für das Bankformat und eigene MIDI→OPL-Stimmenverteilung. Keine
+    SoundFont.

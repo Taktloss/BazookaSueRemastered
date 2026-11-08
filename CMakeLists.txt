@@ -53,6 +53,11 @@ add_executable(bazookasue
     src/runtime/game_state.cpp
     src/runtime/realmode.cpp
     src/runtime/timer.cpp
+    src/audio/glue.asm
+    src/audio/glue.cpp
+    src/audio/mixer.cpp
+    src/audio/music.cpp
+    src/audio/wav.cpp
     src/cdaudio/mscdex.cpp
     src/cdaudio/player.cpp
     src/dos/install.cpp

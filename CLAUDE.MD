@@ -46,8 +46,10 @@ Lies zuerst PLAN.md (Datei heißt `PLAN.MD`), dort stehen Ziel, Phasen und Arbei
     Klick lässt die Figur laufen (`docs/input.md`). Tests per Eingabe-Script `BS_INPUT=<datei>`.
   - **CD-Audio** (2026-11-08): MSCDEX 84h/85h/88h spielen aus dem Rohabbild (`--cd`), geprüft bitgleich
     (`docs/cdaudio.md`). Offen: welche Szene Skriptbefehl 0x55 auslöst.
-  - Nächster Schritt: Sound (`docs/sound.md`). Der Weg (Hardware emulieren oder Glue ersetzen) und der
-    MIDI-Synthesizer (neue Abhängigkeit) sind beim Nutzer zur Entscheidung. Offene Punkte: `docs/runtime.md` §7, `docs/timer.md` §6.
+  - **Sound (Weg B, entschieden 2026-11-08):** Glue 0x110A0–0x118F0 durch eigenen Code ersetzt, WAV-Effekte
+    und Sprache laufen über den eigenen Mixer (`docs/sound.md`). Der Engine-Timer liefert jetzt die Spielzeit.
+  - Nächster Schritt: Musik als OPL3-FM mit den Originalbänken (OPL3-Emulator ymfm als Submodul,
+    `.op3`-Parser, MIDI-Abspieler). Offene Punkte: `docs/runtime.md` §7, `docs/timer.md` §6.
 - **Neu entdeckt:** `INTRO/DEMO.EXE` ist eine **andere** EXE (504 335 statt 519 547 Byte). Sie braucht
   eigene Steuerdateien (Meilenstein „Intro“).
 - DOSBox-X mit Debugger: `~/src/dosbox-x/src/dosbox-x` (aus einem Terminal starten), siehe `docs/toolchain.md` §6.3.

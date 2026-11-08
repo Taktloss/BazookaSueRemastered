@@ -1,8 +1,8 @@
 # Sound (Junglevision „Sound Drive“)
 
 Kennzeichnung: **[B]** = bestätigt (Beleg angegeben), **[V]** = Vermutung.
-Grundlage: statische Analyse vom 2026-11-08 (Analyse-Agent, Notizen außerhalb des Repos). Noch nicht
-umgesetzt; der Weg ist noch zu entscheiden.
+Grundlage: statische Analyse vom 2026-11-08 (Analyse-Agent, Notizen außerhalb des Repos).
+Entschieden: Weg B mit OPL3-FM für die Musik (`docs/decisions.md` 9/10). Umsetzung: §4.
 
 ## 1. Glue-Funktionen der Engine **[B]**
 
@@ -49,3 +49,30 @@ Glue-Funktionen prüfen zuerst `[0x85C89]` (Sound aktiv).
   ganz bekannt. WAV geht direkt mit SDL3. Für MIDI braucht es einen Synthesizer. Dabei muss die
   Spielzeit weiterlaufen: Der Port-Timer übernimmt das, oder `sound_init` gibt 0 zurück, damit der
   Engine-Timer greift. Die Slots muss die neue Glue weiter füllen.
+
+## 4. Umsetzung (Weg B)
+
+- `recomp/x64/external_procedures.sci` leitet die 14 Glue-Funktionen auf `bs_glue_*` um (0x118E0 ist nur
+  `ret` und bleibt). Die Stubs in `src/audio/glue.asm` sichern die Gastregister und rufen
+  `bs_sound_*` (glue.cpp) mit eax, edx, ebx, ecx auf. Der Rücksprung läuft über den Gaststack.
+- **Zeitbasis:** `sound_init` setzt das Flag [0x85C89], gibt aber 0 zurück. Damit installiert die
+  Engine ihren eigenen Timer 0x291B0, und die Spielzeit läuft ohne die Bibliothek weiter **[B]** (Lauf
+  vom 2026-11-08). Die Bibliothek wird nicht mehr aufgerufen.
+- **Samples:** eigener toleranter WAV-Parser (`audio/wav.cpp`), Umrechnung auf Float/Stereo/44,1 kHz.
+  Gemischt wird in `audio/mixer.cpp` über einen SDL3-Stream.
+  - Im Slot steht unter +0 eine Kennung statt eines Zeigers.
+  - Länge, Rate, Kanäle und Bits werden so eingetragen (22 050 Hz, 8 Bit, Mono), dass die
+    Dauerformel der Engine die echte Dauer ergibt **[V]**.
+  - Lautstärke und Pan sind linear umgesetzt, mit voller Lautstärke in der Mitte **[V]**.
+- **Musik:** Der Name kommt mit Endung (`band3.mid`), die Patchliste heißt gleich mit `.TXT`. Das
+  Musikmodul (`audio/music.cpp`) ist noch stumm. Ein fehlender Song führt nicht zum Abbruch, das
+  Original bräche mit einer Meldung ab.
+- Geprüft: In 25 s Spiel werden 12 WAVs geladen und gespielt, mit Hintergrundschleife und Effekten
+  (SDL-Treiber `disk`).
+
+## 5. Offen
+
+- OPL3-Musik: Bankformat `.op3`, MIDI-Abspieler, Stimmenverteilung, Drums aus `PATCH/*.WAV`.
+- Fallback `PATCH\WAV.TXT`, wenn `X.TXT` fehlt.
+- Pegel: Spitzen erreichen 1,0. Prüfen, ob die Bibliothek die Stimmen absenkt.
+- Lautstärkekurve und Pan der Bibliothek nachmessen (DOSBox-X).

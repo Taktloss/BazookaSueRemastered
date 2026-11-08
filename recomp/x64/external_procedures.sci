@@ -1,1 +1,15 @@
 loc_59446,SR_fpu_emulator_install
+loc_110A0,bs_glue_init
+loc_112F0,bs_glue_exit
+loc_11330,bs_glue_music_load
+loc_11560,bs_glue_music_volume
+loc_11590,bs_glue_music_start
+loc_115F0,bs_glue_stop_everything
+loc_11610,bs_glue_music_stop
+loc_11650,bs_glue_music_ended
+loc_11690,bs_glue_music_unload
+loc_116D0,bs_glue_sample_load
+loc_117F0,bs_glue_sample_free
+loc_11840,bs_glue_sample_play
+loc_118B0,bs_glue_sample_stop
+loc_118F0,bs_glue_stop_samples
