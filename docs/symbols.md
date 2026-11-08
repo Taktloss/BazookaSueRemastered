@@ -42,7 +42,7 @@ Wird ein Name in `recomp/x64/global_aliases.sci` übernommen, steht das in der S
 | 0x5658B / 0x56583 | `outp` / `inp` | | **[B]** | `(Port = EAX, Wert = DL)` bzw. `(Port = EAX)` |
 | 0x269F0 | `screen_output` | ✓ | **[B]** | `(Bild = EAX, x = EDX, y = EBX)` → Bildspeicher über Fenster A, `docs/ersatz.md` |
 | 0x27540 | `blit_opaque_clipped` | ✓ | **[B]** | zuschneiden, dann 0x27710 |
-| 0x21C30 | `screen_fill` | ✓ | **[B]** | `(x = EAX, y = EDX, w = EBX, h = ECX, Farbe)` RET 4, `docs/ersatz.md` | | **[V]** | Rechteck füllen, 4F05h je Bank |
+| 0x21C30 | `screen_fill` | ✓ | **[B]** | `(x = EAX, y = EDX, w = EBX, h = ECX, Farbe)` RET 4, `docs/ersatz.md` |
 
 ## 2. Skriptbefehle **[B]**
 
