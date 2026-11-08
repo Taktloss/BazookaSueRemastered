@@ -5,7 +5,8 @@
 
 namespace bs::gfx::display {
 
-void init();
+// fullscreen: gleich im Vollbild starten (Startmenü), sonst Fenster.
+void init(bool fullscreen = false);
 void shutdown();
 
 // Neues Bild ausgeben (aus dem VESA-Bildspeicher) und Ereignisse abarbeiten.

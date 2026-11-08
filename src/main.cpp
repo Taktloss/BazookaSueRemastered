@@ -1,12 +1,15 @@
 // Bazooka Sue Remastered: Einstieg.
 //
-// Aufruf: bazookasue <Spielverzeichnis> [--save <Verzeichnis>] [-- <Befehlszeile für das Spiel>]
+// Aufruf: bazookasue [<Spielverzeichnis>] [--save <Verzeichnis>] [-- <Befehlszeile für das Spiel>]
+//   Ohne Spielverzeichnis erscheint das Startmenü (launcher/launcher.h): Spieldaten aus CD-Abbild
+//   oder Ordner, CD-Musik, Intro, Vollbild.
 //   Spielverzeichnis: Ordner mit den Originaldaten (CODE, DAT, FLC, …), z. B. die entpackte CD.
 //   --save: Ordner für alles, was das Spiel schreibt (Standard: SDL-Pref-Pfad).
 //   --cd: CD-Audio aus dem Rohabbild der Original-CD (2352 Byte/Sektor) oder einem Verzeichnis mit
 //         trackNN.wav; ohne --cd bleibt die CD-Musik stumm.
 //   --intro: erst das Intro, dann das Spiel (wie SUE.BAT der CD: cd intro, demo, cd .., demo).
 //            Das Intro ist dieselbe Engine mit INTRO\SUE.CFG. --intro-only: nur das Intro.
+//   --einrichten <Abbild>: Spieldaten aus dem CD-Abbild einrichten, ohne Startmenü, dann Ende.
 //   --keys: Zeichen, die das Spiel zuerst als Tasten bekommt (zum Testen; sonst SDL-Eingabe).
 // Umgebung: BS_TRACE=int,dos,dpmi,port,mem|all; BS_SHOTS=<Verzeichnis> (Bildschirmfotos),
 //           BS_SHOT_EVERY=<n> (jedes n-te Bild, Standard 60)
@@ -23,6 +26,8 @@
 #include "gfx/display.h"
 #include "gfx/vesa.h"
 #include "input/keyboard.h"
+#include "launcher/launcher.h"
+#include "launcher/setup.h"
 #include "platform/log.h"
 #include "platform/pit.h"
 #include "runtime/game_state.h"
@@ -32,7 +37,7 @@
 namespace {
 
 int usage() {
-    std::fputs("Aufruf: bazookasue <Spielverzeichnis> [--save <Verzeichnis>] [--keys <Tasten>] "
+    std::fputs("Aufruf: bazookasue [<Spielverzeichnis>] [--save <Verzeichnis>] [--keys <Tasten>] "
                "[--cd <Abbild|Verzeichnis>] [--intro|--intro-only] [-- <Argumente>]\n",
                stderr);
     return 2;
@@ -56,6 +61,17 @@ int main(int argc, char **argv) {
             intro = true, game = false;
         } else if (std::strcmp(argv[i], "--cd") == 0 && i + 1 < argc) {
             cd_source = argv[++i];
+        } else if (std::strcmp(argv[i], "--einrichten") == 0 && i + 1 < argc) {
+            // Spieldaten ohne Startmenü aus einem CD-Abbild einrichten (wie „Spielen“ im Menü)
+            const std::filesystem::path img = argv[++i];
+            const setup::Check c = setup::check_source(img);
+            std::printf("%s\n", c.message.c_str());
+            if (!c.ok || c.kind != setup::Kind::Image) return 1;
+            setup::Progress p;
+            setup::install(img, p);
+            if (p.failed) return std::printf("Fehler: %s\n", p.error.c_str()), 1;
+            std::printf("Eingerichtet: %s (%.0f MB)\n", log::u8(setup::install_dir()).c_str(), double(p.done) / 1e6);
+            return 0;
         } else if (std::strcmp(argv[i], "--keys") == 0 && i + 1 < argc) {
             input::queue_keys(argv[++i]);
         } else if (std::strcmp(argv[i], "--") == 0) {
@@ -69,7 +85,15 @@ int main(int argc, char **argv) {
             return usage();
         }
     }
-    if (game_dir.empty()) return usage();
+    bool fullscreen = false;
+    if (game_dir.empty()) {
+        const auto choice = launcher::run();
+        if (!choice) return 0;
+        game_dir = choice->game_dir;
+        if (cd_source.empty()) cd_source = choice->cd_source;
+        intro = choice->intro;
+        fullscreen = choice->fullscreen;
+    }
     if (!std::filesystem::is_directory(game_dir)) {
         log::warn("Spielverzeichnis %s nicht gefunden", log::u8(game_dir).c_str());
         return 1;
@@ -83,7 +107,7 @@ int main(int argc, char **argv) {
 
     mem::init();
     gfx::vesa::init();
-    gfx::display::init();
+    gfx::display::init(fullscreen);
     pit::init();
     vfs::init(game_dir, save_dir);
     install::ensure_config();

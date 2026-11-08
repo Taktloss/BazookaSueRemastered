@@ -68,11 +68,12 @@ uint32_t button_bit(uint8_t b) {
 
 }  // namespace
 
-void init() {
+void init(bool fullscreen) {
     if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_EVENTS)) log::fatal("SDL_Init: %s", SDL_GetError());
     if (!SDL_CreateWindowAndRenderer("Bazooka Sue", 640 * 2, 480 * 2, SDL_WINDOW_RESIZABLE,
                                      &g_window, &g_renderer))
         log::fatal("Fenster: %s", SDL_GetError());
+    if (fullscreen) SDL_SetWindowFullscreen(g_window, true);
     SDL_SetRenderVSync(g_renderer, 0);
     g_shot_dir = std::getenv("BS_SHOTS");
     // BS_SHOT_EVERY=0: nur Bilder aus dem Eingabe-Script („shot“)

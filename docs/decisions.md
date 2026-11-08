@@ -60,3 +60,11 @@
 13. **Speicher unter 1 MiB im Programmabbild** (Abschnitt `.dosmem`, Abbild bei 0x10000) statt
     Umschreiben der Segment-Adressen: Das Spiel rechnet DOS-Segmente selbst in lineare Adressen um
     und erwartet das VGA-Fenster bei 0xA0000 (docs/runtime.md §3).
+
+## 2026-11-08 – Startmenü
+
+14. **Startmenü mit Dear ImGui** (Freigabe des Nutzers): Submodul `external/imgui`, Tag v1.93.0
+    (Commit c1aaac65e, 2026-10-14), MIT. Gebaut werden Kern sowie die Backends SDL3 und
+    SDL_Renderer3, ohne Warnungen (Fremdcode).
+15. **Spieldaten direkt aus dem CD-Abbild** (Freigabe des Nutzers): eigener ISO-9660-Leser, Datenspur
+    wird einmalig in den Benutzerordner ausgelesen (docs/launcher.md). Ordner gehen weiterhin.

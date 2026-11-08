@@ -105,6 +105,9 @@ Siehe auch `docs/runtime.md` §7.
    Mit Longplay-Video als Vorlage (Video außerhalb des Repos, `~/dumps/BazookaSue_re/`) weiter bis ~18:50 des
    Videos: Café, Billard, Limousine/Kühlerfigur, Gespräch in der Lola-Straße – alles wie im Original [B].
    Danach pausiert: Der Nutzer spielt selbst weiter, automatisches Durchspielen kostet zu viele Tokens.
+- Startmenü (Dear ImGui, docs/launcher.md): Spieldaten aus CD-Abbild oder Ordner, CD-Musik, Intro,
+  Vollbild; Einrichten aus dem Abbild byte-gleich zur Python-Entpackung [B]. Dateidialoge im echten
+  Fenster vom Nutzer noch nicht ausprobiert.
 - Windows-Build: baut als MinGW-Cross-Build (`cmake/mingw-w64.cmake`, docs/runtime.md §1/§3) und läuft
   unter Wine: Intro → Spiel, Neustart im Prozess, Beenden [B]. Auf echtem Windows **nicht getestet**
   (Abbild bei 0x10000 [V]). Speichern unter Windows ungetestet. Plattformcode: `platform/vmem.*`.

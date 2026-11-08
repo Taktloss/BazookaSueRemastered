@@ -20,6 +20,7 @@ build/bazookasue <Spielverzeichnis> [--save <Verzeichnis>] [--keys <Tasten>] [--
   (unter Linux `~/.local/share/BazookaSueRemastered/BazookaSue/`).
 - **`--keys`:** Tasten, die das Spiel zuerst bekommt. Das ist eine Übergangslösung, bis die
   SDL-Eingabe steht. Danach liest der Port blockierend von stdin.
+- **Ohne Spielverzeichnis** erscheint das Startmenü (docs/launcher.md).
 - **Windows (Cross-Build mit MinGW-w64):**
   `cmake -B build-win -DCMAKE_TOOLCHAIN_FILE=cmake/mingw-w64.cmake -DBS_DEMO_EXE=<DEMO.EXE>`, danach
   `SDL3.dll` aus `/usr/x86_64-w64-mingw32/sys-root/mingw/bin/` neben `bazookasue.exe` legen. Test

@@ -82,6 +82,9 @@ add_executable(bazookasue
     src/platform/pit.cpp
     src/platform/log.cpp
     src/platform/vmem.cpp
+    src/launcher/iso9660.cpp
+    src/launcher/launcher.cpp
+    src/launcher/setup.cpp
     # Allgemeine Brücken von SR (MIT, unverändert aus dem Submodul): int n und in/out.
     "${BS_SR_SUPPORT}/asm_int.asm"
     "${BS_SR_SUPPORT}/asm_inout.asm"
@@ -98,6 +101,22 @@ target_include_directories(ymfm SYSTEM PUBLIC external/ymfm/src)
 target_compile_options(ymfm PRIVATE -w)  # Fremdcode, unverändert
 set_target_properties(ymfm PROPERTIES POSITION_INDEPENDENT_CODE OFF)
 target_link_libraries(bazookasue PRIVATE ymfm)
+
+# Startmenü (docs/decisions.md 14): Dear ImGui, MIT, Submodul external/imgui (v1.93.0).
+add_library(imgui STATIC
+    external/imgui/imgui.cpp
+    external/imgui/imgui_draw.cpp
+    external/imgui/imgui_tables.cpp
+    external/imgui/imgui_widgets.cpp
+    external/imgui/backends/imgui_impl_sdl3.cpp
+    external/imgui/backends/imgui_impl_sdlrenderer3.cpp)
+target_include_directories(imgui SYSTEM PUBLIC external/imgui external/imgui/backends)
+target_compile_options(imgui PRIVATE -w)  # Fremdcode, unverändert
+target_link_libraries(imgui PUBLIC SDL3::SDL3)
+target_link_libraries(bazookasue PRIVATE imgui)
+# Größe der DEMO.EXE, aus der gebaut wurde: Das Startmenü prüft damit die gewählten Spieldaten.
+file(SIZE "${BS_DEMO_EXE}" BS_DEMO_EXE_SIZE)
+target_compile_definitions(bazookasue PRIVATE BS_DEMO_EXE_SIZE=${BS_DEMO_EXE_SIZE})
 
 target_include_directories(bazookasue PRIVATE src)
 set_property(TARGET bazookasue APPEND PROPERTY INCLUDE_DIRECTORIES "${BS_SR_SUPPORT}")
