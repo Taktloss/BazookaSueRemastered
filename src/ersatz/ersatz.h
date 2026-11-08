@@ -64,7 +64,18 @@ void compose(Regs &r);
 // Geänderten Bereich neu zusammensetzen und auf den Bildschirm bringen (0x26660).
 void update_rect(Regs &r);
 // dasselbe aus C++ heraus (für Ersatzfunktionen, die 0x26660 aufrufen)
+// Bereich ausgeben wie 0x26660. Im Prüfmodus nur aufzeichnen; der Vergleich prüft die Aufrufe
+// gegen die des Originals.
 void update_area(int32_t x, int32_t y, int32_t w, int32_t h, bool defer);
+struct AreaCall {
+    int32_t x, y, w, h;
+    bool defer;
+    bool operator==(const AreaCall &) const = default;
+};
+void record_area(const AreaCall &c);
+bool area_effective();
+// Selbsttest: Ausgaben (0x26660) des Originals nur aufzeichnen, nicht ausführen.
+void set_trace_only(bool on);  // 0x26660 gibt aus (Zwischenspeicher da, Ausgabe nicht gesperrt)
 // CRC-32 ohne Vor- und Nachbearbeitung (Original 0x28EE0).
 void crc32(Regs &r);
 // Nächstes Bild eines FLC-Films dekodieren (0x202E0, flc.cpp).
@@ -115,6 +126,9 @@ void op_point_from_mouse(Regs &r);
 void op_del_sprite(Regs &r);
 void op_start_process(Regs &r);
 void op_kill_process(Regs &r);
+// Sprite nach Priorität einordnen und ausgeben (0x271B0, sprites.cpp)
+void place_sprite(Regs &r);
+void sprite_list_ranges(const Regs &r, std::vector<std::pair<uint32_t, uint32_t>> &out);
 bool script_covers(uint32_t id);
 void script_ranges(uint32_t id, std::vector<std::pair<uint32_t, uint32_t>> &out);
 void screen_fill_range(const Regs &r, uint8_t *&start, size_t &size);

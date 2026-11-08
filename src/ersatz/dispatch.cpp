@@ -4,6 +4,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "ersatz/ersatz.h"
@@ -18,7 +19,7 @@ void bs_call_guest_regs(uint32_t *esp_slot, uint32_t address, bs::ersatz::Regs *
 extern bs::ersatz::Regs bs_call_guest_result;  // Register nach dem Aufruf (bridge.asm)
 extern uint32_t bs_timer_pending;
 void bs_run_timer();
-extern uint8_t bs_orig_13170[], bs_orig_1DF30[], bs_orig_28EE0[], bs_orig_27710[], bs_orig_27AA0[], bs_orig_284A0[], bs_orig_27310[], bs_orig_26660[], bs_orig_202E0[], bs_orig_224C0[], bs_orig_22820[], bs_orig_23A40[], bs_orig_23CF0[], bs_orig_27540[], bs_orig_269F0[], bs_orig_21C30[], bs_orig_136E0[], bs_orig_13720[], bs_orig_13840[], bs_orig_14BD0[], bs_orig_14C50[], bs_orig_14C80[], bs_orig_14D20[], bs_orig_14DA0[], bs_orig_15720[], bs_orig_16E50[], bs_orig_16EF0[], bs_orig_16F20[], bs_orig_17C10[], bs_orig_17CA0[], bs_orig_17D00[], bs_orig_17D50[], bs_orig_186C0[], bs_orig_13760[], bs_orig_137D0[], bs_orig_15D30[], bs_orig_168B0[], bs_orig_16A60[], bs_orig_16AD0[], bs_orig_18720[], bs_orig_18750[], bs_orig_18AF0[], bs_orig_18B20[], bs_orig_17310[], bs_orig_17350[], bs_orig_17C60[], bs_orig_28E80[], bs_orig_1BFA0[], bs_orig_15CC0[], bs_orig_135F0[], bs_orig_14DC0[];
+extern uint8_t bs_orig_13170[], bs_orig_1DF30[], bs_orig_28EE0[], bs_orig_27710[], bs_orig_27AA0[], bs_orig_284A0[], bs_orig_27310[], bs_orig_26660[], bs_orig_202E0[], bs_orig_224C0[], bs_orig_22820[], bs_orig_23A40[], bs_orig_23CF0[], bs_orig_27540[], bs_orig_269F0[], bs_orig_21C30[], bs_orig_136E0[], bs_orig_13720[], bs_orig_13840[], bs_orig_14BD0[], bs_orig_14C50[], bs_orig_14C80[], bs_orig_14D20[], bs_orig_14DA0[], bs_orig_15720[], bs_orig_16E50[], bs_orig_16EF0[], bs_orig_16F20[], bs_orig_17C10[], bs_orig_17CA0[], bs_orig_17D00[], bs_orig_17D50[], bs_orig_186C0[], bs_orig_13760[], bs_orig_137D0[], bs_orig_15D30[], bs_orig_168B0[], bs_orig_16A60[], bs_orig_16AD0[], bs_orig_18720[], bs_orig_18750[], bs_orig_18AF0[], bs_orig_18B20[], bs_orig_17310[], bs_orig_17350[], bs_orig_17C60[], bs_orig_28E80[], bs_orig_1BFA0[], bs_orig_15CC0[], bs_orig_135F0[], bs_orig_14DC0[], bs_orig_271B0[];
 }
 
 namespace bs::ersatz {
@@ -125,6 +126,12 @@ void script_out(const Regs &, std::vector<Range> &out) {
     for (auto [a, n] : v) out.push_back({a, n});
 }
 
+void sprite_list_out(const Regs &r, std::vector<Range> &out) {
+    std::vector<std::pair<uint32_t, uint32_t>> v;
+    sprite_list_ranges(r, v);
+    for (auto [a, n] : v) out.push_back({a, n});
+}
+
 std::vector<Entry> &table() {
     static std::vector<Entry> t = {
         // 0x13170: Aufrufer (0x13760, 0x137D0, 0x17240) lesen nur kHitKind/kHitId, nicht EAX/EDX [B]
@@ -186,6 +193,9 @@ std::vector<Entry> &table() {
         // Prozessbefehle: ganzes Prozessfeld (30 × 0x128 ab 0x9273C) [B]
         {0x135F0, "START_PROCESS", op_start_process, bs_orig_135F0, {{0xA6830, 0x3C}, {0xABC52, 1}, {0x9273C, 30 * 0x128}}, false, 0, nullptr, nullptr, script_covers},
         {0x14DC0, "KILL_PROCESS", op_kill_process, bs_orig_14DC0, {{0xA6830, 0x3C}, {0xABC52, 1}, {0x9273C, 30 * 0x128}}, false, 0, nullptr, nullptr, script_covers},
+        // 0x271B0: Aufrufer überschreiben EAX oder kehren ohne Ergebnis zurück (0x18B50 Skriptbefehl,
+        // 0x23900 Aufrufer liest EAX nicht) [B]. Vergleich: Liste, Ausgaben über die Aufzeichnung.
+        {0x271B0, "Sprite einordnen", place_sprite, bs_orig_271B0, {}, false, 0, sprite_list_out},
         // 0x21C30: einziger Aufrufer 0x21B20 sichert alle Register selbst [B]
         {0x21C30, "Füllen", screen_fill, bs_orig_21C30, {}, false, 1, nullptr, screen_fill_range},
         {0x269F0, "Bildschirmausgabe", screen_output, bs_orig_269F0, {}, false, 0, nullptr, screen_output_range},
@@ -230,6 +240,12 @@ bool disabled(uint32_t id) {
     return std::find(off.begin(), off.end(), id) != off.end();
 }
 
+// Prüfmodus: Aufrufe der Bereichsausgabe 0x26660 aus dem Original und aus dem Ersatz (update_area)
+// aufzeichnen und vergleichen. Der Ersatz gibt im Prüfmodus nicht selbst aus; das hat das
+// Original schon getan.
+std::vector<AreaCall> *g_trace_orig = nullptr, *g_trace_mine = nullptr;
+bool g_skip_self = false;
+bool g_trace_only = false;  // Selbsttest: Ausgaben des Originals nur aufzeichnen, nicht ausführen  // wird 0x26660 selbst geprüft, ist sein erster Haken der eigene Einstieg
 bool g_in_original = false;  // Original läuft gerade zum Vergleich: innere Haken nicht ersetzen
 bool g_checking = false;     // Ersatz läuft im Prüfmodus nach dem Original
 
@@ -276,9 +292,13 @@ void check(Entry &e, Regs &r) {
     Regs orig = r;
     std::vector<uint32_t> args;
     for (uint32_t i = 0; i < e.stack_args; ++i) args.push_back(stack_arg(int(i)));
+    std::vector<AreaCall> trace_orig, trace_mine;
+    g_trace_orig = &trace_orig;
+    g_skip_self = e.id == 0x26660;
     g_in_original = true;
     call_guest(uint32_t(reinterpret_cast<uintptr_t>(e.orig)), orig, args);
     g_in_original = false;
+    g_trace_orig = nullptr;
     const auto after_orig = snapshot(rs);
     const gfx::vga::DacState dac_orig = gfx::vga::dac_state();
     if (host_size) gfx::vesa::vram_flush();
@@ -288,20 +308,35 @@ void check(Entry &e, Regs &r) {
     if (!(dac_orig == dac_before)) gfx::vga::set_dac_state(dac_before);
     Regs mine = r;
     g_checking = true;
+    g_trace_mine = &trace_mine;
     e.impl(mine);
+    g_trace_mine = nullptr;
     g_checking = false;
+    const bool trace_differs = trace_orig != trace_mine;
     const auto after_mine = snapshot(rs);
     const bool dac_differs = !(gfx::vga::dac_state() == dac_orig);
     if (host_size) gfx::vesa::vram_flush();
     const bool host_differs = host_size && std::memcmp(host, host_orig.data(), host_size) != 0;
     ++e.calls;
     const bool regs_differ = e.compare_regs && std::memcmp(&orig, &mine, sizeof orig) != 0;
-    if (regs_differ || dac_differs || host_differs || after_orig != after_mine) {
+    if (regs_differ || dac_differs || host_differs || trace_differs || after_orig != after_mine) {
         if (++e.diffs <= 20) {
             log::warn("Ersatz %s weicht ab, Eingabe %s", e.name, describe(r).c_str());
             log::warn("  Original %s", describe(orig).c_str());
             log::warn("  Ersatz   %s", describe(mine).c_str());
             if (dac_differs) log::warn("  VGA-DAC (Palette) weicht ab");
+            if (trace_differs) {
+                auto list = [](const std::vector<AreaCall> &t) {
+                    std::string out;
+                    char buf[64];
+                    for (const AreaCall &c : t)
+                        std::snprintf(buf, sizeof buf, " (%d,%d %dx%d%s)", c.x, c.y, c.w, c.h, c.defer ? " sammeln" : ""),
+                            out += buf;
+                    return out.empty() ? std::string(" keine") : out;
+                };
+                log::warn("  Ausgaben 0x26660: Original%s", list(trace_orig).c_str());
+                log::warn("  Ausgaben 0x26660: Ersatz  %s", list(trace_mine).c_str());
+            }
             for (size_t k = 0; host_differs && k < host_size; ++k)
                 if (host[k] != host_orig[k]) {
                     log::warn("  Bildspeicher +%zu: Original %02X, Ersatz %02X", k, host_orig[k], host[k]);
@@ -332,6 +367,14 @@ void check(Entry &e, Regs &r) {
 uint32_t stack_arg(int n) { return guest_u32(*game::esp_slot() + 4 + 4 * uint32_t(n)); }
 
 bool checking() { return g_checking; }
+
+void set_trace_only(bool on) { g_trace_only = on; }
+
+bool area_effective() { return mem::obj3<uint32_t>(0x868C0) != 0 && mem::obj3<uint8_t>(0xABF02) != 0; }
+
+void record_area(const AreaCall &c) {
+    if (g_trace_mine && area_effective()) g_trace_mine->push_back(c);
+}
 
 void call_original(uint32_t id, Regs &r) {
     for (Entry &e : table())
@@ -388,7 +431,17 @@ void call_guest(uint32_t addr, Regs &r, const std::vector<uint32_t> &args) {
 extern "C" uint32_t bs_hook_dispatch(uint32_t id, bs::ersatz::Regs *r) {
     using namespace bs::ersatz;
     const Mode m = mode();
-    if (m == Mode::Off || g_in_original) return 0;
+    if (m == Mode::Off) return 0;
+    if (g_in_original) {
+        // nur wirksame Aufrufe: ohne Zwischenspeicher oder bei gesperrter Ausgabe (z. B. aus den
+        // Kopierroutinen während des Zusammensetzens) kehrt 0x26660 sofort zurück [B]
+        if (g_trace_orig && id == 0x26660 && !std::exchange(g_skip_self, false) && area_effective())
+        {
+            g_trace_orig->push_back({int32_t(r->eax), int32_t(r->edx), int32_t(r->ebx), int32_t(r->ecx), (stack_arg(0) & 1) != 0});
+            if (g_trace_only) return 1;  // Register bleiben, RET 4 räumt das Argument ab
+        }
+        return 0;
+    }
     static const bool selftest = [] {
         const char *e = std::getenv("BS_ERSATZ");
         return e && !std::strcmp(e, "selbsttest");

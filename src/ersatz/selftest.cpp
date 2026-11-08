@@ -2,6 +2,7 @@
 // Läuft beim ersten Haken im Spiel; Original und Ersatz bekommen dieselben Eingaben.
 #include <algorithm>
 #include <cstring>
+#include <functional>
 #include <iterator>
 #include <random>
 #include <vector>
@@ -14,6 +15,7 @@
 namespace bs::ersatz {
 void run_script_selftest();
 void run_process_selftest();
+void run_place_selftest();
 namespace {
 
 constexpr uint32_t kTarget = 0x868BC, kDirtyList = 0x868C0;
@@ -296,6 +298,7 @@ void run_selftest() {
     log::info("Selbsttest Palette: %d Fälle, %d Abweichungen", cases, bad);
     run_script_selftest();
     run_process_selftest();
+    run_place_selftest();
 }
 
 // Textausgabe mit den beiden Schriften der Engine (0x867E0 Systemschrift, 0xA102C) [B: Aufrufer
@@ -499,6 +502,74 @@ void run_process_selftest() {
     std::memcpy(&mem::obj3<uint8_t>(kProcs), saved.data(), saved.size());
     std::memcpy(&mem::obj3<uint8_t>(0xA6830), saved_vm, sizeof saved_vm);
     log::info("Selbsttest Prozessbefehle: %d Fälle, %d Abweichungen (%d dem Original überlassen)", cases, bad, skipped);
+}
+
+// Sprite einordnen (0x271B0): eigene Liste zwischen den echten Kopf- und Ende-Datensätzen
+// (Priorität 0xFFFF/0 für den Test), zufällige Prioritäten und Rechtecke, Sprite eingehängt oder
+// neu. Die Ausgaben des Originals werden nur aufgezeichnet (set_trace_only), sonst zeichnete
+// 0x26660 die erfundenen Sprites.
+void run_place_selftest() {
+    std::mt19937 rng(1996);
+    auto rnd = [&](int lo, int hi) { return std::uniform_int_distribution<int>(lo, hi)(rng); };
+    constexpr uint32_t kRec = 0x46, kMax = 12;
+    const uint32_t head = mem::obj3_lin(0x8682C), end = mem::obj3_lin(0x86874);
+    uint8_t saved_head[kRec], saved_end[kRec];
+    std::memcpy(saved_head, mem::ptr(head), kRec), std::memcpy(saved_end, mem::ptr(end), kRec);
+    const uint32_t saved_staging = mem::obj3<uint32_t>(0x868C0);
+    const uint8_t saved_draw = mem::obj3<uint8_t>(0xABF02);
+    mem::obj3<uint32_t>(0x868C0) = 1, mem::obj3<uint8_t>(0xABF02) = 1;  // Ausgaben gelten als wirksam
+    set_trace_only(true);
+    const uint32_t nodes = mem::alloc_block(kRec * (kMax + 1));
+    auto w32 = [](uint32_t a, uint32_t v) { std::memcpy(mem::ptr(a), &v, 4); };
+    auto w16 = [](uint32_t a, uint16_t v) { std::memcpy(mem::ptr(a), &v, 2); };
+    int cases = 0, bad = 0;
+    for (int n = 0; n < 4000; ++n) {
+        for (uint32_t i = 0; i < kRec * (kMax + 1); ++i) static_cast<uint8_t *>(mem::ptr(nodes))[i] = uint8_t(rng());
+        w16(head + 0x36, 0xFFFF), w16(end + 0x36, 0);
+        const int k = rnd(1, int(kMax));
+        std::vector<uint16_t> pr(size_t(k) + 1);
+        for (uint16_t &p : pr) p = uint16_t(rnd(0, 2) ? rnd(1, 8) : rnd(1, 0xFFFE));  // oft gleich
+        std::sort(pr.begin(), pr.begin() + k, std::greater<>());
+        // Liste: head → nodes[0..k-1] → end; nodes[k] ist das neue Sprite
+        uint32_t last = head;
+        for (int i = 0; i < k; ++i) {
+            const uint32_t p = nodes + kRec * uint32_t(i);
+            w16(p + 0x36, pr[size_t(i)]);
+            w32(p, last), w32(last + 4, p), last = p;
+        }
+        w32(last + 4, end), w32(end, last);
+        w32(head, 0);
+        const bool fresh = rnd(0, 3) == 0;
+        const uint32_t s = fresh ? nodes + kRec * uint32_t(k) : nodes + kRec * uint32_t(rnd(0, k - 1));
+        if (fresh) w32(s, 0);
+        w16(s + 0x36, uint16_t(rnd(0, 2) ? rnd(1, 9) : rnd(1, 0xFFFE)));  // neue Priorität
+        for (uint32_t off : {0x0Eu, 0x12u, 0x1Eu, 0x22u}) w32(s + off, uint32_t(rnd(-50, 600)));
+        for (uint32_t off : {0x26u, 0x2Au, 0x2Eu, 0x32u}) w32(s + off, uint32_t(rnd(0, 3) ? rnd(0, 120) : rnd(-5, 400)));
+        // Grenzfälle der Entscheidung gemeinsam/einzeln: alter Bereich leer, gleich oder angrenzend
+        auto r32 = [](uint32_t a) { int32_t v; std::memcpy(&v, mem::ptr(a), 4); return v; };
+        switch (rnd(0, 5)) {
+            case 0: w32(s + 0x2E, 0); break;
+            case 1: w32(s + 0x32, 0); break;
+            case 2: for (uint32_t off : {0x0Eu, 0x12u, 0x26u, 0x2Au}) w32(s + off + 0x10, uint32_t(r32(s + off))); break;
+            case 3:  // links/rechts daneben, gleiche Höhe
+                w32(s + 0x1E, uint32_t(r32(s + 0x0E) + r32(s + 0x26))), w32(s + 0x22, uint32_t(r32(s + 0x12)));
+                w32(s + 0x32, uint32_t(r32(s + 0x2A)));
+                break;
+            case 4:  // darüber/darunter, gleiche Breite
+                w32(s + 0x22, uint32_t(r32(s + 0x12) + r32(s + 0x2A))), w32(s + 0x1E, uint32_t(r32(s + 0x0E)));
+                w32(s + 0x2E, uint32_t(r32(s + 0x26)));
+                break;
+            default: break;
+        }
+        ++cases;
+        if (!check_call(0x271B0, Regs{s, 0x11111111, 0x22222222, 0x33333333, 0x44444444, 0x55555555, 0x66666666}, {}))
+            ++bad;
+    }
+    mem::free_block(nodes);
+    set_trace_only(false);
+    std::memcpy(mem::ptr(head), saved_head, kRec), std::memcpy(mem::ptr(end), saved_end, kRec);
+    mem::obj3<uint32_t>(0x868C0) = saved_staging, mem::obj3<uint8_t>(0xABF02) = saved_draw;
+    log::info("Selbsttest Sprite einordnen: %d Fälle, %d Abweichungen", cases, bad);
 }
 
 // IF_AREA/IF_OBJECT (0x13760/0x137D0) mit dem echten Treffertest: Punkt zufällig im geladenen Raum.

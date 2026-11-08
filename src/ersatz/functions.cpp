@@ -278,7 +278,7 @@ void blit(uint32_t sprite, uint32_t x, uint32_t y, int32_t skip, uint32_t row0, 
         if (fmt == 0) raw += uint32_t(done) + uint32_t(sw - W);
     }
     (void)r;
-    if (!checking()) update(int32_t(x), int32_t(y), W, int32_t(H), false);
+    update_area(int32_t(x), int32_t(y), W, int32_t(H), false);
 }
 
 void blit_regs(Regs &r, bool transparent) {
@@ -440,7 +440,10 @@ void copy_rect(Regs &r) {
 void compose(Regs &r) { compose(int32_t(r.eax), int32_t(r.edx), int32_t(r.ebx), int32_t(r.ecx), stack_arg(0)); }
 
 // EAX x, EDX y, EBX Breite, ECX Höhe; Stack: Bit 0 = nur sammeln.
-void update_area(int32_t x, int32_t y, int32_t w, int32_t h, bool defer) { update(x, y, w, h, defer); }
+void update_area(int32_t x, int32_t y, int32_t w, int32_t h, bool defer) {
+    if (checking()) return record_area({x, y, w, h, defer});
+    update(x, y, w, h, defer);
+}
 
 void update_rect(Regs &r) {
     update(int32_t(r.eax), int32_t(r.edx), int32_t(r.ebx), int32_t(r.ecx), stack_arg(0) & 1);

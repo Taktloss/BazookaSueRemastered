@@ -43,6 +43,9 @@ Wird ein Name in `recomp/x64/global_aliases.sci` übernommen, steht das in der S
 | 0x269F0 | `screen_output` | ✓ | **[B]** | `(Bild = EAX, x = EDX, y = EBX)` → Bildspeicher über Fenster A, `docs/ersatz.md` |
 | 0x27540 | `blit_opaque_clipped` | ✓ | **[B]** | zuschneiden, dann 0x27710 |
 | 0x28E80 | `mouse_read` | ✓ | **[B]** | int 33h 03h → [0x86944] Tasten, [0x86948]/[0x8694C] x/8, y/8 |
+| 0x271B0 | `place_sprite` | ✓ | **[B]** | `(Sprite = EAX)` nach Priorität einordnen, Bereich ausgeben |
+| 0x27120 | neues Sprite einsortieren | | **[B]** | ab Kopf 0x8682C, Teil von 0x271B0 im Ersatz |
+| 0x1E970 | Tiefe aus der Ebenen-Datei | | **[B]** | Fußpunkt des Sprites → +0x36, wenn +0x42 Bit 0 |
 | 0x23980 | Sprite aus Liste, Bereich ausgeben | | **[B]** | `(Sprite = EAX)`, ruft 0x26660 |
 | 0x130C0 | Prozesswechsel | | **[B]** | nächster Prozess mit abgelaufener Wartezeit, sonst Wartefunktion +0x124 |
 | 0x13140 | Zufall(n) | | **[B]** | `rand() % n`, 0 bei n = 0 |

@@ -179,7 +179,7 @@ void draw_text(Regs &r) {
         }
         poll_timer();
     }
-    if (!checking()) update_area(x, y, int32_t(text_w + 1), h, false);
+    update_area(x, y, int32_t(text_w + 1), h, false);
 }
 
 }  // namespace bs::ersatz

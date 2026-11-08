@@ -253,8 +253,7 @@ void op_del_sprite(Regs &) {
     const uint32_t prev = rd<uint32_t>(s), next = rd<uint32_t>(s + 4);
     wr<uint32_t>(prev + 4, next);
     wr<uint32_t>(next, prev);
-    if (!checking())
-        update_area(rd<int32_t>(s + 0x1E), rd<int32_t>(s + 0x22), rd<int32_t>(s + 0x2E), rd<int32_t>(s + 0x32), false);
+    update_area(rd<int32_t>(s + 0x1E), rd<int32_t>(s + 0x22), rd<int32_t>(s + 0x2E), rd<int32_t>(s + 0x32), false);
     wr<uint32_t>(s, 0);
     wr<uint32_t>(s + 0x38, 0);
     wr<uint16_t>(s + 0x42, 0);

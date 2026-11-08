@@ -70,3 +70,4 @@ extern bs_hook_1BFA0
 extern bs_hook_15CC0
 extern bs_hook_135F0
 extern bs_hook_14DC0
+extern bs_hook_271B0

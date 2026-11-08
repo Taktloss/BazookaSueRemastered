@@ -32,6 +32,16 @@ gehen deshalb über `vesa::vram_write`, das auch die Kopie nachführt. Sonst üb
 Zurückkopieren beim nächsten Bankwechsel die Ausgabe. Der Prüfmodus gleicht Kopie und Bildspeicher
 vor und nach jedem Lauf ab **[B]**: Ohne das meldete Wine 1274 von 3420 Ausgaben als abweichend.
 
+**Ausgaben aufzeichnen** **[B]**: Im Prüfmodus gibt der Ersatz Bereiche nicht selbst aus
+(`update_area` zeichnet nur auf). Die Aufrufe von 0x26660 im Original fängt der Haken ab. Beide
+Listen werden verglichen, Bereich und Sammel-Bit eingeschlossen. Aufgezeichnet werden nur wirksame
+Aufrufe (Zwischenspeicher [0x868C0] ≠ 0, Ausgabe [0xABF02] ≠ 0). Die Kopierroutinen melden beim
+Zusammensetzen Bereiche bei gesperrter Ausgabe, und das Original ruft sie dort über den Haken auf,
+der Ersatz direkt. Beim Prüfen von 0x26660 selbst zählt sein eigener Einstieg nicht. Für
+Selbsttests mit erfundenen Daten führt `set_trace_only` die Ausgaben des Originals nicht aus. Sonst
+zeichnete 0x26660 erfundene Sprites. Seit der Einführung werden auch die Ausgaben von Text
+zeichnen, den Kopierroutinen und `DEL_SPRITE` verglichen, alle ohne Abweichung.
+
 `bs_call_guest_regs` legt die Register nach dem Aufruf in der festen Ablage `bs_call_guest_result`
 ab. Vorher stand der Zeiger auf die Register in einem Heimplatz des Stackrahmens. Unter Win64
 benutzen die SR-Hilfsroutinen für Port-Ein-/Ausgabe genau diese Plätze als Zwischenspeicher, und der
@@ -58,6 +68,7 @@ erste Vergleich einer Originalfunktion mit `out` (0x23CF0) stürzte unter Wine a
 | 0x21C30 | `screen_fill` (`screen.cpp`) | Rechteck füllen: zuschneiden (links/oben auf 0, rechts auf [0xABC7C], unten auf [0xABC74]), Bänke wie 0x269F0, aber nur [0xABC80] als Versatz. Zeilen im Fenster in 16-Byte-Blöcken mit dem Muster c·0x01010101 aus dem ganzen Doppelwort, Rest und Zeilen über das Fensterende mit dem unteren Byte (bei Farben > 255 verschieden) **[B]** | Bildspeicher; Register nicht (einziger Aufrufer 0x21B20 sichert alle) **[B]** |
 | 0x135F0 … 0x1BFA0 | Skriptbefehle (`script.cpp`) | 34 Befehle. Erster Block, 17 VM-Befehle: `ADD_VAR`, `MOVE_POINT`, `IF_VAR_EQ/GT/LT`, `RETURN`, `SET_FADE_LEVEL`, `FOR`, `GOSUB`, `GOTO`, `NEXT`, `SET_VAR`, `SET_POINT`, `SET_POINT2`, `COPY_VAR`, `BREAK`, `GET_POINT` (`docs/formats/code.md` §3). Zweiter Block: `IF_AREA`/`IF_OBJECT` (Treffertest 0x13170 als Ersatz am Punkt), `SET_ACTUAL_SPRITE`, `SET_SPRITE_EBENE`, `POINT_FROM_SPRITE`, `SET_SPRITE_TEXT`, `SPRITE_FLAG1_ON/OFF`, `SPRITE_FULLRECT_ON/OFF`, `WAIT`, `WAIT_RANDOM`, `RANDOM` (Zufall 0x13140 = Watcom-`rand()` mit Startwert [0x90F14], `% n` vorzeichenbehaftet). Prozesse: `START_PROCESS` (freien Datensatz aus [0xA684C] hinter dem laufenden einhängen), `KILL_PROCESS` (anderen Prozess aushängen; der einzige Prozess beendet sich → Endmarke). Ohne freien Datensatz und beim Beenden des eigenen Prozesses neben anderen (wechselt über 0x130C0) übernimmt das Original. Dritter Block: `POINT_FROM_MOUSE` (Maus + Scroll), `DEL_SPRITE` (aus der Liste nehmen, alten Bereich über 0x26660 ausgeben, im Prüfmodus nur durch das Original). Leeres Sprite bei `SET_ACTUAL_SPRITE`/`SET_SPRITE_EBENE`/`SET_SPRITE_TEXT` ist ein Fehlerpfad → Original. Fehlerpfade (Stapelüberlauf, `NEXT`/`BREAK` ohne `FOR`) und `RETURN` ohne `GOSUB` (Prozessende) übernimmt das Original (`covers` im Tabelleneintrag) | VM-Zustand 0xA6830–0xA686B, Blendstufe 0xABC52, Prozessdatensatz, genannte Variablen, genanntes oder aktuelles Sprite, rand()-Startwert, Ergebnis des Treffertests; Register nicht (beide Aufrufstellen laden EAX neu, Handler sichern den Rest) **[B]** |
 | 0x28E80 | `mouse_read` (`script.cpp`) | Maus lesen: Zustand direkt aus der Mausnachbildung (`input::mouse::state`) statt über int 33h 03h; Tasten & 7 → [0x86944], x/8 → [0x86948], y/8 → [0x8694C]. Die Engine fragt in Warteschleifen ab, etwa 1,2 Mio. Aufrufe je Sekunde | [0x86944–0x8694F] und alle Register (EAX endet mit y/8) **[B]** |
+| 0x271B0 | `place_sprite` (`sprites.cpp`) | Sprite nach Priorität (u16 +0x36) in die Objektliste einordnen (nach vorn hinter den letzten mit Priorität ≥ eigener, nach hinten hinter den letzten mit größerer); nicht eingehängtes Sprite wie 0x27120 ab dem Kopf 0x8682C einsortieren. Dann alten und neuen Bereich ausgeben: als ein Rechteck, wenn es nicht größer ist als beide zusammen, sonst den alten nur gesammelt und den neuen einzeln | Sprite und alle Datensätze der Liste, Ausgaben über die Aufzeichnung; Register nicht (Aufrufer überschreiben EAX oder kehren ohne Ergebnis zurück) **[B]** |
 | 0x28EE0 | `crc32` | CRC-32 (Tabelle 0x86958, Startwert 0, ohne Endinvertierung), Prüfsumme der Skripte und Spielstände | alle Register |
 
 `object_pixel` (Teil des Treffertests) nutzt auch die Hotspot-Anzeige (docs/hotspots.md).
@@ -121,6 +132,14 @@ Testlauf: Mausraster über drei Räume, Rechtsklickmenü, Raumwechsel.
   Abweichung, Linux und Wine. Gegenproben: Rückzeiger des Nachfolgers 1473, Sprite nicht
   übernommen 1473, Endmarke ohne Verschiebung 19. Byte- statt Doppelwortvergleich der Nummer ist
   gleichwertig, weil `START_PROCESS` sie als Byte schreibt (0).
+- Sprite einordnen (0x271B0): Testlauf Linux 3726, Wine 3683 Aufrufe, Selbsttest 4000 Fälle
+  (eigene Liste aus 1–12 Sprites, oft gleiche Prioritäten, neu oder eingehängt, Grenzfälle
+  leerer/gleicher/angrenzender alter Bereich), keine Abweichung. Im kurzen Lauf schlugen die
+  Gegenproben kaum an (0, 5, 1). Mit dem Selbsttest: Grenze `<` statt `<=` 1006 (erst mit den
+  Grenzfällen, vorher 0), alter Bereich nicht gesammelt 2966, Suche nach vorn `>=` 108, nach
+  hinten `<=` 258 und Absturz, neues Sprite ohne Schritt zurück Absturz, alte Höhe nicht
+  gespeichert 3008. Bildschirmfotos schwanken jetzt auch ohne Ersatz zwischen Läufen
+  (Animationsphase, Echtzeit). Je drei Läufe ergaben dieselben Bildvarianten mit und ohne Ersatz.
 - `YIELD` (0x16F60), der Prozesswechsel 0x130C0 und die Befehle, die ihn aufrufen
   (`WAIT_*BUTTON_*`, `EXAMINE_MENU`, `WAIT_SAMPLE`), bleiben Original. 0x130C0 wartet aktiv auf
   die Spielzeit und ruft Wartefunktionen der Engine über Zeiger auf.
