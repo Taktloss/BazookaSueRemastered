@@ -57,6 +57,9 @@ add_executable(bazookasue
     src/audio/glue.cpp
     src/audio/mixer.cpp
     src/audio/music.cpp
+    src/audio/opl.cpp
+    src/audio/opl_driver.cpp
+    src/audio/smf.cpp
     src/audio/wav.cpp
     src/cdaudio/mscdex.cpp
     src/cdaudio/player.cpp
@@ -78,6 +81,17 @@ add_executable(bazookasue
     "${BS_SR_SUPPORT}/asm_inout.asm"
     "${BS_RECOMP_OBJ}")
 add_dependencies(bazookasue recomp)
+
+# OPL3-Emulation für die Musik (docs/decisions.md 10): ymfm, BSD-3, Submodul external/ymfm.
+add_library(ymfm STATIC
+    external/ymfm/src/ymfm_opl.cpp
+    external/ymfm/src/ymfm_adpcm.cpp
+    external/ymfm/src/ymfm_pcm.cpp
+    external/ymfm/src/ymfm_misc.cpp)
+target_include_directories(ymfm SYSTEM PUBLIC external/ymfm/src)
+target_compile_options(ymfm PRIVATE -w)  # Fremdcode, unverändert
+set_target_properties(ymfm PROPERTIES POSITION_INDEPENDENT_CODE OFF)
+target_link_libraries(bazookasue PRIVATE ymfm)
 
 target_include_directories(bazookasue PRIVATE src)
 set_property(TARGET bazookasue APPEND PROPERTY INCLUDE_DIRECTORIES "${BS_SR_SUPPORT}")

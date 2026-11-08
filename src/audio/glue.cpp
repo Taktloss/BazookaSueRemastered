@@ -26,7 +26,7 @@ using log::Channel;
 constexpr uint32_t kSoundActive = 0x85C89;  // Byte: Sound aktiv
 constexpr uint32_t kSongLoaded = 0x85C8A;   // Byte: Song geladen
 constexpr uint32_t kSongHandle = 0x85C94;   // Dword: Musik-Handle, FFFFh = keiner
-constexpr uint32_t kWavDir = 0x91D6C, kMidiDir = 0x91E6C;
+constexpr uint32_t kWavDir = 0x91D6C, kMidiDir = 0x91E6C, kPatchDir = 0x91FEC;
 
 // Slot (0x1D Byte) [B]
 struct Slot {
@@ -98,21 +98,21 @@ uint32_t bs_sound_music_load(uint32_t name, uint32_t, uint32_t, uint32_t) {
     // _splitpath/_makepath mit „.txt“ aus 0x80BA0).
     const std::string dir = str(kMidiDir), n = static_cast<const char *>(mem::ptr(name));
     const std::string base = n.substr(0, n.rfind('.'));
-    if (music::load(dir + n, dir + base + ".TXT")) mem::obj3<uint8_t>(kSongLoaded) = 1;
+    if (music::load(dir + n, dir + base + ".TXT", str(kPatchDir))) mem::obj3<uint8_t>(kSongLoaded) = 1;
     else log::warn("Sound: Musik %s nicht geladen", n.c_str());
     return 1;  // [V] Fehler nicht weitergeben: ohne Musik weiterspielen statt Abbruch (0x12BB7)
 }
 
-// 0x11560 music_volume(al = 0–127)
+// 0x11560 music_volume(al = 0–16, 16 = unverändert, Standard 8) [B]
 uint32_t bs_sound_music_volume(uint32_t vol, uint32_t, uint32_t, uint32_t) {
-    if (active()) music::set_volume(uint8_t(vol) & 0x7F);
+    if (active()) music::set_volume(uint8_t(vol));
     return 0;
 }
 
 // 0x11590 music_start: aus Lautstärke [0x85C88], Song von vorn.
 uint32_t bs_sound_music_start(uint32_t, uint32_t, uint32_t, uint32_t) {
     if (!active() || !mem::obj3<uint8_t>(kSongLoaded)) return 0;
-    music::set_volume(mem::obj3<uint8_t>(0x85C88) & 0x7F);
+    music::set_volume(mem::obj3<uint8_t>(0x85C88));
     music::start();
     mem::obj3<uint32_t>(kSongHandle) = 1;
     return 0;

@@ -1,3 +1,6 @@
 [submodule "external/SR"]
 	path = external/SR
 	url = https://github.com/M-HT/SR.git
+[submodule "external/ymfm"]
+	path = external/ymfm
+	url = https://github.com/aaronsgiles/ymfm.git

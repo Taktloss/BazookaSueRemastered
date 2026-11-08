@@ -15,7 +15,7 @@ Glue-Funktionen prüfen zuerst `[0x85C89]` (Sound aktiv).
 | 0x11140 | eax WAV-, edx MIDI-, ebx PATCH-Verzeichnis, cl | Pfade nach 0x91D6C/0x91E6C/0x91FEC, Speichertest, sonst Setup-Dialog 0x295B0 |
 | 0x112F0 | – | Ende: Stimmen aus, `jv_exit`, Patches freigeben |
 | 0x11330 | eax MIDI-Name | Song (`MIDI\X.MID`) und Patchliste (`X.TXT`, sonst `PATCH\WAV.TXT`) laden |
-| 0x11560 | al Lautstärke 0–127 | Musiklautstärke für alle 16 Kanäle |
+| 0x11560 | al Lautstärke 0–16 (16 = unverändert, Standard 8) | Musiklautstärke für alle 16 Kanäle |
 | 0x11590 | – | Musik starten (installiert den Timer der Bibliothek), Handle → 0x85C94 |
 | 0x11610 | – | Musik stoppen, MIDI-Reset |
 | 0x11650 | – | 1, wenn der Song zu Ende ist |
@@ -64,15 +64,60 @@ Glue-Funktionen prüfen zuerst `[0x85C89]` (Sound aktiv).
   - Länge, Rate, Kanäle und Bits werden so eingetragen (22 050 Hz, 8 Bit, Mono), dass die
     Dauerformel der Engine die echte Dauer ergibt **[V]**.
   - Lautstärke und Pan sind linear umgesetzt, mit voller Lautstärke in der Mitte **[V]**.
-- **Musik:** Der Name kommt mit Endung (`band3.mid`), die Patchliste heißt gleich mit `.TXT`. Das
-  Musikmodul (`audio/music.cpp`) ist noch stumm. Ein fehlender Song führt nicht zum Abbruch, das
-  Original bräche mit einer Meldung ab.
+- **Musik:** Der Name kommt mit Endung (`band3.mid`), die Patchliste heißt gleich mit `.TXT`. Ein
+  fehlender Song führt nicht zum Abbruch, das Original bräche mit einer Meldung ab. Wiedergabe: §6.
 - Geprüft: In 25 s Spiel werden 12 WAVs geladen und gespielt, mit Hintergrundschleife und Effekten
   (SDL-Treiber `disk`).
 
 ## 5. Offen
 
-- OPL3-Musik: Bankformat `.op3`, MIDI-Abspieler, Stimmenverteilung, Drums aus `PATCH/*.WAV`.
-- Fallback `PATCH\WAV.TXT`, wenn `X.TXT` fehlt.
+- Musik mit dem Original vergleichen (DOSBox-X mit Sound Blaster 16): Klangfarben, Lautstärkeverhältnis
+  zu den Effekten, Tempo.
+- Nicht nachgebaut: zweistimmiges Pan 17–47, das Aufräumen nach 330 ms, 4-Op-Bänke (werden nie
+  benutzt), Tonhöhe bei Programmsamples (`i`-Einträge, kommen nicht vor).
 - Pegel: Spitzen erreichen 1,0. Prüfen, ob die Bibliothek die Stimmen absenkt.
 - Lautstärkekurve und Pan der Bibliothek nachmessen (DOSBox-X).
+
+## 6. Musik als OPL3-FM **[B]** (Analyse vom 2026-11-08, statisch)
+
+**Bänke `.op3`** (`PATCH/`):
+- Kopf `"Junglevision Patch File\x1A"` + 8 Nullbytes.
+- 0x20: u16 Zahl der Melodie-Instrumente, 0x22: u16 Zahl der Drums (der Lader nimmt nur die Low-Bytes),
+  0x26: erste Drum-Note.
+- Ab 0x28 je 24 Byte, erst alle Melodie-, dann alle Drum-Einträge:
+  - +0: 4-Op-Flag
+  - +1: Transponierung (Melodie) bzw. feste Note (Drum)
+  - +2..6: Op1 in der Reihenfolge 20h/40h/60h/80h/E0h
+  - +7: C0h
+  - +8..12: Op2
+  - +13..17: Op3, +18: C3h, +19..23: Op4
+- Ein Eintrag ist leer, wenn die Dwords bei +2 und +8 beide 0 sind oder +0 = FFh ist.
+- `jv_2op.op3`: 128 Melodie-Instrumente, alle 2-Op; die 128 Drums sind leer. `fat4.op3`: 4-Op.
+
+**Patchlisten `MIDI\X.TXT`** (Parser 0x3A5A0):
+- Zahl-Tokens: `fN` lädt eine Bank in Slot N, `dNN` ordnet einer Drum-Note ein Sample zu, `iNN`
+  einem Programm, `vNN`/`pNN`/`oNN` sind Lautstärke, Pan und Grundton. Das letzte Token ist die Datei.
+- Ersatz, wenn die Datei fehlt: `PATCH\WAV.TXT`.
+- Den Bankslot eines Kanals wählt nur CC114, und den sendet kein Song. Es spielt also immer `f0` =
+  `jv_2op.op3`.
+- Drums auf Kanal 10 und Programme mit `i`-Eintrag spielen das Sample statt FM.
+
+**Treiber:**
+- Init: 105h=1, 104h=0, BDh=C0h, 08h=40h.
+- 18 Stimmen, vergeben in der Reihenfolge 17,16,15,8,7,6,14,11,13,10,12,9,5,2,4,1,3,0. Ist keine frei,
+  wird gestohlen: die Stimme mit der höchsten Kanalnummer, wenn diese ≥ dem neuen Kanal ist.
+- Tonhöhe: Block = Note/12 − 1. Die F-Nummer kommt aus der Tabelle 0x2E37D, Zwischenwerte
+  interpoliert über 0x2E365. Pitch-Bend ±2 Halbtöne.
+- Pegel: S = min(255, (vel + CC7·3/2)·E/157) mit E = CC11·mvol/16. Daraus TL′ = 63 − min(63,
+  ((63−TL)·S>>8)+1) für die Träger.
+- Pan aus CC10 beim Anschlag über die C0h-Bits: ≤16 links, ≥111 rechts, sonst beide.
+- Zeitbasis der Bibliothek: ein MIDI-Tick je Timer-Interrupt. Der PIT-Teiler wird aus dem Tempo
+  berechnet. Am Songende kein Loop; die Engine startet den Song neu.
+
+**Umsetzung:**
+- `audio/opl.cpp`: ymfm `ymf262` mit 14,318 MHz, 49 716 Hz.
+- `audio/opl_driver.cpp`: Bank, Patchliste, Stimmen, Pegel, Pan, Bend, Drum-Samples.
+- `audio/music.cpp`: Sequenzer im Audio-Thread, samplegenau nach Tempo statt über PIT-Ticks.
+  Zwischen Key-off und Key-on liegt ein Sample, damit ymfm die Flanke sieht.
+- Geprüft: TOWNS2 und BAND3 offline gerendert (je 60 s Signal). Ob der Klang dem Original gleicht,
+  ist **noch nicht gehört**.

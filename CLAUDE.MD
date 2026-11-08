@@ -48,8 +48,10 @@ Lies zuerst PLAN.md (Datei heißt `PLAN.MD`), dort stehen Ziel, Phasen und Arbei
     (`docs/cdaudio.md`). Offen: welche Szene Skriptbefehl 0x55 auslöst.
   - **Sound (Weg B, entschieden 2026-11-08):** Glue 0x110A0–0x118F0 durch eigenen Code ersetzt, WAV-Effekte
     und Sprache laufen über den eigenen Mixer (`docs/sound.md`). Der Engine-Timer liefert jetzt die Spielzeit.
-  - Nächster Schritt: Musik als OPL3-FM mit den Originalbänken (OPL3-Emulator ymfm als Submodul,
-    `.op3`-Parser, MIDI-Abspieler). Offene Punkte: `docs/runtime.md` §7, `docs/timer.md` §6.
+  - **Musik als OPL3-FM** (2026-11-08): ymfm (Submodul `external/ymfm`, Commit 81aec25, BSD-3), `.op3`-Bänke,
+    MIDI-Treiber nach der Bibliothek (`docs/sound.md` §6). Noch nicht mit dem Original verglichen.
+  - Speichern/Laden geht (DOS-Tastatur über int 21h). Nächste Schritte: Klang gegen DOSBox-X prüfen,
+    weiter ins Spiel testen (Raumwechsel, FLC-Sequenzen), Intro (`INTRO/`). Offene Punkte: `docs/runtime.md` §7, `docs/timer.md` §6.
 - **Neu entdeckt:** `INTRO/DEMO.EXE` ist eine **andere** EXE (504 335 statt 519 547 Byte). Sie braucht
   eigene Steuerdateien (Meilenstein „Intro“).
 - DOSBox-X mit Debugger: `~/src/dosbox-x/src/dosbox-x` (aus einem Terminal starten), siehe `docs/toolchain.md` §6.3.

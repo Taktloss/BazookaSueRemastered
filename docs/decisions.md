@@ -49,3 +49,5 @@
 10. **Musik als OPL3-FM mit den Originalbänken** (`jv_2op.op3`, `fat4.op3`): OPL3-Emulator (Vorschlag
     ymfm, BSD-3) plus eigener Parser für das Bankformat und eigene MIDI→OPL-Stimmenverteilung. Keine
     SoundFont.
+11. **ymfm als Git-Submodul** unter `external/ymfm`, fest auf Commit `81aec25` (2026-07-27), BSD-3. Gebaut wird
+    nur der OPL-Teil (`ymfm_opl/adpcm/pcm/misc.cpp`), ohne Warnungen (Fremdcode).
