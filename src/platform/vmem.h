@@ -17,6 +17,8 @@ void *alloc_low(size_t bytes);
 void free(void *p, size_t bytes);
 
 // An fester Adresse einblenden, ohne Bestehendes zu ersetzen. false, wenn belegt.
+// Unter Windows liegt der Bereich unter 1 MiB im Programmabbild (Abschnitt .dosmem, sonst belegen
+// Stack, Heaps und NLS-Tabellen ihn vor main); Anforderungen dort gelingen ohne Einblenden.
 bool alloc_at(uintptr_t addr, size_t bytes);
 
 // Code-Bereich zusätzlich beschreibbar machen (Daten im Codesegment des Originals).
@@ -30,13 +32,19 @@ public:
     uint8_t *host() const { return m_host; }
     // Ausschnitt ab offset (Vielfaches der Granularität) bei addr einblenden. replace: ein dort
     // bereits eingeblendetes Fenster ersetzen (Bankwechsel).
+    // Liegt addr in .dosmem (Windows), ist das Fenster eine Kopie: Beim Wechsel wandert der alte
+    // Inhalt nach host() zurück und der neue ins Fenster.
     bool map_at(uintptr_t addr, size_t offset, size_t bytes, bool replace);
+    // Vor dem Lesen von host(): Inhalt eines kopierten Fensters zurückschreiben.
+    void sync();
 
 private:
     uint8_t *m_host = nullptr;
     size_t m_size = 0;
 #ifdef _WIN32
     void *m_handle = nullptr;
+    uint8_t *m_copy = nullptr;  // kopiertes Fenster in .dosmem
+    size_t m_copy_off = 0, m_copy_size = 0;
 #else
     int m_fd = -1;
 #endif

@@ -71,7 +71,7 @@ int main(int argc, char **argv) {
     }
     if (game_dir.empty()) return usage();
     if (!std::filesystem::is_directory(game_dir)) {
-        log::warn("Spielverzeichnis %s nicht gefunden", game_dir.c_str());
+        log::warn("Spielverzeichnis %s nicht gefunden", log::u8(game_dir).c_str());
         return 1;
     }
     if (save_dir.empty()) {

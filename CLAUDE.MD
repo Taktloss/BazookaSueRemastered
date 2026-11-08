@@ -102,5 +102,6 @@ Siehe auch `docs/runtime.md` §7.
 8. Durchspielbar inkl. Intro: Intro + Spielstart erledigt. Durchspielen nach Lösung (xeen.de, kerstins-spieleloesungen.de)
    über `BS_CONTROL` begonnen (2026-11-08): Tag 1 bis „mit dem Wagen wegfahren“ ohne Fehler (Friseur, Kofferraum,
    Hotel mit Zwischenszene, Speichern, Gespräche). Gefunden und behoben: Mauskoordinaten (`docs/input.md`).
-- Windows-Build: offen. Plattformabhängig sind `mmap(MAP_32BIT)` in `runtime/memory.cpp`, POSIX-I/O in
-  `dos/int21.cpp`, `vesa.cpp` (memfd o. ä.), der Link ohne PIE und das ELF-Format von NASM; kein MinGW installiert.
+- Windows-Build: baut als MinGW-Cross-Build (`cmake/mingw-w64.cmake`, docs/runtime.md §1/§3) und läuft
+  unter Wine: Intro → Spiel, Neustart im Prozess, Beenden [B]. Auf echtem Windows **nicht getestet**
+  (Abbild bei 0x10000 [V]). Speichern unter Windows ungetestet. Plattformcode: `platform/vmem.*`.

@@ -134,9 +134,9 @@ void init(const fs::path &game_dir, const fs::path &save_dir) {
     g_save = save_dir;
     std::error_code ec;
     fs::create_directories(g_save, ec);
-    if (ec) log::fatal("Speicherverzeichnis %s: %s", g_save.c_str(), ec.message().c_str());
-    log::info("Spieldaten: %s", g_game.c_str());
-    log::info("Spielstände/Einstellungen: %s", g_save.c_str());
+    if (ec) log::fatal("Speicherverzeichnis %s: %s", log::u8(g_save).c_str(), ec.message().c_str());
+    log::info("Spieldaten: %s", log::u8(g_game).c_str());
+    log::info("Spielstände/Einstellungen: %s", log::u8(g_save).c_str());
 }
 
 std::optional<fs::path> find(const char *dos_path) {
@@ -166,7 +166,7 @@ std::optional<fs::path> writable(const char *dos_path, bool copy_original) {
             if (ec) return std::nullopt;
             fs::permissions(*target, fs::perms::owner_read | fs::perms::owner_write,
                             fs::perm_options::add, ec);
-            log::trace(Channel::Dos, "Original kopiert: %s", target->c_str());
+            log::trace(Channel::Dos, "Original kopiert: %s", log::u8(*target).c_str());
         }
     }
     return target;

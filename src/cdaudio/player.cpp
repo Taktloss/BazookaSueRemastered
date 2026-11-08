@@ -78,19 +78,19 @@ bool load_wav_tracks(const fs::path &dir, const uint32_t *track_lba, int last_tr
         Uint8 *data = nullptr, *conv = nullptr;
         Uint32 len = 0;
         int conv_len = 0;
-        if (!SDL_LoadWAV(p.c_str(), &spec, &data, &len)) {
-            log::warn("CD-Audio: %s: %s", p.c_str(), SDL_GetError());
+        if (!SDL_LoadWAV(log::u8(p).c_str(), &spec, &data, &len)) {
+            log::warn("CD-Audio: %s: %s", log::u8(p).c_str(), SDL_GetError());
             continue;
         }
         const bool ok = SDL_ConvertAudioSamples(&spec, data, int(len), &cd, &conv, &conv_len);
         SDL_free(data);
         if (!ok) {
-            log::warn("CD-Audio: %s umrechnen: %s", p.c_str(), SDL_GetError());
+            log::warn("CD-Audio: %s umrechnen: %s", log::u8(p).c_str(), SDL_GetError());
             continue;
         }
         g_tracks[track_lba[t]].assign(conv, conv + conv_len);
         SDL_free(conv);
-        log::info("CD-Audio: Spur %d aus %s (%.1f s)", t, p.c_str(), conv_len / 4.0 / kRate);
+        log::info("CD-Audio: Spur %d aus %s (%.1f s)", t, log::u8(p).c_str(), conv_len / 4.0 / kRate);
     }
     return !g_tracks.empty();
 }
@@ -105,17 +105,21 @@ void init(const fs::path &source, const uint32_t *track_lba, int last_track) {
     std::error_code ec;
     if (fs::is_directory(source, ec)) {
         if (!load_wav_tracks(source, track_lba, last_track))
-            log::warn("CD-Audio: keine trackNN.wav in %s", source.c_str());
+            log::warn("CD-Audio: keine trackNN.wav in %s", log::u8(source).c_str());
     } else {
+        #ifdef _WIN32
+        g_image = _wfopen(source.c_str(), L"rb");
+#else
         g_image = std::fopen(source.c_str(), "rb");
+#endif
         if (!g_image) {
-            log::warn("CD-Audio: %s nicht lesbar", source.c_str());
+            log::warn("CD-Audio: %s nicht lesbar", log::u8(source).c_str());
             return;
         }
         const auto size = fs::file_size(source, ec);
         if (ec || size % kSectorBytes != 0)
-            log::warn("CD-Audio: %s ist kein Rohabbild mit 2352 Byte je Sektor", source.c_str());
-        log::info("CD-Audio: Rohabbild %s", source.c_str());
+            log::warn("CD-Audio: %s ist kein Rohabbild mit 2352 Byte je Sektor", log::u8(source).c_str());
+        log::info("CD-Audio: Rohabbild %s", log::u8(source).c_str());
     }
     if (!SDL_InitSubSystem(SDL_INIT_AUDIO)) {
         log::warn("CD-Audio: SDL-Audio: %s", SDL_GetError());

@@ -51,3 +51,12 @@
     SoundFont.
 11. **ymfm als Git-Submodul** unter `external/ymfm`, fest auf Commit `81aec25` (2026-07-27), BSD-3. Gebaut wird
     nur der OPL-Teil (`ymfm_opl/adpcm/pcm/misc.cpp`), ohne Warnungen (Fremdcode).
+
+## 2026-11-08 – Windows
+
+12. **Windows als MinGW-w64-Cross-Build** (GCC 16.2.1, binutils 2.46, SDL3 3.4.18, Fedora-Pakete), Test unter Wine 11.21 Staging.
+    Statisch gegen libgcc/libstdc++/winpthread, nur `SDL3.dll` liegt daneben. NASM erzeugt `win64`;
+    die Assembler-Brücken bauen den Rahmen wie `SECTION_PROLOG` von SR.
+13. **Speicher unter 1 MiB im Programmabbild** (Abschnitt `.dosmem`, Abbild bei 0x10000) statt
+    Umschreiben der Segment-Adressen: Das Spiel rechnet DOS-Segmente selbst in lineare Adressen um
+    und erwartet das VGA-Fenster bei 0xA0000 (docs/runtime.md §3).

@@ -107,7 +107,7 @@ bool OplDriver::load_patches(const std::string &txt, const std::string &patch_di
             m = {frames, vol, pan, base};
         }
     }
-    if (!m_bank.loaded) log::warn("Musik: keine FM-Bank in %s", path->c_str());
+    if (!m_bank.loaded) log::warn("Musik: keine FM-Bank in %s", log::u8(*path).c_str());
     return true;
 }
 

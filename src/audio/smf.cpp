@@ -72,7 +72,7 @@ bool load_smf(const std::filesystem::path &path, Smf *out) {
     if (f.size() < 14 || std::memcmp(f.data(), "MThd", 4) != 0) return false;
     const uint16_t ntracks = be16(&f[10]), division = be16(&f[12]);
     if (division & 0x8000) {
-        log::warn("MIDI %s: SMPTE-Zeitbasis nicht unterstützt", path.c_str());
+        log::warn("MIDI %s: SMPTE-Zeitbasis nicht unterstützt", log::u8(path).c_str());
         return false;
     }
     *out = {};
@@ -83,7 +83,7 @@ bool load_smf(const std::filesystem::path &path, Smf *out) {
         const size_t start = pos + 8, stop = std::min(f.size(), start + len);
         if (std::memcmp(&f[pos], "MTrk", 4) == 0 &&
             !read_track(f.data() + start, f.data() + stop, &out->events, &out->end_tick))
-            log::warn("MIDI %s: Spur %d fehlerhaft", path.c_str(), t);
+            log::warn("MIDI %s: Spur %d fehlerhaft", log::u8(path).c_str(), t);
         pos = start + len;
     }
     std::stable_sort(out->events.begin(), out->events.end(),

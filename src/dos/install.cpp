@@ -15,7 +15,7 @@ void write_if_missing(const char *dos_path, const std::string &content) {
     if (!p) log::fatal("Kann %s nicht anlegen", dos_path);
     std::ofstream f(*p, std::ios::binary);
     f << content;
-    if (!f) log::fatal("Kann %s nicht schreiben", p->c_str());
+    if (!f) log::fatal("Kann %s nicht schreiben", log::u8(*p).c_str());
     log::info("%s angelegt", dos_path);
 }
 

@@ -24,6 +24,15 @@
 namespace bs::dos {
 namespace {
 
+// localtime_r gibt es unter Windows nicht; localtime_s hat dort die Argumente vertauscht.
+void local_tm(const time_t *t, std::tm *out) {
+#ifdef _WIN32
+    localtime_s(out, t);
+#else
+    localtime_r(t, out);
+#endif
+}
+
 // Host-Datei öffnen; unter Windows mit breitem Pfad und immer im Binärmodus.
 int open_path(const std::filesystem::path &p, int flags) {
 #ifdef _WIN32
@@ -114,7 +123,7 @@ int fd_for_write(uint16_t h) {
     ::close(fd);
     f.fd = nfd;
     f.pending_copy = false;
-    log::trace(Channel::Dos, "Kopie zum Schreiben: %s", p->c_str());
+    log::trace(Channel::Dos, "Kopie zum Schreiben: %s", log::u8(*p).c_str());
     return nfd;
 }
 
@@ -177,7 +186,7 @@ void read_file(CpuRegs &r) {
     }
     const ssize_t n = ::read(fd, mem::ptr(r.edx.e), r.ecx.e);
     if (n < 0) return fail(r, errno_to_dos(errno));
-    log::trace(Channel::Dos, "read(%u, 0x%08X, %u) = %zd", r.ebx.w.x, r.edx.e, r.ecx.e, n);
+    log::trace(Channel::Dos, "read(%u, 0x%08X, %u) = %lld", r.ebx.w.x, r.edx.e, r.ecx.e, (long long)n);
     r.eax.e = uint32_t(n);
     ok(r);
 }
@@ -231,7 +240,7 @@ void file_time(CpuRegs &r) {
     struct stat st{};
     if (::fstat(fd, &st) != 0) return fail(r, errno_to_dos(errno));
     std::tm tm{};
-    localtime_r(&st.st_mtime, &tm);
+    local_tm(&st.st_mtime, &tm);
     r.ecx.w.x = uint16_t((tm.tm_hour << 11) | (tm.tm_min << 5) | (tm.tm_sec / 2));
     r.edx.w.x = uint16_t(((tm.tm_year - 80) << 9) | ((tm.tm_mon + 1) << 5) | tm.tm_mday);
     ok(r);
@@ -241,7 +250,7 @@ std::tm local_now(long *centis) {
     timespec ts{};
     clock_gettime(CLOCK_REALTIME, &ts);
     std::tm tm{};
-    localtime_r(&ts.tv_sec, &tm);
+    local_tm(&ts.tv_sec, &tm);
     if (centis) *centis = ts.tv_nsec / 10'000'000;
     return tm;
 }

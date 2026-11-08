@@ -20,6 +20,10 @@ build/bazookasue <Spielverzeichnis> [--save <Verzeichnis>] [--keys <Tasten>] [--
   (unter Linux `~/.local/share/BazookaSueRemastered/BazookaSue/`).
 - **`--keys`:** Tasten, die das Spiel zuerst bekommt. Das ist eine Übergangslösung, bis die
   SDL-Eingabe steht. Danach liest der Port blockierend von stdin.
+- **Windows (Cross-Build mit MinGW-w64):**
+  `cmake -B build-win -DCMAKE_TOOLCHAIN_FILE=cmake/mingw-w64.cmake -DBS_DEMO_EXE=<DEMO.EXE>`, danach
+  `SDL3.dll` aus `/usr/x86_64-w64-mingw32/sys-root/mingw/bin/` neben `bazookasue.exe` legen. Test
+  unter Wine: Pfade als `Z:/…`.
 - **`BS_TRACE=int,dos,dpmi,port,mem`** (oder `all`): Protokoll auf stderr.
 - Nicht umgesetzte Funktionen brechen mit Registern und Rücksprungadresse ab. Die Adresse liegt im
   Rekompilat; `gdb` und `nm -n build/bazookasue` zeigen sie als `loc_XXXXX` (= Original-Adresse).
@@ -56,10 +60,20 @@ Noch leer, laut PLAN folgt: `audio/`.
 
 **Speicher.** Das Spiel rechnet mit flachen 32-Bit-Adressen (DS-Basis 0). Im Port ist eine lineare
 Adresse gleich der Host-Adresse. Deshalb liegt alles, was das Spiel sieht, unter 4 GiB:
-- Code und Daten des Rekompilats: Link ohne PIE (ab 0x400000).
-- Heap (DPMI 0501h): je Block ein `mmap(MAP_32BIT)`.
-- DOS-Speicher (DPMI 0100h, Puffer für 0300h): fester Bereich 0x10000–0x9FFFF. Darunter lässt Linux
-  nichts einblenden (`vm.mmap_min_addr` = 65536). Bisher greift das Spiel dort nicht zu.
+- Code und Daten des Rekompilats: Link ohne PIE bzw. ohne ASLR (Linux ab 0x400000, Windows ab 0x10000).
+- Heap (DPMI 0501h): je Block ein `mmap(MAP_32BIT)`, unter Windows `VirtualAlloc` in einer freien
+  Lücke unter 4 GiB (`platform/vmem.cpp`).
+- DOS-Speicher (DPMI 0100h, Puffer für 0300h): fester Bereich 0x20000–0x9FFFF. Das Spiel braucht
+  dort nur wenige hundert Byte [B] (Trace `mem`, Intro + Spiel).
+- VGA-Fenster 0xA0000–0xAFFFF: Linux blendet die jeweilige Bank des Bildspeichers ein (memfd).
+
+**Windows.** Den Bereich unter 1 MiB belegt Windows/Wine vor `main` mit Stack, Heaps und
+NLS-Tabellen [B] (VirtualQuery unter Wine 11.21 Staging). Deshalb reserviert das Programmabbild ihn selbst:
+Abschnitt `.dosmem` fest bei 0x11000–0x110FFF (`--section-start`), Programmkopf bei 0x10000, Code ab
+0x111000. Das VGA-Fenster liegt damit im Abbild und lässt sich nicht als Ansicht einblenden; der
+Bankwechsel kopiert stattdessen 64 KiB hin und zurück, vor dem Anzeigen wird das Fenster
+zurückgeschrieben (`vmem::Shared::sync`). Ob echtes Windows ein Abbild bei 0x10000 lädt, ist **[V]**
+(unter Wine ja).
 
 **Register und Stack.** Das Rekompilat führt EAX…EDI in den gleichnamigen Registern und den
 32-Bit-Stackzeiger in `r11d`. Der Stack ist der Original-Stack in obj3 (`stack_start` = 0xBD740).

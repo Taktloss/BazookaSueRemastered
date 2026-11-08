@@ -8,9 +8,22 @@
 #include <unistd.h>
 #endif
 
+#include <cstring>
+
 namespace bs::vmem {
 
 #ifdef _WIN32
+
+namespace {
+// Unterer Adressraum im Programmabbild. Der Link legt .dosmem bei 0x11000 fest (Programmabbild ab
+// 0x10000, CMakeLists.txt); kLowEnd = 0x111000 deckt DOS-Speicher und VGA-Fenster 0xA0000 ab.
+constexpr uintptr_t kLowBegin = 0x11000, kLowEnd = 0x111000;
+__attribute__((section(".dosmem"), used)) alignas(4096) uint8_t g_low[kLowEnd - kLowBegin];
+
+bool in_low(uintptr_t addr, size_t bytes) {
+    return uintptr_t(g_low) == kLowBegin && addr >= kLowBegin && addr + bytes <= kLowEnd;
+}
+}  // namespace
 
 size_t granularity() {
     SYSTEM_INFO si;
@@ -41,6 +54,7 @@ void *alloc_low(size_t bytes) {
 void free(void *p, size_t) { VirtualFree(p, 0, MEM_RELEASE); }
 
 bool alloc_at(uintptr_t addr, size_t bytes) {
+    if (in_low(addr, bytes)) return true;  // gehört zum Programmabbild, mit Nullen gefüllt
     return VirtualAlloc(reinterpret_cast<void *>(addr), bytes, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE) ==
            reinterpret_cast<void *>(addr);
 }
@@ -60,8 +74,21 @@ bool Shared::create(size_t bytes) {
 
 bool Shared::map_at(uintptr_t addr, size_t offset, size_t bytes, bool replace) {
     void *want = reinterpret_cast<void *>(addr);
+    if (in_low(addr, bytes)) {
+        if (offset + bytes > m_size) return false;
+        sync();
+        m_copy = static_cast<uint8_t *>(want);
+        m_copy_off = offset;
+        m_copy_size = bytes;
+        std::memcpy(m_copy, m_host + offset, bytes);
+        return true;
+    }
     if (replace) UnmapViewOfFile(want);
     return MapViewOfFileEx(m_handle, FILE_MAP_ALL_ACCESS, 0, DWORD(offset), bytes, want) == want;
+}
+
+void Shared::sync() {
+    if (m_copy) std::memcpy(m_host + m_copy_off, m_copy, m_copy_size);
 }
 
 #else
@@ -103,6 +130,8 @@ bool Shared::map_at(uintptr_t addr, size_t offset, size_t bytes, bool replace) {
     const int flags = MAP_SHARED | (replace ? MAP_FIXED : MAP_FIXED_NOREPLACE);
     return mmap(want, bytes, PROT_READ | PROT_WRITE, flags, m_fd, off_t(offset)) == want;
 }
+
+void Shared::sync() {}  // echte Abbildung, nichts zu kopieren
 
 #endif
 

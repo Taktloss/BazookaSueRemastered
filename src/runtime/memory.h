@@ -25,7 +25,8 @@ namespace bs::mem {
 constexpr uint32_t kObj3Orig = 0x80000;
 constexpr uint32_t kObj3End = 0xBD740;  // Ende einschließlich Stack (stack_start)
 
-constexpr uint32_t kDosLow = 0x10000;
+// Ab 0x20000: unter Windows liegen bei 0x10000 die Kopfdaten des Programmabbilds (platform/vmem.cpp).
+constexpr uint32_t kDosLow = 0x20000;
 constexpr uint32_t kDosHigh = 0xA0000;
 
 void init();

@@ -91,3 +91,7 @@ Höhenunterschieds verschoben **[V]**, dann begrenzt. Vorher wurde gestreckt, un
   führt die Aktion aus. Rechtsklick auf Sue: Symbol fürs Inventar.
 - Gespräche sind reine Sprachausgabe ohne Untertitel; die Sprachdateien heißen nach Sprecher und
   Nummer (`S…` Sue, `F…` Friseur …, `WAV\001\`).
+- Speichern/Laden: Inventar → „Game Options“ → Platz wählen → SAVE (Name tippen, Enter) bzw. LOAD.
+  „Hard Scr.“ dort ist Hardware-Scrolling: Bildausschnitt über den VESA-Bildanfang (4F07h) statt
+  Umkopieren. Die Engine kennt dafür die Startoption `-s` („kein HardwareScrolling“, Usage-Text in
+  DEMO.EXE) [B]; dass der Schalter im Menü dasselbe steuert, ist [V].

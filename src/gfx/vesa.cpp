@@ -66,7 +66,10 @@ void set_mode(uint16_t number, int w, int h, uint32_t pitch, bool clear) {
     g_height = h;
     g_pitch = pitch;
     g_start = 0;
-    if (clear) std::memset(g_vram, 0, kVramSize);
+    if (clear) {
+        std::memset(g_vram, 0, kVramSize);
+        std::memset(mem::ptr(kWindowLin), 0, kWindowSize);  // kopiertes Fenster (Windows) ebenso
+    }
     map_window(0);
     log::info("Grafikmodus %03Xh: %d×%d, %u Byte/Zeile", number, w, h, pitch);
 }
@@ -205,6 +208,7 @@ void int10(RealModeRegs &r) {
 }
 
 View view() {
+    g_shared.sync();
     View v;
     v.mem = g_vram;
     v.mem_size = kVramSize;

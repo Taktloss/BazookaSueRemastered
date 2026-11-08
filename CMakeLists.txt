@@ -104,10 +104,16 @@ set_property(TARGET bazookasue APPEND PROPERTY INCLUDE_DIRECTORIES "${BS_SR_SUPP
 target_compile_options(bazookasue PRIVATE
     $<$<COMPILE_LANGUAGE:CXX>:-Wall -Wextra -fno-pie>)
 if(WIN32)
-    # Programmabbild fest bei 0x400000, ohne ASLR: das Rekompilat nutzt absolute 32-Bit-Adressen.
+    # printf-Familie nach C99 (%zu, %lld) statt der msvcrt-Variante
+    target_compile_definitions(bazookasue PRIVATE __USE_MINGW_ANSI_STDIO=1)
+    # Programmabbild fest bei 0x10000, ohne ASLR: das Rekompilat nutzt absolute 32-Bit-Adressen, und
+    # der Abschnitt .dosmem belegt den Bereich unter 1 MiB (DOS-Speicher, VGA-Fenster), bevor das
+    # System dort Stack und Heaps ablegt (platform/vmem.cpp). Der Code folgt dahinter.
     # Statisch gegen die GCC-Laufzeit, damit die EXE ohne MinGW-DLLs läuft (SDL3.dll liegt daneben).
     target_link_options(bazookasue PRIVATE
-        -Wl,--image-base,0x400000 -Wl,--disable-dynamicbase -Wl,--disable-high-entropy-va
+        -Wl,--image-base,0x10000 -Wl,--section-start=.dosmem=0x11000
+        -Wl,--section-start=.text=0x111000
+        -Wl,--disable-dynamicbase -Wl,--disable-high-entropy-va
         -static-libgcc -static-libstdc++ -Wl,-Bstatic,--whole-archive -lwinpthread
         -Wl,--no-whole-archive,-Bdynamic)
 else()
