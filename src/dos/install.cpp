@@ -40,6 +40,18 @@ void ensure_config() {
     // Spiel selbst es schreibt [B] (Lauf vom 2026-11-07). Ton kommt später über die
     // Sound-Glue-Funktionen (docs/engine/interfaces.md §2), nicht über die Soundbibliothek.
     write_if_missing("C:\\PATCH\\jvsound.cfg", "fmspeed=128\r\n16bit=1\r\nmidi=none\r\nwave=none\r\n");
+    // Intro: dieselbe Engine, gestartet als C:\INTRO\DEMO.EXE mit eigener sue.cfg. Aufbau wie der
+    // Installer sie schreibt [B] (INSTALL.CFG): WAV, FLC, DAT, CODE aus INTRO\, der Rest wie oben.
+    write_if_missing("C:\\INTRO\\sue.cfg",
+                     "CDROM=D:\r\n"
+                     "SAVE=C:\\\r\n"
+                     "INV=C:\\INV\\\r\n"
+                     "PATCH=C:\\PATCH\\\r\n"
+                     "MIDI=C:\\MIDI\\\r\n"
+                     "WAV=C:\\INTRO\\WAV\\\r\n"
+                     "FLC=C:\\INTRO\\FLC\\\r\n"
+                     "DAT=C:\\INTRO\\DAT\r\n"
+                     "CODE=C:\\INTRO\\CODE\r\n");
 }
 
 }  // namespace bs::install

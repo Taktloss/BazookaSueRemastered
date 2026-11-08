@@ -110,6 +110,7 @@ Hilfsregister **[B]** (`asm_call.inc`, `asm_pushx.inc` von Albion).
 | `jecxz` | 3 | `jecxz` nativ | SR-x64 kennt `jecxz` nicht |
 | `jno` | 18 | `jno` nativ | Soundmischer: Begrenzung bei 16-Bit-Überlauf. SR-x64 kennt `jno` nicht |
 | `popfw` | 20 | Makro `POPFW` | SR-x64 kennt nur `popfd` |
+| Pool-Kopf über Nullzeiger | 1 | ohne Pool sofort zurück | Beim Beenden gibt `loc_28960` den Speicherpool frei und setzt den Zeiger auf 0, `loc_28890` beschreibt danach den Kopf über diesen Zeiger **[B]**. Unter DOS4GW trifft das die Real-Mode-IVT, hier wäre es ein Absturz |
 | `mov ax, SEL` (sel16-Fixup) | 13 | `mov ax, ds` | Selektor des Datensegments, im flachen Modell ohne Bedeutung |
 | ISR: `pushfd` + `call far [alt]` | 4 | entfällt | Weiterleitung an den alten Handler übernimmt die Laufzeitschicht **[V]** |
 | ISR: `iretd` | 11 | `RET` | Die Laufzeitschicht ruft Handler als normale Funktionen auf **[V]**. Drei Handler haben dahinter Daten (Zähler, DMA-Port-Tabelle), die per Platzhalter mit ausgegeben werden |

@@ -88,3 +88,4 @@ loc_5D9CA,3,; Runtime: "mov cr0, eax" entfällt
 loc_5709A,10,mov eax, [esi*4+bs_int_stubs]
 loc_57111,10,mov eax, [eax*4+bs_int_stubs]
 loc_12CA1,6,mov ebx, [loc_8774C]|cmp ebx, 1|adc ebx, 0 ; Engine: Leistungsmessung teilt durch die gezählten PIT-Takte; auf schnellen Rechnern 0 -> Division durch null. 0 wird 1 (= sehr schnell)
+loc_288AF,5,mov eax, [loc_86940]|test eax, eax|jnz loc_288AF_pool|POP32 edx|RET|loc_288AF_pool: ; Speicherpool beim Beenden: loc_28960 gibt den Pool frei und setzt [loc_86940]=0, danach schreibt diese Routine den Pool-Kopf über den Nullzeiger (unter DOS4GW in die Real-Mode-IVT, folgenlos). Hier ohne Pool sofort zurück.

@@ -5,6 +5,7 @@
 //   --save: Ordner für alles, was das Spiel schreibt (Standard: SDL-Pref-Pfad).
 //   --cd: CD-Audio aus dem Rohabbild der Original-CD (2352 Byte/Sektor) oder einem Verzeichnis mit
 //         trackNN.wav; ohne --cd bleibt die CD-Musik stumm.
+//   --intro: das Intro spielen (dieselbe Engine mit INTRO\SUE.CFG, wie SUE.BAT der CD)
 //   --keys: Zeichen, die das Spiel zuerst als Tasten bekommt (zum Testen; sonst SDL-Eingabe).
 // Umgebung: BS_TRACE=int,dos,dpmi,port,mem|all; BS_SHOTS=<Verzeichnis> (Bildschirmfotos),
 //           BS_SHOT_EVERY=<n> (jedes n-te Bild, Standard 60)
@@ -30,7 +31,7 @@ namespace {
 
 int usage() {
     std::fputs("Aufruf: bazookasue <Spielverzeichnis> [--save <Verzeichnis>] [--keys <Tasten>] "
-               "[--cd <Abbild|Verzeichnis>] [-- <Argumente>]\n",
+               "[--cd <Abbild|Verzeichnis>] [--intro] [-- <Argumente>]\n",
                stderr);
     return 2;
 }
@@ -46,6 +47,8 @@ int main(int argc, char **argv) {
     for (int i = 1; i < argc; ++i) {
         if (std::strcmp(argv[i], "--save") == 0 && i + 1 < argc) {
             save_dir = argv[++i];
+        } else if (std::strcmp(argv[i], "--intro") == 0) {
+            params.program_path = "C:\\INTRO\\DEMO.EXE";  // wie SUE.BAT: cd intro, demo
         } else if (std::strcmp(argv[i], "--cd") == 0 && i + 1 < argc) {
             cd_source = argv[++i];
         } else if (std::strcmp(argv[i], "--keys") == 0 && i + 1 < argc) {
