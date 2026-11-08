@@ -485,6 +485,100 @@ void op_set_examine(Regs &) {
     mem::obj3<uint16_t>(0xABA28) = uint16_t(n + 1);
 }
 
+// 0x07 COPY_PAL h b: n Farben (u16 am Anfang von Handle h, dann 3 Byte je Farbe) ab Farbe b in die
+// Palette 0x94A44; n wird auf 256 − b gekürzt. Danach Farbe 0 auch als letzte Farbe (0x94D41).
+// Leeres Handle und n = 0 (Fehler) übernimmt das Original.
+void op_copy_pal(Regs &) {
+    const uint32_t p = rd<uint32_t>(g(0xA6838) + 4u * take<uint16_t>());
+    uint32_t n = rd<uint16_t>(p);
+    const uint32_t b = take<uint8_t>();
+    if (n + b > 0x100) n = 0x100 - b;
+    const uint32_t pal = mem::obj3_lin(0x94A44);
+    std::memmove(mem::ptr(pal + 3 * b), mem::ptr(p + 2), 3 * n);
+    std::memmove(mem::ptr(pal + 0x2FD), mem::ptr(pal), 3);
+}
+static bool copy_pal_ok() {
+    const uint32_t p = rd<uint32_t>(g(0xA6838) + 4u * rd<uint16_t>(g(kPc)));
+    return p != 0 && rd<uint16_t>(p) != 0;
+}
+
+// 0x4B SUE_ANIM_STEP b: nächstes Bild von Sue (Sprite 1). Fußpunkt = Lage + Bezugspunkt des Bildes.
+// Liegt er im Raum: Größenstufe [0xABC55] = (Wert der Größenkarte [0xA6F5C] − [0xABC61]) ·
+// Anzahl [0xA6F58] / [0xABC5B], wenn der Wert ≥ [0xABC61]; Priorität aus der Ebenen-Datei, wenn
+// ≠ 0. Neues Bild: Handle Tabelle[Stufe] + [0x86823] + (b & 3), Bezugspunkt wieder am Fußpunkt,
+// einordnen. Ohne Tabelle oder Bild nur PC + 1. Kartenformate ≥ 2 (zufälliges Registerbyte),
+// Teiler 0 und leeres Handle übernimmt das Original.
+constexpr uint32_t kSue = 0xA7310 + 0x46;
+static uint8_t map_value(uint32_t data, uint8_t fmt, uint32_t rows, int32_t x, int32_t y) {
+    if (fmt == 0) return rd<uint8_t>(uint32_t(int32_t(data) + y * mem::obj3<uint16_t>(0xABA26) + x + 0x10));
+    Regs m{};
+    m.eax = data, m.edx = rows, m.ebx = uint32_t(x), m.ecx = uint32_t(y);
+    mask_row_value(m);
+    return uint8_t(m.eax);
+}
+struct SueFoot {
+    int32_t x, y;
+    bool inside;
+};
+static SueFoot sue_foot() {
+    const uint32_t s = mem::obj3_lin(kSue), head = rd<uint32_t>(s + 0x38) - 0x0A;
+    const int32_t x = rd<int16_t>(head + 2) + rd<int32_t>(s + 0x0E), y = rd<int16_t>(head + 4) + rd<int32_t>(s + 0x12);
+    const bool in = x < int32_t(mem::obj3<uint16_t>(0xABA26)) && y < int32_t(mem::obj3<uint16_t>(0xABA24)) && x >= 0 && y >= 0;
+    return {x, y, in};
+}
+static uint32_t sue_handle_index(uint8_t b) {
+    return uint32_t(mem::obj3<uint16_t>(0xA0A5C + 6u * mem::obj3<uint8_t>(0xABC55))) + mem::obj3<uint8_t>(0x86823) + (b & 3u);
+}
+void op_sue_anim_step(Regs &) {
+    const uint32_t s = mem::obj3_lin(kSue);
+    if (g(0xA6F58) == 0 || rd<uint32_t>(s + 0x38) == 0) {
+        g(kPc) += 1;
+        return;
+    }
+    wr<uint32_t>(s + 0x08, 0);
+    const SueFoot f = sue_foot();
+    if (f.inside) {
+        if (const uint32_t map = g(0xA6F5C)) {
+            const uint8_t v = map_value(map, mem::obj3<uint8_t>(0xABC5D), mem::obj3_lin(0xA347C), f.x, f.y);
+            const uint8_t lo = mem::obj3<uint8_t>(0xABC61);
+            if (v >= lo)
+                mem::obj3<uint8_t>(0xABC55) =
+                    uint8_t((int32_t(v - lo) * int32_t(g(0xA6F58))) / int32_t(mem::obj3<uint8_t>(0xABC5B)));
+        }
+        if (const uint32_t lvl = g(0xA686C)) {
+            const uint8_t v = map_value(lvl, mem::obj3<uint8_t>(0xABC60), mem::obj3_lin(0xA117C), f.x, f.y);
+            if (v) wr<uint16_t>(s + 0x36, v);
+        }
+    }
+    const uint32_t pic = rd<uint32_t>(g(0xA6838) + 4u * sue_handle_index(take<uint8_t>())) + 0x0A, head = pic - 0x0A;
+    wr<uint32_t>(s + 0x38, pic);
+    wr<int32_t>(s + 0x0E, f.x - rd<int16_t>(head + 2));
+    wr<int32_t>(s + 0x12, f.y - rd<int16_t>(head + 4));
+    wr<int32_t>(s + 0x26, rd<int16_t>(pic));
+    wr<int32_t>(s + 0x2A, rd<int16_t>(pic + 2));
+    wr<uint16_t>(s + 0x0C, 1);
+    Regs p{};
+    p.eax = s;
+    place_sprite(p);
+}
+static bool sue_step_ok() {
+    const uint32_t s = mem::obj3_lin(kSue);
+    if (g(0xA6F58) == 0 || rd<uint32_t>(s + 0x38) == 0) return true;
+    const SueFoot f = sue_foot();
+    if (f.inside && g(0xA6F5C) != 0 && (mem::obj3<uint8_t>(0xABC5D) > 1 || mem::obj3<uint8_t>(0xABC5B) == 0)) return false;
+    if (f.inside && !depth_supported()) return false;
+    // Größenstufe erst nach der Karte bekannt: hier nur prüfen, ob das Handle der heutigen und jeder
+    // möglichen Stufe belegt ist, wäre zu teuer; das Original prüft gar nicht. Leeres Handle → Original.
+    uint8_t stage = mem::obj3<uint8_t>(0xABC55);
+    if (f.inside && g(0xA6F5C) != 0) {
+        const uint8_t v = map_value(g(0xA6F5C), mem::obj3<uint8_t>(0xABC5D), mem::obj3_lin(0xA347C), f.x, f.y);
+        const uint8_t lo = mem::obj3<uint8_t>(0xABC61);
+        if (v >= lo) stage = uint8_t((int32_t(v - lo) * int32_t(g(0xA6F58))) / int32_t(mem::obj3<uint8_t>(0xABC5B)));
+    }
+    const uint32_t idx = uint32_t(mem::obj3<uint16_t>(0xA0A5C + 6u * stage)) + mem::obj3<uint8_t>(0x86823) + (rd<uint8_t>(g(kPc)) & 3u);
+    return rd<uint32_t>(g(0xA6838) + 4u * idx) != 0;
+}
+
 // 0x15 REMAP_PIC h d: Farben des Bildes h um d verschieben. Wo die Pixel liegen, hängt vom Typ ab:
 //   0       Pixel ab +0x10, u16 +4 × u16 +6; 0xFF bleibt, sonst + d
 //   0x0A    Pixel ab +0x10, s16 +0xC × s16 +0xA
@@ -600,6 +694,8 @@ bool script_covers(uint32_t id) {
         case 0x16CD0: return set_text_fits();
         case 0x154E0: return rd<uint32_t>(cur_sprite()) != 0 && handle_head(rd<uint16_t>(g(kPc))) != 0 && depth_supported();
         case 0x16C10: return int32_t(g(0xA6F58)) < 20;
+        case 0x138A0: return copy_pal_ok();
+        case 0x18B50: return sue_step_ok();
         case 0x15FF0: return mem::obj3<uint16_t>(0xABA28) < 4;
         case 0x158F0: { Remap m; return remap_plan(g(kPc), m); }
         default: return true;
@@ -620,9 +716,10 @@ void script_ranges(uint32_t id, std::vector<std::pair<uint32_t, uint32_t>> &out)
             out.push_back({sprite(rd<uint8_t>(pc)), kSpriteSize});
             break;
         case 0x168B0: case 0x16AD0: case 0x16920: out.push_back({cur_sprite(), kSpriteSize}); break;
-        case 0x166F0: case 0x173B0: case 0x154E0: {
+        case 0x166F0: case 0x173B0: case 0x154E0: case 0x18B50: {
             Regs t{};
-            t.eax = id == 0x166F0 ? sprite(rd<uint8_t>(pc)) : cur_sprite();
+            t.eax = id == 0x166F0 ? sprite(rd<uint8_t>(pc)) : id == 0x18B50 ? mem::obj3_lin(kSue) : cur_sprite();
+            if (id == 0x18B50) out.push_back({mem::obj3_lin(0xABC55), 1});
             sprite_list_ranges(t, out);
             out.push_back({mem::obj3_lin(0xA6870), 4});
             break;

@@ -136,6 +136,8 @@ void op_mov_sprite(Regs &r);
 void op_apply_fade_level(Regs &r);
 void op_add_sueanim(Regs &r);
 void op_set_examine(Regs &r);
+void op_copy_pal(Regs &r);
+void op_sue_anim_step(Regs &r);
 void op_set_sprite_handle(Regs &r);
 void op_update_sprite(Regs &r);
 void sprite_list_ranges(const Regs &r, std::vector<std::pair<uint32_t, uint32_t>> &out);

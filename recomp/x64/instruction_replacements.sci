@@ -152,3 +152,5 @@ loc_154E0,1,call bs_hook_154E0|cmp byte [bs_hook_skip], 0|je loc_154E0_orig|RET|
 loc_163D0,1,call bs_hook_163D0|cmp byte [bs_hook_skip], 0|je loc_163D0_orig|RET|loc_163D0_orig:|PUSH32 ebx ; Port: Ersatz Skriptbefehl APPLY_FADE_LEVEL
 loc_16C10,1,call bs_hook_16C10|cmp byte [bs_hook_skip], 0|je loc_16C10_orig|RET|loc_16C10_orig:|PUSH32 ebx ; Port: Ersatz Skriptbefehl ADD_SUEANIM
 loc_15FF0,1,call bs_hook_15FF0|cmp byte [bs_hook_skip], 0|je loc_15FF0_orig|RET|loc_15FF0_orig:|PUSH32 ebx ; Port: Ersatz Skriptbefehl SET_EXAMINE
+loc_138A0,1,call bs_hook_138A0|cmp byte [bs_hook_skip], 0|je loc_138A0_orig|RET|loc_138A0_orig:|PUSH32 ebx ; Port: Ersatz Skriptbefehl COPY_PAL
+loc_18B50,1,call bs_hook_18B50|cmp byte [bs_hook_skip], 0|je loc_18B50_orig|RET|loc_18B50_orig:|PUSH32 ebx ; Port: Ersatz Skriptbefehl SUE_ANIM_STEP

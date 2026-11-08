@@ -19,6 +19,7 @@ void run_place_selftest();
 void run_sprite_cmd_selftest();
 void run_remap_selftest();
 void run_table_selftest();
+void run_sue_step_selftest();
 namespace {
 
 constexpr uint32_t kTarget = 0x868BC, kDirtyList = 0x868C0;
@@ -305,6 +306,7 @@ void run_selftest() {
     run_sprite_cmd_selftest();
     run_remap_selftest();
     run_table_selftest();
+    run_sue_step_selftest();
 }
 
 // Textausgabe mit den beiden Schriften der Engine (0x867E0 Systemschrift, 0xA102C) [B: Aufrufer
@@ -815,13 +817,18 @@ void run_table_selftest() {
     auto rnd = [&](int lo, int hi) { return std::uniform_int_distribution<int>(lo, hi)(rng); };
     struct Save { uint32_t addr, size; std::vector<uint8_t> data; };
     std::vector<Save> saved = {{0xA6830, 0x3C, {}}, {0xA6F58, 4, {}}, {0xA0A5C, 120, {}}, {0xABA28, 2, {}},
-                               {0xA0A44, 24, {}}, {0xABC52, 1, {}}};
+                               {0xA0A44, 24, {}}, {0xABC52, 1, {}}, {0x94A44, 0x300, {}}};
     for (Save &v : saved) v.data.assign(&mem::obj3<uint8_t>(v.addr), &mem::obj3<uint8_t>(v.addr) + v.size);
-    const uint32_t code = mem::alloc_block(16);
-    static constexpr uint32_t kOps[][2] = {{0x27, 0x16C10}, {0x1E, 0x15FF0}, {0x21, 0x163D0}};
+    const uint32_t code = mem::alloc_block(16), pal = mem::alloc_block(2 + 3 * 300), handles = mem::alloc_block(8);
+    static constexpr uint32_t kOps[][2] = {{0x27, 0x16C10}, {0x1E, 0x15FF0}, {0x21, 0x163D0}, {0x07, 0x138A0}};
     int cases = 0, bad = 0, skipped = 0;
-    for (int n = 0; n < 3000; ++n) {
-        const auto &op = kOps[size_t(n) % 3];
+    for (int n = 0; n < 4000; ++n) {
+        const auto &op = kOps[size_t(n) % 4];
+        for (uint32_t i = 0; i < 2 + 3 * 300; ++i) static_cast<uint8_t *>(mem::ptr(pal))[i] = uint8_t(rng());
+        const uint16_t cnt = uint16_t(rnd(0, 9) ? rnd(1, 300) : 0);
+        std::memcpy(mem::ptr(pal), &cnt, 2);
+        const uint32_t hp[2] = {rnd(0, 9) ? pal : 0, pal};
+        std::memcpy(mem::ptr(handles), hp, 8);
         for (uint32_t i = 0; i < 120; ++i) mem::obj3<uint8_t>(0xA0A5C + i) = uint8_t(rng());
         for (uint32_t i = 0; i < 24; ++i) mem::obj3<uint8_t>(0xA0A44 + i) = uint8_t(rng());
         mem::obj3<uint32_t>(0xA6F58) = uint32_t(rnd(0, 21));
@@ -831,6 +838,8 @@ void run_table_selftest() {
         auto *pc = static_cast<uint8_t *>(mem::ptr(code));
         for (int i = 0; i < 16; ++i) pc[i] = uint8_t(rng());
         pc[0] = uint8_t(op[0]);
+        if (op[0] == 0x07) pc[1] = uint8_t(rnd(0, 1)), pc[2] = 0;
+        mem::obj3<uint32_t>(0xA6838) = handles;
         mem::obj3<uint32_t>(0xA6848) = code + 1;
         if (!script_covers(op[1])) {
             ++skipped;
@@ -839,9 +848,97 @@ void run_table_selftest() {
         ++cases;
         if (!check_call(op[1], Regs{1, 2, 3, 4, 5, 6, 7}, {})) ++bad;
     }
-    mem::free_block(code);
+    mem::free_block(handles), mem::free_block(pal), mem::free_block(code);
     for (const Save &v : saved) std::memcpy(&mem::obj3<uint8_t>(v.addr), v.data.data(), v.size);
-    log::info("Selbsttest Tabellenbefehle: %d Fälle, %d Abweichungen (%d volle Tabellen dem Original überlassen)", cases, bad, skipped);
+    log::info("Selbsttest Tabellenbefehle: %d Fälle, %d Abweichungen (%d Fehlerfälle dem Original überlassen)", cases, bad, skipped);
+}
+
+// SUE_ANIM_STEP (0x18B50): echtes Sprite 1 mit eigener Liste, eigenen Handles, Animationstabelle,
+// Größenkarte und Ebene (Format 0, selten 2), Fußpunkt innen und außen. Ausgaben des Originals werden
+// nur aufgezeichnet; alles wird danach zurückgesetzt.
+void run_sue_step_selftest() {
+    std::mt19937 rng(1996);
+    auto rnd = [&](int lo, int hi) { return std::uniform_int_distribution<int>(lo, hi)(rng); };
+    auto w32 = [](uint32_t a, uint32_t v) { std::memcpy(mem::ptr(a), &v, 4); };
+    auto w16 = [](uint32_t a, int v) { const uint16_t x = uint16_t(v); std::memcpy(mem::ptr(a), &x, 2); };
+    constexpr uint32_t kRec = 0x46;
+    const uint32_t sue = mem::obj3_lin(0xA7310 + kRec), head = mem::obj3_lin(0x8682C), end = mem::obj3_lin(0x86874);
+    struct Save { uint32_t addr, size; std::vector<uint8_t> data; };
+    std::vector<Save> saved = {{0xA6830, 0x3C, {}}, {0xA6F58, 8, {}}, {0xABC55, 1, {}}, {0xABC5B, 1, {}}, {0xABC5D, 1, {}},
+                               {0xABC60, 2, {}}, {0xA686C, 4, {}}, {0xABA24, 4, {}}, {0xA0A5C, 120, {}}, {0x86823, 1, {}},
+                               {0x868C0, 4, {}}, {0xABF02, 1, {}}, {0xA7310 + kRec, kRec, {}}, {0x8682C, kRec, {}},
+                               {0x86874, kRec, {}}};
+    for (Save &v : saved) v.data.assign(&mem::obj3<uint8_t>(v.addr), &mem::obj3<uint8_t>(v.addr) + v.size);
+    mem::obj3<uint32_t>(0x868C0) = 1, mem::obj3<uint8_t>(0xABF02) = 1;
+    set_trace_only(true);
+    constexpr int kW = 64, kH = 48;
+    const uint32_t handles = mem::alloc_block(4 * 16), heads = mem::alloc_block(16 * 0x100), nodes = mem::alloc_block(kRec * 6);
+    const uint32_t level = mem::alloc_block(0x10 + kW * kH), size_map = mem::alloc_block(0x10 + kW * kH), code = mem::alloc_block(16);
+    int cases = 0, bad = 0, skipped = 0;
+    for (int n = 0; n < 4000; ++n) {
+        for (uint32_t i = 0; i < 16 * 0x100; ++i) static_cast<uint8_t *>(mem::ptr(heads))[i] = uint8_t(rng());
+        for (uint32_t h = 0; h < 16; ++h) {
+            const uint32_t hd = heads + 0x100 * h;
+            w32(handles + 4 * h, rnd(0, 19) ? hd : 0);
+            w16(hd, 0x0A), w16(hd + 2, rnd(-10, 20)), w16(hd + 4, rnd(-10, 40));
+            w16(hd + 0x0A, rnd(0, 12)), w16(hd + 0x0C, rnd(0, 12));
+        }
+        mem::obj3<uint32_t>(0xA6838) = handles;
+        const int lo = rnd(0, 5);
+        mem::obj3<uint8_t>(0xABC61) = uint8_t(lo);
+        for (int i = 0; i < kW * kH; ++i) {
+            static_cast<uint8_t *>(mem::ptr(size_map + 0x10))[i] = uint8_t(rnd(0, 3) ? lo + rnd(0, 3) : rnd(0, 255) % (lo + 1));
+            static_cast<uint8_t *>(mem::ptr(level + 0x10))[i] = uint8_t(rnd(0, 3) ? 0 : rnd(1, 9));
+        }
+        const int count = rnd(0, 9) ? rnd(1, 6) : 0;
+        mem::obj3<uint32_t>(0xA6F58) = uint32_t(count);
+        mem::obj3<uint32_t>(0xA6F5C) = rnd(0, 4) ? size_map : 0;
+        mem::obj3<uint8_t>(0xABC5D) = uint8_t(rnd(0, 19) ? 0 : 2);
+        mem::obj3<uint8_t>(0xABC5B) = uint8_t(rnd(0, 29) ? count + rnd(0, 3) : 0);
+        mem::obj3<uint8_t>(0xABC55) = uint8_t(rnd(0, 5));
+        mem::obj3<uint32_t>(0xA686C) = rnd(0, 3) ? level : 0;
+        mem::obj3<uint8_t>(0xABC60) = uint8_t(rnd(0, 19) ? 0 : 2);
+        mem::obj3<uint16_t>(0xABA26) = kW, mem::obj3<uint16_t>(0xABA24) = kH;
+        mem::obj3<uint8_t>(0x86823) = uint8_t(rnd(0, 3));
+        for (uint32_t i = 0; i < 20; ++i) w16(mem::obj3_lin(0xA0A5C) + 6 * i, rnd(0, 8)), w32(mem::obj3_lin(0xA0A5C) + 6 * i + 2, uint32_t(rng()));
+        // Sprite 1 mit zufälligem Inhalt, Liste head → nodes (mit Sue darin oder nicht) → end
+        for (uint32_t i = 0; i < kRec; ++i) static_cast<uint8_t *>(mem::ptr(sue))[i] = uint8_t(rng());
+        for (uint32_t i = 0; i < kRec * 6; ++i) static_cast<uint8_t *>(mem::ptr(nodes))[i] = uint8_t(rng());
+        w16(head + 0x36, 0xFFFF), w16(end + 0x36, 0), w32(head, 0);
+        const int k = rnd(0, 5);
+        std::vector<uint16_t> pr;
+        for (int i = 0; i < k; ++i) pr.push_back(uint16_t(rnd(1, 9)));
+        std::sort(pr.begin(), pr.end(), std::greater<>());
+        std::vector<uint32_t> chain;
+        for (int i = 0; i < k; ++i) w16(nodes + kRec * uint32_t(i) + 0x36, pr[size_t(i)]), chain.push_back(nodes + kRec * uint32_t(i));
+        const bool linked = rnd(0, 3) != 0;
+        if (linked) chain.insert(chain.begin() + rnd(0, k), sue);
+        uint32_t last = head;
+        for (uint32_t c : chain) w32(c, last), w32(last + 4, c), last = c;
+        w32(last + 4, end), w32(end, last);
+        if (!linked) w32(sue, 0);
+        w16(sue + 0x36, rnd(1, 9));
+        const uint32_t sh = uint32_t(rnd(0, 15));
+        w32(sue + 0x38, rnd(0, 19) ? heads + 0x100 * sh + 0x0A : 0);
+        w32(sue + 0x0E, uint32_t(rnd(-30, kW + 20))), w32(sue + 0x12, uint32_t(rnd(-30, kH + 20)));
+        for (uint32_t off : {0x1Eu, 0x22u}) w32(sue + off, uint32_t(rnd(0, 100)));
+        for (uint32_t off : {0x26u, 0x2Au, 0x2Eu, 0x32u}) w32(sue + off, uint32_t(rnd(0, 20)));
+        auto *pc = static_cast<uint8_t *>(mem::ptr(code));
+        for (int i = 0; i < 16; ++i) pc[i] = uint8_t(rng());
+        pc[0] = 0x4B;
+        mem::obj3<uint32_t>(0xA6848) = code + 1;
+        if (!script_covers(0x18B50)) {
+            ++skipped;
+            continue;
+        }
+        ++cases;
+        if (!check_call(0x18B50, Regs{1, 2, 3, 4, 5, 6, 7}, {})) ++bad;
+    }
+    mem::free_block(code), mem::free_block(size_map), mem::free_block(level), mem::free_block(nodes);
+    mem::free_block(heads), mem::free_block(handles);
+    set_trace_only(false);
+    for (const Save &v : saved) std::memcpy(&mem::obj3<uint8_t>(v.addr), v.data.data(), v.size);
+    log::info("Selbsttest SUE_ANIM_STEP: %d Fälle, %d Abweichungen (%d dem Original überlassen)", cases, bad, skipped);
 }
 
 // IF_AREA/IF_OBJECT (0x13760/0x137D0) mit dem echten Treffertest: Punkt zufällig im geladenen Raum.
