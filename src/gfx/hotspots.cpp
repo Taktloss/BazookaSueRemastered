@@ -1,8 +1,10 @@
 #include "gfx/hotspots.h"
 
+#include <algorithm>
 #include <vector>
 
 #include "ersatz/ersatz.h"
+#include "gfx/vesa.h"
 #include "platform/log.h"
 #include "runtime/memory.h"
 
@@ -19,7 +21,19 @@ constexpr uint32_t kListHead = 0x86830;                      // Zeiger auf das e
 constexpr uint32_t kListEnd = 0x86874;                       // Endmarke der Objektliste
 constexpr uint32_t kObjects = 0xA7310;                       // Eintrag 0 = Mauszeiger
 constexpr uint32_t kScript = 0xA6860, kScriptSize = 0x9271C;  // geladenes Skript, Länge in Byte
-constexpr int kFieldTop = 60, kFieldH = 360;                 // Spielfeld auf dem Bildschirm
+// Lage des Spielfelds auf dem Bildschirm, wie die Bildschirmausgabe 0x269F0 sie rechnet [B]:
+// Byte = (y + [ABC70] − Scroll y + [ABC8C]) · Zeilenlänge + x + [ABC6C] − Scroll x + [ABC80] + [ABC88].
+// [ABC6C]/[ABC70] zentrieren Räume, die kleiner als das Feld sind (0x24310); [ABC80] ist der
+// Versatz des Felds in Bytes (z. B. 60 Zeilen), [ABC88]/[ABC8C] folgen beim Hardware-Scrollen dem
+// Scroll (0x241C0). Feldgröße [ABC90]/[ABC94].
+constexpr uint32_t kCenterX = 0xABC6C, kCenterY = 0xABC70, kFieldOff = 0xABC80, kHwX = 0xABC88, kHwY = 0xABC8C;
+constexpr uint32_t kFieldW = 0xABC90, kFieldH = 0xABC94, kPitch = 0xABC7C;
+
+// Welt → Bildschirm: Bildschirm = Welt + (dx, dy); sichtbar nur im Feld.
+struct Field {
+    int dx = 0, dy = 0;          // Welt → Bildschirm
+    int x0 = 0, y0 = 0, x1 = 0, y1 = 0;  // Feld auf dem Bildschirm (halboffen)
+} g_field;
 
 template <class T>
 T rd(uint32_t linear) {
@@ -111,7 +125,9 @@ uint32_t region_color(uint8_t id) {
 }
 
 void put(uint32_t *px, int w, int h, int x, int y, uint32_t c) {
-    if (x >= 0 && y >= kFieldTop && x < w && y < kFieldTop + kFieldH && y < h) px[size_t(y) * w + x] = c;
+    if (x >= std::max(0, g_field.x0) && y >= std::max(0, g_field.y0) && x < std::min(w, g_field.x1) &&
+        y < std::min(h, g_field.y1))
+        px[size_t(y) * w + x] = c;
 }
 
 }  // namespace
@@ -126,19 +142,31 @@ Mode mode() { return g_mode; }
 void set_mode(Mode m) { g_mode = m; }
 
 void draw(uint32_t *px, int w, int h) {
-    if (g_mode == Mode::Off || w != 640 || h < kFieldTop + kFieldH) return;
-    if (!load_mask()) return;
+    if (g_mode == Mode::Off) return;
+    const int pitch = mem::obj3<int32_t>(kPitch);
+    const gfx::vesa::View v = gfx::vesa::view();
+    if (pitch <= 0 || uint32_t(pitch) != v.pitch || !load_mask()) return;
     scan_script();
     const int sx = mem::obj3<int32_t>(kScrollX), sy = mem::obj3<int32_t>(kScrollY);
+    {
+        // Feldversatz und Anzeigestart in Zeilen und Spalten zerlegen
+        const int off = mem::obj3<int32_t>(kFieldOff) + mem::obj3<int32_t>(kHwX) +
+                        mem::obj3<int32_t>(kHwY) * pitch - int(v.start);
+        const int oy = off >= 0 ? off / pitch : -((-off + pitch - 1) / pitch), ox = off - oy * pitch;
+        const int fx = ox + mem::obj3<int32_t>(kCenterX), fy = oy + mem::obj3<int32_t>(kCenterY);
+        g_field = {fx - sx, fy - sy, fx, fy, fx + std::min(mem::obj3<int32_t>(kFieldW), g_mask.w),
+                   fy + std::min(mem::obj3<int32_t>(kFieldH), g_mask.h)};
+    }
 
     // Bereiche der Mausmaske: Ränder jeder Nummer einfärben. Die Lauffläche (größter Bereich) bleibt
     // frei, sie ist kein Gegenstand [V: größter Bereich = Lauffläche].
-    if (g_mode == Mode::All || g_mode == Mode::Regions) for (int y = 0; y < kFieldH; ++y) {
-        for (int x = 0; x < w; ++x) {
-            const int wx = x + sx, wy = y + sy;
+    if (g_mode == Mode::All || g_mode == Mode::Regions)
+        for (int y = std::max(0, g_field.y0); y < std::min(h, g_field.y1); ++y) {
+        for (int x = std::max(0, g_field.x0); x < std::min(w, g_field.x1); ++x) {
+            const int wx = x - g_field.dx, wy = y - g_field.dy;
             const uint8_t v = g_mask.at(wx, wy);
             if (v == 0 || v == g_mask.walk || !g_asked.region[v]) continue;
-            uint32_t &d = px[size_t(y + kFieldTop) * w + x];
+            uint32_t &d = px[size_t(y) * w + x];
             const uint32_t c = region_color(v);
             if (g_mask.at(wx - 1, wy) != v || g_mask.at(wx + 1, wy) != v || g_mask.at(wx, wy - 1) != v ||
                 g_mask.at(wx, wy + 1) != v)
@@ -162,7 +190,7 @@ void draw(uint32_t *px, int w, int h) {
         g_hit.assign(size_t(mw) * (oh + 2), 0);
         for (int y = 0; y < oh; ++y)
             for (int x = 0; x < ow; ++x) g_hit[size_t(y + 1) * mw + x + 1] = ersatz::object_pixel(p, x, y);
-        const int bx = ox - sx, by = oy - sy + kFieldTop;
+        const int bx = ox + g_field.dx, by = oy + g_field.dy;
         for (int y = 1; y <= oh; ++y)
             for (int x = 1; x <= ow; ++x) {
                 const size_t i = size_t(y) * mw + x;

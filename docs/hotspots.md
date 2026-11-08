@@ -25,7 +25,7 @@ Bildschirmfotos. Im Testskript: `key F12`.
 | Objektfelder (int32) | x +0x0E, y +0x12, w +0x26, h +0x2A, Priorität word +0x36, Bild +0x38, ID word +0x40 |
 | Treffertest | 0x13170(EAX=X, EDX=Y) → Art word 0xABA2A (1 Objekt, 2 Bereich), ID word 0xABA2C |
 
-Bildschirm = Welt − Scroll, Spielfeld ab Zeile 60. Zeiger im Engine-Speicher sind lineare Adressen
+Bildschirm = Welt − Scroll + Feldlage wie in der Ausgabe 0x269F0: Zentrierung kleiner Räume [0xABC6C]/[0xABC70], Feldversatz [0xABC80] (meist 60 Zeilen), Hardware-Scroll [0xABC88]/[0xABC8C], abzüglich Anzeigestart **[B]**. Zeiger im Engine-Speicher sind lineare Adressen
 des Ports (`mem::ptr`).
 
 ## Nur echte Ziele (Stufe 2)
