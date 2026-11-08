@@ -442,6 +442,49 @@ static bool set_text_fits() {
     return int32_t(t.eax) <= int32_t(g(0x86950)) + 1;
 }
 
+// 0x16 MOV_SPRITE h b: aktuelles Sprite bekommt Bild h und Priorität b, an den Punkt; wie SET_SPRITE
+// ohne Sprite-Nummer
+void op_mov_sprite(Regs &) {
+    const uint32_t s = cur_sprite();
+    const uint32_t head = handle_head(take<uint16_t>());
+    const uint32_t pic = head + 0x0A;
+    place_at_point(s, head);
+    wr<uint32_t>(s + 0x38, pic);
+    wr<int32_t>(s + 0x26, rd<int16_t>(pic));
+    wr<int32_t>(s + 0x2A, rd<int16_t>(pic + 2));
+    wr<uint16_t>(s + 0x36, take<uint8_t>());
+    finish_place(s);
+    if (rd<uint16_t>(head) == 0x0B) wr<uint16_t>(s + 0x44, rd<uint16_t>(anim_tail(pic)));
+}
+
+// 0x21 APPLY_FADE_LEVEL: Palette Nr. [0xABC52] (je 0x300 Byte ab 0x94A44) in den DAC
+void op_apply_fade_level(Regs &) {
+    Regs p{};
+    p.eax = mem::obj3_lin(0x94A44) + 0x300u * mem::obj3<uint8_t>(0xABC52);
+    p.ebx = 0x100, p.edx = 0;
+    palette_upload(p);
+}
+
+// 0x27 ADD_SUEANIM h b c: Eintrag (u16 h, u16 b, u16 c) in Sues Animationstabelle 0xA0A5C, Anzahl
+// [0xA6F58], höchstens 20 (sonst Fehler, Original)
+void op_add_sueanim(Regs &) {
+    const uint32_t n = g(0xA6F58), e = mem::obj3_lin(0xA0A5C) + 6 * n;
+    wr<uint16_t>(e, take<uint16_t>());
+    wr<uint16_t>(e + 2, take<uint8_t>());
+    wr<uint16_t>(e + 4, take<uint8_t>());
+    g(0xA6F58) = n + 1;
+}
+
+// 0x1E SET_EXAMINE h j: Auswahlpunkt (u16 h, u32 Basis + j) an 0xA0A44 anhängen, Anzahl u16
+// [0xABA28], höchstens 4 (sonst Fehler, Original)
+void op_set_examine(Regs &) {
+    const uint16_t n = mem::obj3<uint16_t>(0xABA28);
+    const uint32_t e = mem::obj3_lin(0xA0A44) + 6u * n;
+    wr<uint16_t>(e, take<uint16_t>());
+    wr<uint32_t>(e + 2, take<uint32_t>() + g(kBase));
+    mem::obj3<uint16_t>(0xABA28) = uint16_t(n + 1);
+}
+
 // 0x15 REMAP_PIC h d: Farben des Bildes h um d verschieben. Wo die Pixel liegen, hängt vom Typ ab:
 //   0       Pixel ab +0x10, u16 +4 × u16 +6; 0xFF bleibt, sonst + d
 //   0x0A    Pixel ab +0x10, s16 +0xC × s16 +0xA
@@ -555,6 +598,9 @@ bool script_covers(uint32_t id) {
         case 0x166F0: return handle_head(rd<uint16_t>(g(kPc) + 1)) != 0 && depth_supported();
         case 0x173B0: return rd<uint32_t>(cur_sprite()) != 0 && depth_supported();
         case 0x16CD0: return set_text_fits();
+        case 0x154E0: return rd<uint32_t>(cur_sprite()) != 0 && handle_head(rd<uint16_t>(g(kPc))) != 0 && depth_supported();
+        case 0x16C10: return int32_t(g(0xA6F58)) < 20;
+        case 0x15FF0: return mem::obj3<uint16_t>(0xABA28) < 4;
         case 0x158F0: { Remap m; return remap_plan(g(kPc), m); }
         default: return true;
     }
@@ -574,7 +620,7 @@ void script_ranges(uint32_t id, std::vector<std::pair<uint32_t, uint32_t>> &out)
             out.push_back({sprite(rd<uint8_t>(pc)), kSpriteSize});
             break;
         case 0x168B0: case 0x16AD0: case 0x16920: out.push_back({cur_sprite(), kSpriteSize}); break;
-        case 0x166F0: case 0x173B0: {
+        case 0x166F0: case 0x173B0: case 0x154E0: {
             Regs t{};
             t.eax = id == 0x166F0 ? sprite(rd<uint8_t>(pc)) : cur_sprite();
             sprite_list_ranges(t, out);

@@ -18,6 +18,7 @@ void run_process_selftest();
 void run_place_selftest();
 void run_sprite_cmd_selftest();
 void run_remap_selftest();
+void run_table_selftest();
 namespace {
 
 constexpr uint32_t kTarget = 0x868BC, kDirtyList = 0x868C0;
@@ -303,6 +304,7 @@ void run_selftest() {
     run_place_selftest();
     run_sprite_cmd_selftest();
     run_remap_selftest();
+    run_table_selftest();
 }
 
 // Textausgabe mit den beiden Schriften der Engine (0x867E0 Systemschrift, 0xA102C) [B: Aufrufer
@@ -604,9 +606,9 @@ void run_sprite_cmd_selftest() {
     const uint32_t handles = mem::alloc_block(4 * 8), heads = mem::alloc_block(8 * 0x200), nodes = mem::alloc_block(kRec * 8);
     const uint32_t level = mem::alloc_block(0x10 + kW * kH), code = mem::alloc_block(16);
     int cases = 0, bad = 0, skipped = 0;
-    static constexpr uint32_t kOps[][2] = {{0x23, 0x166F0}, {0x25, 0x16920}, {0x31, 0x173B0}};
-    for (int n = 0; n < 6000; ++n) {
-        const auto &op = kOps[size_t(n) % 3];
+    static constexpr uint32_t kOps[][2] = {{0x23, 0x166F0}, {0x25, 0x16920}, {0x31, 0x173B0}, {0x16, 0x154E0}};
+    for (int n = 0; n < 8000; ++n) {
+        const auto &op = kOps[size_t(n) % 4];
         // Handles 0–7: Kopf mit Typ, Bezugspunkt, Bild (w, h ≤ 8), Animationsdaten hinter den Pixeln
         for (uint32_t i = 0; i < 8 * 0x200; ++i) static_cast<uint8_t *>(mem::ptr(heads))[i] = uint8_t(any());
         static constexpr uint16_t kTypes[] = {0x0A, 0x0B, 0x0B, 0x5753, 0x0C};
@@ -672,6 +674,7 @@ void run_sprite_cmd_selftest() {
         pc[0] = uint8_t(op[0]);
         if (op[0] == 0x23) pc[1] = sn, w16(code + 2, uint16_t(rnd(0, 7))), pc[4] = uint8_t(rnd(1, 9));
         if (op[0] == 0x25) w16(code + 1, uint16_t(rnd(0, 7)));
+        if (op[0] == 0x16) w16(code + 1, uint16_t(rnd(0, 7))), pc[3] = uint8_t(rnd(1, 9));
         mem::obj3<uint32_t>(0xA6848) = code + 1;
         (void)r32;
         if (!script_covers(op[1])) {
@@ -803,6 +806,42 @@ void run_remap_selftest() {
     mem::free_block(code), mem::free_block(handles), mem::free_block(blk);
     std::memcpy(&mem::obj3<uint8_t>(0xA6830), saved_vm, sizeof saved_vm);
     log::info("Selbsttest REMAP_PIC: %d Fälle, %d Abweichungen (%d dem Original überlassen)", cases, bad, skipped);
+}
+
+// ADD_SUEANIM, SET_EXAMINE, APPLY_FADE_LEVEL: Tabellen mit zufälligem Inhalt und Füllstand bis
+// über die Grenze, Helligkeitsstufen 0–63. Alles wird danach zurückgesetzt.
+void run_table_selftest() {
+    std::mt19937 rng(1996);
+    auto rnd = [&](int lo, int hi) { return std::uniform_int_distribution<int>(lo, hi)(rng); };
+    struct Save { uint32_t addr, size; std::vector<uint8_t> data; };
+    std::vector<Save> saved = {{0xA6830, 0x3C, {}}, {0xA6F58, 4, {}}, {0xA0A5C, 120, {}}, {0xABA28, 2, {}},
+                               {0xA0A44, 24, {}}, {0xABC52, 1, {}}};
+    for (Save &v : saved) v.data.assign(&mem::obj3<uint8_t>(v.addr), &mem::obj3<uint8_t>(v.addr) + v.size);
+    const uint32_t code = mem::alloc_block(16);
+    static constexpr uint32_t kOps[][2] = {{0x27, 0x16C10}, {0x1E, 0x15FF0}, {0x21, 0x163D0}};
+    int cases = 0, bad = 0, skipped = 0;
+    for (int n = 0; n < 3000; ++n) {
+        const auto &op = kOps[size_t(n) % 3];
+        for (uint32_t i = 0; i < 120; ++i) mem::obj3<uint8_t>(0xA0A5C + i) = uint8_t(rng());
+        for (uint32_t i = 0; i < 24; ++i) mem::obj3<uint8_t>(0xA0A44 + i) = uint8_t(rng());
+        mem::obj3<uint32_t>(0xA6F58) = uint32_t(rnd(0, 21));
+        mem::obj3<uint16_t>(0xABA28) = uint16_t(rnd(0, 5));
+        mem::obj3<uint8_t>(0xABC52) = uint8_t(rnd(0, 63));
+        mem::obj3<uint32_t>(0xA6860) = uint32_t(rng());
+        auto *pc = static_cast<uint8_t *>(mem::ptr(code));
+        for (int i = 0; i < 16; ++i) pc[i] = uint8_t(rng());
+        pc[0] = uint8_t(op[0]);
+        mem::obj3<uint32_t>(0xA6848) = code + 1;
+        if (!script_covers(op[1])) {
+            ++skipped;
+            continue;
+        }
+        ++cases;
+        if (!check_call(op[1], Regs{1, 2, 3, 4, 5, 6, 7}, {})) ++bad;
+    }
+    mem::free_block(code);
+    for (const Save &v : saved) std::memcpy(&mem::obj3<uint8_t>(v.addr), v.data.data(), v.size);
+    log::info("Selbsttest Tabellenbefehle: %d Fälle, %d Abweichungen (%d volle Tabellen dem Original überlassen)", cases, bad, skipped);
 }
 
 // IF_AREA/IF_OBJECT (0x13760/0x137D0) mit dem echten Treffertest: Punkt zufällig im geladenen Raum.

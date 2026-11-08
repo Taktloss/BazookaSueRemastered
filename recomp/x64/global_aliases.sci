@@ -63,3 +63,7 @@ loc_16920,bs_orig_16920
 loc_173B0,bs_orig_173B0
 loc_16CD0,bs_orig_16CD0
 loc_158F0,bs_orig_158F0
+loc_154E0,bs_orig_154E0
+loc_163D0,bs_orig_163D0
+loc_16C10,bs_orig_16C10
+loc_15FF0,bs_orig_15FF0

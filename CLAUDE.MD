@@ -68,7 +68,7 @@ Lies zuerst PLAN.md (Datei heißt `PLAN.MD`), dort stehen Ziel, Phasen und Arbei
   ersetzt: 0x13170 Treffertest, 0x1DF30 Maskenzeile, 0x28EE0 CRC, 0x27710/0x27AA0 Sprite-Kopieren,
   0x284A0/0x27310/0x26660 Bild zusammensetzen und ausgeben, 0x27540 Sprite zugeschnitten, 0x269F0
   Bildschirmausgabe und 0x21C30 Füllen (direkt in den Bildspeicher, kohärent mit der
-  Windows-Fensterkopie), 39 Skriptbefehle, 0x28E80 Maus lesen, 0x271B0 Sprite einordnen (script.cpp, Fehlerpfade bleiben Original),
+  Windows-Fensterkopie), 43 Skriptbefehle, 0x28E80 Maus lesen, 0x271B0 Sprite einordnen (script.cpp, Fehlerpfade bleiben Original),
   0x202E0 FLC-Bilddekoder, 0x224C0/0x22820 Textbreite und Text zeichnen, 0x23A40/0x23CF0
   Helligkeit und Palette in den DAC (Prüfmodus vergleicht auch den DAC);
   im Spiel und per Selbsttest (`BS_ERSATZ=selbsttest`) ohne Abweichung geprüft.
