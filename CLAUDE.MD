@@ -64,6 +64,8 @@ Lies zuerst PLAN.md (Datei heißt `PLAN.MD`), dort stehen Ziel, Phasen und Arbei
   im Skript (Zweig ohne Sprache, `SET_TEXT`) → Untertitel möglich. Format `DAT` vollständig
   (docs/formats/dat.md, tools/formats/bs_dat.py `check`: 7140 Einträge decken alle 137 430 236 Byte,
   0 Fehler); kein Verzeichnis, adressiert über LOADRAW in CODE; Hauptplatz als Bild exportiert und geprüft.
+- **Ersatz von Original-Funktionen** (2026-11-08, docs/ersatz.md): Haken + `BS_ERSATZ=an|aus|pruefen`,
+  ersetzt: 0x13170 Treffertest, 0x1DF30 Maskenzeile, 0x28EE0 CRC; im Spiel ohne Abweichung geprüft.
 - **Archiv gestrichener Inhalte** (2026-11-08, docs/archive.md): im Startmenü, 158 ungenutzte Dateien,
   eigener FLC-Decoder (gegen ffmpeg geprüft), Musik/Ton über den Port.
 - **Untertitel** (2026-11-08, docs/subtitles.md): Texte aus dem Zweig „Sprache aus“ der Skripte, beim

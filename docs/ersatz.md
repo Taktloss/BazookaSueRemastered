@@ -1,0 +1,52 @@
+# Ersatz von Original-Funktionen (Phase 4)
+
+Ziel: Funktionen des rekompilierten Originals Stück für Stück durch lesbaren C++-Code ersetzen.
+Jede ersetzte Funktion wird im laufenden Spiel gegen das Original geprüft.
+
+## Mechanismus
+
+- `recomp/x64/instruction_replacements.sci` setzt an den Anfang der Original-Funktion:
+  `call bs_hook_<adr>`, `cmp byte [bs_hook_skip], 0`, bei ≠ 0 `RET`, sonst weiter mit dem
+  Original (der ersetzte erste Befehl wird wiederholt).
+- `src/runtime/bridge.asm`: `bs_hook_<adr>` legt die Gastregister als `Regs` ab und ruft
+  `bs_hook_dispatch(id, Regs*)` (`src/ersatz/dispatch.cpp`). Stacklage wie bei `SR_CheckTimer`.
+- `bs_call_guest_regs` ruft eine übersetzte Funktion mit allen Registern auf (für den Vergleich).
+- Das Original bleibt über einen Alias erreichbar (`global_aliases.sci`: `bs_orig_<adr>`).
+
+## Betriebsarten (`BS_ERSATZ`)
+
+| Wert | Wirkung |
+|---|---|
+| `an` (Standard) | nur der Ersatz läuft |
+| `aus` | nur das Original läuft |
+| `pruefen` | beide laufen. Verglichen werden Register und die angegebene Speicherwirkung; Abweichungen kommen ins Log (die ersten 20 je Funktion), beim Beenden steht eine Zählung. Das Spiel läuft mit dem Ergebnis des Originals weiter. |
+
+Im Prüfmodus läuft das Original ohne innere Ersatzhaken (z. B. 0x1DF30 innerhalb von 0x13170).
+
+## Ersetzte Funktionen
+
+| Original | Ersatz | Inhalt | Prüfung |
+|---|---|---|---|
+| 0x13170 | `hit_test` | Treffertest Maus → Objekt (pixelgenau, Formate 0x100–0x400, roh) bzw. Bereich der Mausmaske | Speicher: 0xA6F64, 0xA6F68, 0xA6870, 0xABA2A, 0xABA2C. Register nicht: die drei Aufrufer lesen danach nur 0xABA2A/0xABA2C **[B]** |
+| 0x1DF30 | `mask_row_value` | Wert an x in einer RLE-Zeile der Mausmaske (Format 1) | alle Register |
+| 0x28EE0 | `crc32` | CRC-32 (Tabelle 0x86958, Startwert 0, ohne Endinvertierung), Prüfsumme der Skripte und Spielstände | alle Register |
+
+`object_pixel` (Teil des Treffertests) nutzt auch die Hotspot-Anzeige (docs/hotspots.md).
+
+## Ergebnis (2026-11-08) [B]
+
+Testlauf: Mausraster über drei Räume, Rechtsklickmenü, Raumwechsel.
+
+- Linux: Treffertest 19 807 Aufrufe, Maskenzeile 11 799, CRC 4, keine Abweichung.
+- Windows (Wine): 21 864 / 11 721 / 4, keine Abweichung.
+- Gegenprobe: Mit absichtlich eingebauten Fehlern meldet der Prüfmodus 901 bzw. 11 798
+  Abweichungen; das Orakel greift also.
+
+## Neue Funktion ersetzen
+
+1. Funktion lesen (`build/recomp/seg01.inc`), Aufrufer prüfen: Welche Register und Speicherstellen
+   lesen sie danach?
+2. Ersatz in `src/ersatz/functions.cpp`, Eintrag in `table()` (`dispatch.cpp`) mit Speicherwirkung.
+3. Haken: Zeile in `instruction_replacements.sci`, `extern` in `extern.inc`, `HOOK`-Zeile und
+   `global` in `bridge.asm`, Alias in `global_aliases.sci`.
+4. Mit `BS_ERSATZ=pruefen` spielen, Gegenprobe mit einem absichtlichen Fehler.

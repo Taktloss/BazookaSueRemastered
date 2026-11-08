@@ -80,6 +80,8 @@ add_executable(bazookasue
     src/runtime/quicksave.cpp
     src/game/subtitles.cpp
     src/gfx/flc.cpp
+    src/ersatz/dispatch.cpp
+    src/ersatz/functions.cpp
     src/launcher/archive.cpp
     src/launcher/archive_view.cpp
     src/ui/overlay.cpp

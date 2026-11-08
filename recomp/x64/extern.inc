@@ -18,3 +18,7 @@ extern bs_glue_sample_play
 extern bs_glue_sample_stop
 extern bs_glue_stop_samples
 extern bs_vm_hook
+extern bs_hook_skip
+extern bs_hook_13170
+extern bs_hook_1DF30
+extern bs_hook_28EE0

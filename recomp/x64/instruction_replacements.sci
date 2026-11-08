@@ -91,3 +91,6 @@ loc_12CA1,6,mov ebx, [loc_8774C]|cmp ebx, 1|adc ebx, 0 ; Engine: Leistungsmessun
 loc_288AF,5,mov eax, [loc_86940]|test eax, eax|jnz loc_288AF_pool|POP32 edx|RET|loc_288AF_pool: ; Speicherpool beim Beenden: loc_28960 gibt den Pool frei und setzt [loc_86940]=0, danach schreibt diese Routine den Pool-Kopf über den Nullzeiger (unter DOS4GW in die Real-Mode-IVT, folgenlos). Hier ohne Pool sofort zurück.
 loc_1300E,5,call bs_vm_hook|mov eax, [loc_A6848] ; Port: Schnellspeichern/-laden zwischen zwei Skriptbefehlen (src/runtime/quicksave.cpp)
 loc_13045,5,call bs_vm_hook|mov eax, [loc_A6848] ; wie oben, Hauptschleife der Skript-VM
+loc_13170,1,call bs_hook_13170|cmp byte [bs_hook_skip], 0|je loc_13170_orig|RET|loc_13170_orig:|PUSH32 ebx ; Port: Ersatz Treffertest (src/ersatz/, docs/ersatz.md)
+loc_1DF30,1,call bs_hook_1DF30|cmp byte [bs_hook_skip], 0|je loc_1DF30_orig|RET|loc_1DF30_orig:|PUSH32 esi ; Port: Ersatz Zeilendecoder der Mausmaske
+loc_28EE0,1,call bs_hook_28EE0|cmp byte [bs_hook_skip], 0|je loc_28EE0_orig|RET|loc_28EE0_orig:|PUSH32 ebx ; Port: Ersatz CRC-32

@@ -2,6 +2,7 @@
 
 #include <vector>
 
+#include "ersatz/ersatz.h"
 #include "platform/log.h"
 #include "runtime/memory.h"
 
@@ -103,46 +104,6 @@ bool load_mask() {
     return true;
 }
 
-// Hat das Objekt am Punkt (lx, ly) relativ zu seiner linken oberen Ecke einen Pixel? Nachbau des
-// Treffertests 0x13170 (Formate 0x100–0x400 zeilenweise gepackt, sonst roh) [B].
-bool opaque(uint32_t obj, int w, int lx, int ly) {
-    if (rd<uint8_t>(obj + 0x0D) & 0x40) return true;  // ganzes Rechteck zählt
-    const uint32_t spr = rd<uint32_t>(obj + 0x38);
-    if (rd<uint8_t>(spr + 4) & 1) lx = w - 1 - lx;   // gespiegelt
-    const uint32_t s = spr + 6;
-    uint32_t e, start, len, px;
-    switch (rd<uint16_t>(spr + 4) & 0x0F00) {
-        case 0x100:
-            e = s + 4u * ly;
-            start = rd<uint8_t>(e + 2), len = rd<uint8_t>(e + 3);
-            px = e + (rd<uint16_t>(e) & 0x7FFF);
-            break;
-        case 0x200:
-            e = s + 8u * ly;
-            start = rd<uint16_t>(e + 4), len = rd<uint16_t>(e + 6);
-            px = e + (rd<uint32_t>(e) & 0x7FFFFFFF);
-            break;
-        case 0x300: {
-            e = s + 4u * ly;
-            const uint32_t d = rd<uint32_t>(e);
-            start = d >> 25 & 0x3F, len = d >> 17 & 0xFF;
-            px = e + (d & 0x1FFFF);
-            break;
-        }
-        case 0x400: {
-            e = s + 6u * ly;
-            start = rd<uint16_t>(e) & 0xFFF;
-            const uint32_t d = rd<uint32_t>(e + 2);
-            len = d >> 20;
-            px = e + 2 + (d & 0xFFFFF);
-            break;
-        }
-        default: return rd<uint8_t>(s + uint32_t(ly) * w + lx) != 0;
-    }
-    const int x = lx - int(start);
-    return x >= 0 && uint32_t(x) < len && rd<uint8_t>(px + x) != 0;
-}
-
 uint32_t region_color(uint8_t id) {
     // gut unterscheidbare Farben, nach Bereichsnummer verteilt
     static const uint32_t pal[] = {0xFF4040, 0x40FF40, 0x40A0FF, 0xFF40FF, 0x40FFFF, 0xFF9020, 0xA060FF, 0xFFFFFF};
@@ -200,7 +161,7 @@ void draw(uint32_t *px, int w, int h) {
         const int mw = ow + 2;
         g_hit.assign(size_t(mw) * (oh + 2), 0);
         for (int y = 0; y < oh; ++y)
-            for (int x = 0; x < ow; ++x) g_hit[size_t(y + 1) * mw + x + 1] = opaque(p, ow, x, y);
+            for (int x = 0; x < ow; ++x) g_hit[size_t(y + 1) * mw + x + 1] = ersatz::object_pixel(p, x, y);
         const int bx = ox - sx, by = oy - sy + kFieldTop;
         for (int y = 1; y <= oh; ++y)
             for (int x = 1; x <= ow; ++x) {

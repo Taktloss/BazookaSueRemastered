@@ -80,3 +80,11 @@
 16. **GPL-3.0** für den eigenen Code (Wahl des Nutzers), Text in `LICENSE` (von GitHub,
     `gh api licenses/gpl-3.0`). Verträglich mit SR (MIT), Dear ImGui (MIT), ymfm (BSD-3) und SDL3 (zlib).
     Gilt nicht für das Rekompilat aus der Nutzer-EXE und nicht für Spieldaten.
+
+## 2026-11-08 – Ersatz von Original-Funktionen
+
+18. **Haken am Funktionsanfang statt Änderung im Rekompilat.** Der Ersatz hängt sich per
+    `instruction_replacements.sci` vor den ersten Befehl; das Original bleibt vollständig erhalten.
+    So kann jede Funktion zur Laufzeit zwischen Ersatz, Original und Vergleich umgeschaltet werden
+    (`BS_ERSATZ`, docs/ersatz.md). Der Ersatz bildet auch Register nach, die Aufrufer lesen könnten;
+    wo das nachweislich keiner tut, wird nur die Speicherwirkung verglichen.

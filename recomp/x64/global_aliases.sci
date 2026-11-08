@@ -6,3 +6,6 @@ loc_1EDA0,bs_engine_load_game
 loc_1F0A0,bs_engine_save_game
 loc_18DC0,bs_engine_after_load
 loc_1DFC0,bs_engine_load_room
+loc_13170,bs_orig_13170
+loc_1DF30,bs_orig_1DF30
+loc_28EE0,bs_orig_28EE0

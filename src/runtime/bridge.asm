@@ -48,6 +48,7 @@ extern bs_timer_pending         ; uint32_t, != 0: Timer-Interrupt steht aus
 extern bs_run_timer             ; void bs_run_timer(void)
 extern bs_vm_pending            ; uint32_t, != 0: Port-Aktion zwischen zwei Skriptbefehlen (Schnellspeichern)
 extern bs_run_vm_hook           ; void bs_run_vm_hook(void)
+extern bs_hook_dispatch         ; uint32_t bs_hook_dispatch(uint32_t id, Regs *r): 1 = Original überspringen
 extern bs_fatal_unreachable     ; [[noreturn]] void bs_fatal_unreachable(uint32_t id)
 
 global bs_run_game
@@ -55,6 +56,11 @@ global bs_call_guest
 global SR_CheckTimer
 global bs_vm_hook
 global bs_call_guest_eax
+global bs_call_guest_regs
+global bs_hook_skip
+global bs_hook_13170
+global bs_hook_1DF30
+global bs_hook_28EE0
 global SR_fpu_emulator_install
 
 %ifidn __OUTPUT_FORMAT__, elf64
@@ -177,6 +183,123 @@ bs_call_guest_eax:
 %endif
         ret
 
+; void bs_call_guest_regs(uint32_t *esp_slot, uint32_t address, Regs *r)
+;   Ruft eine übersetzte Funktion mit allen Registern aus r (eax, ebx, ecx, edx, esi, edi, ebp) auf
+;   und schreibt sie danach zurück. Für den Vergleich mit dem Original (src/ersatz/).
+align 16
+bs_call_guest_regs:
+%ifidn __OUTPUT_FORMAT__, win64
+        WIN_FRAME_ENTER
+        mov [rsp+FIRST_PARAMETER_OFFSET+16], r8   ; Heimplatz des 3. Arguments
+        mov r10d, edx
+        mov r11d, [rcx]
+        mov r9, r8
+%else
+        push rbp
+        push rbx
+        push r12
+        push r13
+        push r14
+        push r15
+        sub rsp, 8
+        push rdx                        ; [rsp+8] = Regs *
+        push rdi                        ; [rsp] = esp_slot
+        mov r10d, esi
+        mov r11d, [rdi]
+        mov r9, rdx
+%endif
+        mov eax, [r9]
+        mov ebx, [r9+4]
+        mov ecx, [r9+8]
+        mov edx, [r9+12]
+        mov esi, [r9+16]
+        mov edi, [r9+20]
+        mov ebp, [r9+24]
+        CALL r10
+%ifidn __OUTPUT_FORMAT__, win64
+        mov r9, [rsp+FIRST_PARAMETER_OFFSET+16]
+%else
+        mov r9, [rsp+8]
+%endif
+        mov [r9], eax
+        mov [r9+4], ebx
+        mov [r9+8], ecx
+        mov [r9+12], edx
+        mov [r9+16], esi
+        mov [r9+20], edi
+        mov [r9+24], ebp
+%ifidn __OUTPUT_FORMAT__, win64
+        WIN_FRAME_LEAVE
+%else
+        pop rdi
+        mov [rdi], r11d
+        pop rdx
+        add rsp, 8
+        pop r15
+        pop r14
+        pop r13
+        pop r12
+        pop rbx
+        pop rbp
+        ret
+%endif
+
+; Ersatzfunktionen (src/ersatz/, docs/ersatz.md): instruction_replacements.sci setzt an den Anfang der
+; Original-Funktion  „call bs_hook_<adr>“, danach „cmp byte [bs_hook_skip], 0“ und bei ≠ 0 ein RET.
+; Stacklage beim Eintritt wie bei SR_CheckTimer. Register gehen als Regs an C++ und kommen von dort
+; zurück (der Ersatz setzt Ergebnisse direkt in Regs).
+%ifidn __OUTPUT_FORMAT__, win64
+  %define HOOK_SLOT (8+FIRST_PARAMETER_OFFSET)    ; Abstand des esp_slot-Zeigers zu rsp beim Eintritt
+%else
+  %define HOOK_SLOT 8
+%endif
+%macro HOOK 2
+align 16
+%1:
+        push qword %2
+        jmp bs_hook_common
+%endmacro
+HOOK bs_hook_13170, 0x13170
+HOOK bs_hook_1DF30, 0x1DF30
+HOOK bs_hook_28EE0, 0x28EE0
+
+; Lage: [rsp] = id, [rsp+8] = Rücksprung. Rahmen: 112 Byte (32 Schattenbereich, Regs ab +32).
+align 16
+bs_hook_common:
+        pushfq
+        sub rsp, 104
+        mov [rsp+32], eax
+        mov [rsp+36], ebx
+        mov [rsp+40], ecx
+        mov [rsp+44], edx
+        mov [rsp+48], esi
+        mov [rsp+52], edi
+        mov [rsp+56], ebp
+        mov r10, [rsp+104+16+HOOK_SLOT]   ; esp_slot
+        mov [r10], r11d
+%ifidn __OUTPUT_FORMAT__, win64
+        mov ecx, [rsp+104+8]
+        lea rdx, [rsp+32]
+%else
+        mov edi, [rsp+104+8]
+        lea rsi, [rsp+32]
+%endif
+        call bs_hook_dispatch
+        mov [rel bs_hook_skip], al
+        mov r10, [rsp+104+16+HOOK_SLOT]
+        mov r11d, [r10]
+        mov eax, [rsp+32]
+        mov ebx, [rsp+36]
+        mov ecx, [rsp+40]
+        mov edx, [rsp+44]
+        mov esi, [rsp+48]
+        mov edi, [rsp+52]
+        mov ebp, [rsp+56]
+        add rsp, 104
+        popfq
+        add rsp, 8                       ; id
+        ret
+
 ; bs_vm_hook: per instruction_replacements.sci vor dem Holen jedes Skriptbefehls (0x1300E, 0x13045)
 ;   nativ aufgerufen, Stacklage wie bei SR_CheckTimer. Kostet ohne Auftrag nur einen Vergleich.
 align 16
@@ -251,3 +374,6 @@ SR_fpu_emulator_install:
         mov edi, 1
 %endif
         call bs_fatal_unreachable
+
+section .data
+bs_hook_skip: db 0
