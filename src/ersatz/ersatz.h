@@ -113,6 +113,8 @@ void op_random(Regs &r);
 void mouse_read(Regs &r);
 void op_point_from_mouse(Regs &r);
 void op_del_sprite(Regs &r);
+void op_start_process(Regs &r);
+void op_kill_process(Regs &r);
 bool script_covers(uint32_t id);
 void script_ranges(uint32_t id, std::vector<std::pair<uint32_t, uint32_t>> &out);
 void screen_fill_range(const Regs &r, uint8_t *&start, size_t &size);

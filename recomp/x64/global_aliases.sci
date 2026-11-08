@@ -55,3 +55,5 @@ loc_17C60,bs_orig_17C60
 loc_28E80,bs_orig_28E80
 loc_1BFA0,bs_orig_1BFA0
 loc_15CC0,bs_orig_15CC0
+loc_135F0,bs_orig_135F0
+loc_14DC0,bs_orig_14DC0

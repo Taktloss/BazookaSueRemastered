@@ -140,3 +140,5 @@ loc_17C60,1,call bs_hook_17C60|cmp byte [bs_hook_skip], 0|je loc_17C60_orig|RET|
 loc_28E80,1,call bs_hook_28E80|cmp byte [bs_hook_skip], 0|je loc_28E80_orig|RET|loc_28E80_orig:|PUSH32 ebx ; Port: Ersatz Maus lesen
 loc_1BFA0,1,call bs_hook_1BFA0|cmp byte [bs_hook_skip], 0|je loc_1BFA0_orig|RET|loc_1BFA0_orig:|PUSH32 ebx ; Port: Ersatz Skriptbefehl POINT_FROM_MOUSE
 loc_15CC0,1,call bs_hook_15CC0|cmp byte [bs_hook_skip], 0|je loc_15CC0_orig|RET|loc_15CC0_orig:|PUSH32 ecx ; Port: Ersatz Skriptbefehl DEL_SPRITE
+loc_135F0,1,call bs_hook_135F0|cmp byte [bs_hook_skip], 0|je loc_135F0_orig|RET|loc_135F0_orig:|PUSH32 ebx ; Port: Ersatz Skriptbefehl START_PROCESS
+loc_14DC0,1,call bs_hook_14DC0|cmp byte [bs_hook_skip], 0|je loc_14DC0_orig|RET|loc_14DC0_orig:|PUSH32 ebx ; Port: Ersatz Skriptbefehl KILL_PROCESS

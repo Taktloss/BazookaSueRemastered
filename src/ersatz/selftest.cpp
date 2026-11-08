@@ -13,6 +13,7 @@
 
 namespace bs::ersatz {
 void run_script_selftest();
+void run_process_selftest();
 namespace {
 
 constexpr uint32_t kTarget = 0x868BC, kDirtyList = 0x868C0;
@@ -294,6 +295,7 @@ void run_selftest() {
     mem::free_block(src), mem::free_block(dst);
     log::info("Selbsttest Palette: %d Fälle, %d Abweichungen", cases, bad);
     run_script_selftest();
+    run_process_selftest();
 }
 
 // Textausgabe mit den beiden Schriften der Engine (0x867E0 Systemschrift, 0xA102C) [B: Aufrufer
@@ -447,6 +449,56 @@ void run_script_selftest() {
     mem::obj3<uint8_t>(0xABC52) = saved_fade;
     log::info("Selbsttest Skriptbefehle: %d Fälle, %d Abweichungen (%d Fehlerfälle dem Original überlassen)", cases, bad,
               skipped);
+}
+
+// START_PROCESS/KILL_PROCESS auf dem echten Prozessfeld (30 × 0x128 ab 0x9273C): zufälliger Ring,
+// Freiliste mit dem Rest (manchmal leer), Nummern aus kleinem Bereich (auch doppelt). Feld und
+// VM-Zustand werden danach wiederhergestellt.
+void run_process_selftest() {
+    std::mt19937 rng(1996);
+    auto rnd = [&](int lo, int hi) { return std::uniform_int_distribution<int>(lo, hi)(rng); };
+    constexpr uint32_t kProcs = 0x9273C, kSize = 0x128, kCount = 30;
+    std::vector<uint8_t> saved(&mem::obj3<uint8_t>(kProcs), &mem::obj3<uint8_t>(kProcs) + kSize * kCount);
+    uint8_t saved_vm[0x3C];
+    std::memcpy(saved_vm, &mem::obj3<uint8_t>(0xA6830), sizeof saved_vm);
+    const uint32_t base = mem::obj3_lin(kProcs), code = mem::alloc_block(16);
+    auto rec = [&](int i) { return base + kSize * uint32_t(i); };
+    auto w32 = [](uint32_t a, uint32_t v) { std::memcpy(mem::ptr(a), &v, 4); };
+    int cases = 0, bad = 0, skipped = 0;
+    for (int n = 0; n < 4000; ++n) {
+        for (uint32_t i = 0; i < kSize * kCount; ++i) static_cast<uint8_t *>(mem::ptr(base))[i] = uint8_t(rng());
+        std::vector<int> order(kCount);
+        for (int i = 0; i < int(kCount); ++i) order[size_t(i)] = i;
+        std::shuffle(order.begin(), order.end(), rng);
+        const int ring = rnd(1, 8), free = rnd(0, 3) ? int(kCount) - ring : 0;
+        for (int i = 0; i < ring; ++i) {
+            const uint32_t p = rec(order[size_t(i)]);
+            w32(p, rec(order[size_t((i + ring - 1) % ring)]));
+            w32(p + 4, rec(order[size_t((i + 1) % ring)]));
+            w32(p + 8, uint32_t(rnd(0, 10)));
+        }
+        for (int i = 0; i < free; ++i) w32(rec(order[size_t(ring + i)]) + 4, i + 1 < free ? rec(order[size_t(ring + i + 1)]) : 0);
+        const bool start = n & 1;
+        auto *pc = static_cast<uint8_t *>(mem::ptr(code));
+        for (int i = 0; i < 16; ++i) pc[i] = uint8_t(rng());
+        pc[0] = start ? 0x01 : 0x0F;
+        if (!start) pc[1] = uint8_t(rnd(0, 11));
+        for (uint32_t a = 0xA6830; a < 0xA686C; a += 4) mem::obj3<uint32_t>(a) = uint32_t(rng());
+        mem::obj3<uint32_t>(0xA684C) = free ? rec(order[size_t(ring)]) : 0;
+        mem::obj3<uint32_t>(0xA6848) = code + 1;
+        mem::obj3<uint32_t>(0xA6868) = rec(order[size_t(rnd(0, ring - 1))]);
+        const uint32_t id = start ? 0x135F0 : 0x14DC0;
+        if (!script_covers(id)) {
+            ++skipped;
+            continue;
+        }
+        ++cases;
+        if (!check_call(id, Regs{1, 2, 3, 4, 5, 6, 7}, {})) ++bad;
+    }
+    mem::free_block(code);
+    std::memcpy(&mem::obj3<uint8_t>(kProcs), saved.data(), saved.size());
+    std::memcpy(&mem::obj3<uint8_t>(0xA6830), saved_vm, sizeof saved_vm);
+    log::info("Selbsttest Prozessbefehle: %d Fälle, %d Abweichungen (%d dem Original überlassen)", cases, bad, skipped);
 }
 
 // IF_AREA/IF_OBJECT (0x13760/0x137D0) mit dem echten Treffertest: Punkt zufällig im geladenen Raum.

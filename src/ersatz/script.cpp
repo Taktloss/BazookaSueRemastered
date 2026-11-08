@@ -262,12 +262,60 @@ void op_del_sprite(Regs &) {
     if (s == cur_sprite()) g(kCurSprite) = g(0xA6F6C);
 }
 
+// Prozesse: Ringliste (+0 vorheriger, +4 nächster), freie Datensätze einfach verkettet über +4 ab
+// [0xA684C] [B].
+constexpr uint32_t kFreeList = 0xA684C;
+
+// 0x01 START_PROCESS j P: freien Datensatz hinter dem laufenden einhängen, Start bei j, übernimmt
+// Punkt und aktuelles Sprite, Wartezeit 0
+void op_start_process(Regs &) {
+    const uint32_t p = g(kFreeList), cur = proc();
+    g(kFreeList) = rd<uint32_t>(p + 4);
+    wr<uint32_t>(p, cur);
+    wr<uint32_t>(p + 4, rd<uint32_t>(cur + 4));
+    wr<uint32_t>(cur + 4, p);
+    wr<uint32_t>(rd<uint32_t>(p + 4), p);
+    wr<uint32_t>(p + 0x1C, g(kBase) + take<uint32_t>());
+    wr<uint32_t>(p + 0x08, take<uint8_t>());
+    wr<uint32_t>(p + 0x10, 0);
+    wr<uint32_t>(p + 0x0C, g(kTicks));
+    wr<int32_t>(p + 0x14, point_x());
+    wr<uint32_t>(p + 0x20, 0);
+    wr<uint32_t>(p + 0x74, 0);
+    wr<int32_t>(p + 0x18, point_y());
+    wr<uint32_t>(p + 0x124, 0);
+    wr<uint32_t>(p + 0x120, cur_sprite());
+}
+
+// 0x0F KILL_PROCESS P: einen anderen Prozess mit Nummer P aushängen und freigeben. Der eigene ist
+// der einzige → Skript endet (PC = Endmarke); mit weiteren Prozessen wechselt das Original.
+void op_kill_process(Regs &) {
+    const uint32_t n = take<uint8_t>(), cur = proc();
+    if (n == pfield(0x08)) {  // nur noch dieser Prozess (script_covers)
+        wr<uint32_t>(cur + 4, g(kFreeList));
+        g(kFreeList) = cur;
+        g(kPc) = mem::obj3_lin(0x86824);
+        return;
+    }
+    uint32_t p = rd<uint32_t>(cur + 4);
+    while (rd<uint32_t>(p + 0x08) != n && p != cur) p = rd<uint32_t>(p + 4);
+    if (p == cur) return;
+    const uint32_t prev = rd<uint32_t>(p), next = rd<uint32_t>(p + 4);
+    wr<uint32_t>(prev + 4, next);
+    wr<uint32_t>(next, prev);
+    wr<uint32_t>(p + 4, g(kFreeList));
+    g(kFreeList) = p;
+}
+
 // Fälle, die das Original übernimmt: Fehlerpfade und RETURN ohne GOSUB (Prozess endet).
 bool script_covers(uint32_t id) {
     switch (id) {
         case 0x14BD0: return pfield(kGosubDepth) != 0;            // RETURN
         case 0x14D20: return pfield(kGosubDepth) < kStackMax;     // GOSUB
         case 0x14C80: return pfield(kForDepth) < kStackMax;       // FOR
+        case 0x135F0: return g(kFreeList) != 0;                   // START_PROCESS: kein freier Datensatz
+        case 0x14DC0:  // KILL_PROCESS: sich selbst neben anderen beenden wechselt den Prozess
+            return rd<uint8_t>(g(kPc)) != pfield(0x08) || rd<uint32_t>(proc()) == proc();
         case 0x15720: case 0x17D00: return pfield(kForDepth) != 0;  // NEXT, BREAK
         case 0x15D30: return rd<uint32_t>(sprite(rd<uint8_t>(g(kPc))) + 0x38) != 0;  // SET_ACTUAL_SPRITE
         case 0x168B0: case 0x16AD0: return rd<uint32_t>(cur_sprite()) != 0;  // aktuelles Sprite leer
