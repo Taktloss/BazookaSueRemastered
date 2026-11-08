@@ -32,7 +32,7 @@ Lies zuerst PLAN.md (Datei heißt `PLAN.MD`), dort stehen Ziel, Phasen und Arbei
   - 1.2/1.3 SR übersetzt vollständig, NASM assembliert: `recomp/build-x64.sh <DEMO.EXE>` → `build/recomp/DEMO.o`.
     Steuerdateien `recomp/x64/*.sci`, Doku `docs/recomp.md`.
   - 1.4 `docs/engine/interfaces.md`, `docs/symbols.md` (23 Skriptbefehle mit Namen, Sound-Glue 0x110A0–0x118F0).
-- **Phase 2 läuft** (freigegeben 2026-11-07, `docs/decisions.md` Nr. 7/8). Doku: `docs/runtime.md`.
+- **Phase 2 ist abgeschlossen (2026-11-08, vom Nutzer bestätigt).** Freigegeben 2026-11-07 (`docs/decisions.md` Nr. 7/8). Doku: `docs/runtime.md`.
   - Bauen: `cmake -B build -DBS_DEMO_EXE=~/dumps/BazookaSue_extracted/DEMO.EXE && cmake --build build -j`
   - Starten: `build/bazookasue ~/dumps/BazookaSue_extracted --save <Verzeichnis>` (`BS_TRACE=all` für Protokoll).
     Für Tests ein Speicherverzeichnis im Scratchpad nehmen, nicht den SDL-Pref-Pfad.
@@ -89,3 +89,15 @@ Siehe auch `docs/runtime.md` §7.
 - Niemals Spieldaten ins Repo legen; `.gitignore` deckt die üblichen Pfade ab.
 - Werkzeuge: Python 3 (nur Standardbibliothek), Ghidra 12.1.3 (Flatpak, headless; Scripts in Java), rizin, ImHex,
   DOSBox-X/dosbox-staging (ohne Debugger), objdump, isoinfo, ffmpeg (nur zum Gegenprüfen).
+
+## Phase 3 – Stand der Meilensteine (2026-11-08, Linux)
+
+1. Start, `sue.cfg`: erledigt.
+2. Erster Raum mit korrekter Palette: erledigt.
+3. Maus/Tastatur, Sue läuft, Verben/Inventar: erledigt (Rechtsklick-Aktionen, Inventar, Optionen).
+4. Datei-I/O, FLC: erledigt (Intro-FLC vollständig); Zwischensequenzen im Spiel noch nicht gezielt gesehen.
+5. Sprache/Effekte: erledigt. 6. Musik/CD-Audio: erledigt, Klang **nicht** gegen DOSBox-X verglichen.
+7. Laden/Speichern: erledigt (Wiederherstellung nicht im Detail geprüft).
+8. Durchspielbar inkl. Intro: Intro + Spielstart erledigt; Durchspielen offen.
+- Windows-Build: offen. Plattformabhängig sind `mmap(MAP_32BIT)` in `runtime/memory.cpp`, POSIX-I/O in
+  `dos/int21.cpp`, `vesa.cpp` (memfd o. ä.), der Link ohne PIE und das ELF-Format von NASM; kein MinGW installiert.
