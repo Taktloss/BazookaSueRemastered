@@ -107,3 +107,20 @@ loc_23CF0,1,call bs_hook_23CF0|cmp byte [bs_hook_skip], 0|je loc_23CF0_orig|RET|
 loc_27540,1,call bs_hook_27540|cmp byte [bs_hook_skip], 0|je loc_27540_orig|RET 12|loc_27540_orig:|PUSH32 esi ; Port: Ersatz Sprite zugeschnitten
 loc_269F0,1,call bs_hook_269F0|cmp byte [bs_hook_skip], 0|je loc_269F0_orig|RET|loc_269F0_orig:|PUSH32 ecx ; Port: Ersatz Bildschirmausgabe
 loc_21C30,1,call bs_hook_21C30|cmp byte [bs_hook_skip], 0|je loc_21C30_orig|RET 4|loc_21C30_orig:|PUSH32 esi ; Port: Ersatz Füllen
+loc_136E0,1,call bs_hook_136E0|cmp byte [bs_hook_skip], 0|je loc_136E0_orig|RET|loc_136E0_orig:|PUSH32 ebx ; Port: Ersatz Skriptbefehl ADD_VAR
+loc_13720,1,call bs_hook_13720|cmp byte [bs_hook_skip], 0|je loc_13720_orig|RET|loc_13720_orig:|PUSH32 ebx ; Port: Ersatz Skriptbefehl MOVE_POINT
+loc_13840,1,call bs_hook_13840|cmp byte [bs_hook_skip], 0|je loc_13840_orig|RET|loc_13840_orig:|PUSH32 ebx ; Port: Ersatz Skriptbefehl IF_VAR_EQ
+loc_14BD0,1,call bs_hook_14BD0|cmp byte [bs_hook_skip], 0|je loc_14BD0_orig|RET|loc_14BD0_orig:|PUSH32 ebx ; Port: Ersatz Skriptbefehl RETURN
+loc_14C50,1,call bs_hook_14C50|cmp byte [bs_hook_skip], 0|je loc_14C50_orig|RET|loc_14C50_orig:|PUSH32 edx ; Port: Ersatz Skriptbefehl SET_FADE_LEVEL
+loc_14C80,1,call bs_hook_14C80|cmp byte [bs_hook_skip], 0|je loc_14C80_orig|RET|loc_14C80_orig:|PUSH32 ebx ; Port: Ersatz Skriptbefehl FOR
+loc_14D20,1,call bs_hook_14D20|cmp byte [bs_hook_skip], 0|je loc_14D20_orig|RET|loc_14D20_orig:|PUSH32 ebx ; Port: Ersatz Skriptbefehl GOSUB
+loc_14DA0,1,call bs_hook_14DA0|cmp byte [bs_hook_skip], 0|je loc_14DA0_orig|RET|loc_14DA0_orig:|PUSH32 edx ; Port: Ersatz Skriptbefehl GOTO
+loc_15720,1,call bs_hook_15720|cmp byte [bs_hook_skip], 0|je loc_15720_orig|RET|loc_15720_orig:|PUSH32 ebx ; Port: Ersatz Skriptbefehl NEXT
+loc_16E50,1,call bs_hook_16E50|cmp byte [bs_hook_skip], 0|je loc_16E50_orig|RET|loc_16E50_orig:|PUSH32 ebx ; Port: Ersatz Skriptbefehl SET_VAR
+loc_16EF0,1,call bs_hook_16EF0|cmp byte [bs_hook_skip], 0|je loc_16EF0_orig|RET|loc_16EF0_orig:|PUSH32 edx ; Port: Ersatz Skriptbefehl SET_POINT
+loc_16F20,1,call bs_hook_16F20|cmp byte [bs_hook_skip], 0|je loc_16F20_orig|RET|loc_16F20_orig:|PUSH32 edx ; Port: Ersatz Skriptbefehl SET_POINT2
+loc_17C10,1,call bs_hook_17C10|cmp byte [bs_hook_skip], 0|je loc_17C10_orig|RET|loc_17C10_orig:|PUSH32 ebx ; Port: Ersatz Skriptbefehl COPY_VAR
+loc_17CA0,1,call bs_hook_17CA0|cmp byte [bs_hook_skip], 0|je loc_17CA0_orig|RET|loc_17CA0_orig:|PUSH32 ebx ; Port: Ersatz Skriptbefehl IF_VAR_GT
+loc_17D00,1,call bs_hook_17D00|cmp byte [bs_hook_skip], 0|je loc_17D00_orig|RET|loc_17D00_orig:|PUSH32 ebx ; Port: Ersatz Skriptbefehl BREAK
+loc_17D50,1,call bs_hook_17D50|cmp byte [bs_hook_skip], 0|je loc_17D50_orig|RET|loc_17D50_orig:|PUSH32 ebx ; Port: Ersatz Skriptbefehl IF_VAR_LT
+loc_186C0,1,call bs_hook_186C0|cmp byte [bs_hook_skip], 0|je loc_186C0_orig|RET|loc_186C0_orig:|PUSH32 edx ; Port: Ersatz Skriptbefehl GET_POINT

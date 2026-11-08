@@ -18,7 +18,7 @@ void bs_call_guest_regs(uint32_t *esp_slot, uint32_t address, bs::ersatz::Regs *
 extern bs::ersatz::Regs bs_call_guest_result;  // Register nach dem Aufruf (bridge.asm)
 extern uint32_t bs_timer_pending;
 void bs_run_timer();
-extern uint8_t bs_orig_13170[], bs_orig_1DF30[], bs_orig_28EE0[], bs_orig_27710[], bs_orig_27AA0[], bs_orig_284A0[], bs_orig_27310[], bs_orig_26660[], bs_orig_202E0[], bs_orig_224C0[], bs_orig_22820[], bs_orig_23A40[], bs_orig_23CF0[], bs_orig_27540[], bs_orig_269F0[], bs_orig_21C30[];
+extern uint8_t bs_orig_13170[], bs_orig_1DF30[], bs_orig_28EE0[], bs_orig_27710[], bs_orig_27AA0[], bs_orig_284A0[], bs_orig_27310[], bs_orig_26660[], bs_orig_202E0[], bs_orig_224C0[], bs_orig_22820[], bs_orig_23A40[], bs_orig_23CF0[], bs_orig_27540[], bs_orig_269F0[], bs_orig_21C30[], bs_orig_136E0[], bs_orig_13720[], bs_orig_13840[], bs_orig_14BD0[], bs_orig_14C50[], bs_orig_14C80[], bs_orig_14D20[], bs_orig_14DA0[], bs_orig_15720[], bs_orig_16E50[], bs_orig_16EF0[], bs_orig_16F20[], bs_orig_17C10[], bs_orig_17CA0[], bs_orig_17D00[], bs_orig_17D50[], bs_orig_186C0[];
 }
 
 namespace bs::ersatz {
@@ -43,6 +43,7 @@ struct Entry {
     uint32_t stack_args = 0;   // Anzahl Stack-Argumente (der Aufgerufene räumt sie ab)
     void (*dynamic)(const Regs &, std::vector<Range> &) = nullptr;  // weitere Speicherwirkung
     void (*host)(const Regs &, uint8_t *&, size_t &) = nullptr;     // Host-Speicher (Bildspeicher)
+    bool (*covers)(uint32_t) = nullptr;  // false: diesen Fall übernimmt das Original (ohne Vergleich)
     uint64_t calls = 0, diffs = 0;
 };
 
@@ -116,6 +117,14 @@ void brightness_out(const Regs &r, std::vector<Range> &out) {
     if (n) out.push_back({r.ebx, n});
 }
 
+// Skriptbefehle: Prozessdatensatz und genannte Variablen (script.cpp)
+template <uint32_t Id>
+void script_out(const Regs &, std::vector<Range> &out) {
+    std::vector<std::pair<uint32_t, uint32_t>> v;
+    script_ranges(Id, v);
+    for (auto [a, n] : v) out.push_back({a, n});
+}
+
 std::vector<Entry> &table() {
     static std::vector<Entry> t = {
         // 0x13170: Aufrufer (0x13760, 0x137D0, 0x17240) lesen nur kHitKind/kHitId, nicht EAX/EDX [B]
@@ -137,6 +146,25 @@ std::vector<Entry> &table() {
         {0x23CF0, "Palette in DAC", palette_upload, bs_orig_23CF0, {}, true},
         // 0x269F0: Aufrufer (0x2403B, 0x268BC, 0x2690A, 0x26974) lesen danach nur ECX [B]. Die Bank
         // bleibt beim Ersatz unverändert, [0xABC78] deshalb nicht vergleichen.
+        // Skriptbefehle (script.cpp): beide Aufrufstellen (0x13026, 0x1305A) laden EAX danach neu,
+        // die Handler sichern die übrigen Register [B]. VM-Zustand 0xA6830–0xA686B und Blendstufe.
+        {0x136E0, "ADD_VAR", op_add_var, bs_orig_136E0, {{0xA6830, 0x3C}, {0xABC52, 1}}, false, 0, script_out<0x136E0>, nullptr, script_covers},
+        {0x13720, "MOVE_POINT", op_move_point, bs_orig_13720, {{0xA6830, 0x3C}, {0xABC52, 1}}, false, 0, script_out<0x13720>, nullptr, script_covers},
+        {0x13840, "IF_VAR_EQ", op_if_var_eq, bs_orig_13840, {{0xA6830, 0x3C}, {0xABC52, 1}}, false, 0, script_out<0x13840>, nullptr, script_covers},
+        {0x14BD0, "RETURN", op_return, bs_orig_14BD0, {{0xA6830, 0x3C}, {0xABC52, 1}}, false, 0, script_out<0x14BD0>, nullptr, script_covers},
+        {0x14C50, "SET_FADE_LEVEL", op_set_fade_level, bs_orig_14C50, {{0xA6830, 0x3C}, {0xABC52, 1}}, false, 0, script_out<0x14C50>, nullptr, script_covers},
+        {0x14C80, "FOR", op_for, bs_orig_14C80, {{0xA6830, 0x3C}, {0xABC52, 1}}, false, 0, script_out<0x14C80>, nullptr, script_covers},
+        {0x14D20, "GOSUB", op_gosub, bs_orig_14D20, {{0xA6830, 0x3C}, {0xABC52, 1}}, false, 0, script_out<0x14D20>, nullptr, script_covers},
+        {0x14DA0, "GOTO", op_goto, bs_orig_14DA0, {{0xA6830, 0x3C}, {0xABC52, 1}}, false, 0, script_out<0x14DA0>, nullptr, script_covers},
+        {0x15720, "NEXT", op_next, bs_orig_15720, {{0xA6830, 0x3C}, {0xABC52, 1}}, false, 0, script_out<0x15720>, nullptr, script_covers},
+        {0x16E50, "SET_VAR", op_set_var, bs_orig_16E50, {{0xA6830, 0x3C}, {0xABC52, 1}}, false, 0, script_out<0x16E50>, nullptr, script_covers},
+        {0x16EF0, "SET_POINT", op_set_point, bs_orig_16EF0, {{0xA6830, 0x3C}, {0xABC52, 1}}, false, 0, script_out<0x16EF0>, nullptr, script_covers},
+        {0x16F20, "SET_POINT2", op_set_point, bs_orig_16F20, {{0xA6830, 0x3C}, {0xABC52, 1}}, false, 0, script_out<0x16F20>, nullptr, script_covers},
+        {0x17C10, "COPY_VAR", op_copy_var, bs_orig_17C10, {{0xA6830, 0x3C}, {0xABC52, 1}}, false, 0, script_out<0x17C10>, nullptr, script_covers},
+        {0x17CA0, "IF_VAR_GT", op_if_var_gt, bs_orig_17CA0, {{0xA6830, 0x3C}, {0xABC52, 1}}, false, 0, script_out<0x17CA0>, nullptr, script_covers},
+        {0x17D00, "BREAK", op_break, bs_orig_17D00, {{0xA6830, 0x3C}, {0xABC52, 1}}, false, 0, script_out<0x17D00>, nullptr, script_covers},
+        {0x17D50, "IF_VAR_LT", op_if_var_lt, bs_orig_17D50, {{0xA6830, 0x3C}, {0xABC52, 1}}, false, 0, script_out<0x17D50>, nullptr, script_covers},
+        {0x186C0, "GET_POINT", op_get_point, bs_orig_186C0, {{0xA6830, 0x3C}, {0xABC52, 1}}, false, 0, script_out<0x186C0>, nullptr, script_covers},
         // 0x21C30: einziger Aufrufer 0x21B20 sichert alle Register selbst [B]
         {0x21C30, "Füllen", screen_fill, bs_orig_21C30, {}, false, 1, nullptr, screen_fill_range},
         {0x269F0, "Bildschirmausgabe", screen_output, bs_orig_269F0, {}, false, 0, nullptr, screen_output_range},
@@ -350,7 +378,7 @@ extern "C" uint32_t bs_hook_dispatch(uint32_t id, bs::ersatz::Regs *r) {
     if (selftest && !screen_done && !g_in_original) screen_done = run_screen_selftest();
     for (Entry &e : table()) {
         if (e.id != id) continue;
-        if (disabled(id)) return 0;
+        if (disabled(id) || (e.covers && !e.covers(id))) return 0;
         if (m == Mode::Check) check(e, *r);
         else e.impl(*r);
         return 1;

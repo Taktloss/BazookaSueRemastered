@@ -75,6 +75,23 @@ global bs_hook_23CF0
 global bs_hook_27540
 global bs_hook_269F0
 global bs_hook_21C30
+global bs_hook_136E0
+global bs_hook_13720
+global bs_hook_13840
+global bs_hook_14BD0
+global bs_hook_14C50
+global bs_hook_14C80
+global bs_hook_14D20
+global bs_hook_14DA0
+global bs_hook_15720
+global bs_hook_16E50
+global bs_hook_16EF0
+global bs_hook_16F20
+global bs_hook_17C10
+global bs_hook_17CA0
+global bs_hook_17D00
+global bs_hook_17D50
+global bs_hook_186C0
 global SR_fpu_emulator_install
 
 %ifidn __OUTPUT_FORMAT__, elf64
@@ -287,6 +304,23 @@ HOOK bs_hook_23CF0, 0x23CF0
 HOOK bs_hook_27540, 0x27540
 HOOK bs_hook_269F0, 0x269F0
 HOOK bs_hook_21C30, 0x21C30
+HOOK bs_hook_136E0, 0x136E0
+HOOK bs_hook_13720, 0x13720
+HOOK bs_hook_13840, 0x13840
+HOOK bs_hook_14BD0, 0x14BD0
+HOOK bs_hook_14C50, 0x14C50
+HOOK bs_hook_14C80, 0x14C80
+HOOK bs_hook_14D20, 0x14D20
+HOOK bs_hook_14DA0, 0x14DA0
+HOOK bs_hook_15720, 0x15720
+HOOK bs_hook_16E50, 0x16E50
+HOOK bs_hook_16EF0, 0x16EF0
+HOOK bs_hook_16F20, 0x16F20
+HOOK bs_hook_17C10, 0x17C10
+HOOK bs_hook_17CA0, 0x17CA0
+HOOK bs_hook_17D00, 0x17D00
+HOOK bs_hook_17D50, 0x17D50
+HOOK bs_hook_186C0, 0x186C0
 
 ; Lage: [rsp] = id, [rsp+8] = Rücksprung. Rahmen: 112 Byte (32 Schattenbereich, Regs ab +32).
 align 16

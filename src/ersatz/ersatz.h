@@ -9,6 +9,7 @@
 #pragma once
 
 #include <cstdint>
+#include <utility>
 #include <vector>
 
 namespace bs::ersatz {
@@ -78,6 +79,25 @@ void screen_output(Regs &r);
 void screen_output_range(const Regs &r, uint8_t *&start, size_t &size);
 // Rechteck füllen (0x21C30, screen.cpp)
 void screen_fill(Regs &r);
+// Einfache Skriptbefehle (script.cpp)
+void op_add_var(Regs &r);
+void op_break(Regs &r);
+void op_copy_var(Regs &r);
+void op_for(Regs &r);
+void op_get_point(Regs &r);
+void op_gosub(Regs &r);
+void op_goto(Regs &r);
+void op_if_var_eq(Regs &r);
+void op_if_var_gt(Regs &r);
+void op_if_var_lt(Regs &r);
+void op_move_point(Regs &r);
+void op_next(Regs &r);
+void op_return(Regs &r);
+void op_set_fade_level(Regs &r);
+void op_set_point(Regs &r);
+void op_set_var(Regs &r);
+bool script_covers(uint32_t id);
+void script_ranges(uint32_t id, std::vector<std::pair<uint32_t, uint32_t>> &out);
 void screen_fill_range(const Regs &r, uint8_t *&start, size_t &size);
 
 }  // namespace bs::ersatz

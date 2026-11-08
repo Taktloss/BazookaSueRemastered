@@ -12,6 +12,7 @@
 #include "runtime/memory.h"
 
 namespace bs::ersatz {
+void run_script_selftest();
 namespace {
 
 constexpr uint32_t kTarget = 0x868BC, kDirtyList = 0x868C0;
@@ -292,6 +293,7 @@ void run_selftest() {
     }
     mem::free_block(src), mem::free_block(dst);
     log::info("Selbsttest Palette: %d Fälle, %d Abweichungen", cases, bad);
+    run_script_selftest();
 }
 
 // Textausgabe mit den beiden Schriften der Engine (0x867E0 Systemschrift, 0xA102C) [B: Aufrufer
@@ -344,6 +346,69 @@ bool run_text_selftest() {
     mem::free_block(buf);
     log::info("Selbsttest Text: %d Fälle, %d Abweichungen", cases, bad);
     return true;
+}
+
+// Einfache Skriptbefehle (script.cpp) mit erzeugtem Bytecode, eigenem Prozessdatensatz und eigenen
+// Variablen. Der VM-Zustand wird danach wiederhergestellt. Fälle, die das Original übernimmt
+// (script_covers), werden nur gezählt.
+void run_script_selftest() {
+    std::mt19937 rng(1996);
+    auto rnd = [&](int lo, int hi) { return std::uniform_int_distribution<int>(lo, hi)(rng); };
+    auto any = [&] { return uint32_t(rng()); };
+    static constexpr uint32_t kOps[][2] = {
+        {0x02, 0x136E0}, {0x03, 0x13720}, {0x06, 0x13840}, {0x0A, 0x14BD0}, {0x0B, 0x14C50}, {0x0C, 0x14C80},
+        {0x0D, 0x14D20}, {0x0E, 0x14DA0}, {0x18, 0x15720}, {0x29, 0x16E50}, {0x2B, 0x16EF0}, {0x2C, 0x16F20},
+        {0x33, 0x17C10}, {0x34, 0x17CA0}, {0x35, 0x17D00}, {0x36, 0x17D50}, {0x3B, 0x186C0}};
+    constexpr int kNumVars = 64;
+    uint8_t saved_vm[0x3C];
+    std::memcpy(saved_vm, &mem::obj3<uint8_t>(0xA6830), sizeof saved_vm);
+    const uint8_t saved_fade = mem::obj3<uint8_t>(0xABC52);
+    const uint32_t proc = mem::alloc_block(0x128), vars = mem::alloc_block(4 * kNumVars), code = mem::alloc_block(64);
+    int cases = 0, bad = 0, skipped = 0;
+    for (int n = 0; n < 6000; ++n) {
+        const auto &op = kOps[size_t(n) % std::size(kOps)];
+        auto *pp = static_cast<uint32_t *>(mem::ptr(proc));
+        for (int i = 0; i < 0x128 / 4; ++i) pp[i] = any();
+        pp[0x20 / 4] = uint32_t(rnd(0, 3) ? rnd(0, 19) : rnd(0, 1) ? 0 : 20);  // GOSUB-Tiefe
+        pp[0x74 / 4] = uint32_t(rnd(0, 3) ? rnd(0, 19) : rnd(0, 1) ? 0 : 20);  // FOR-Tiefe
+        auto *pv = static_cast<int32_t *>(mem::ptr(vars));
+        for (int i = 0; i < kNumVars; ++i) pv[i] = rnd(0, 1) ? rnd(-5, 5) : int32_t(any());
+        // Operanden: Variablennummern klein halten, Werte oft nah an den Variablen (Gleichheit, Grenzen)
+        auto *pc = static_cast<uint8_t *>(mem::ptr(code));
+        for (int i = 0; i < 64; ++i) pc[i] = uint8_t(any());
+        pc[0] = uint8_t(op[0]);
+        auto put16 = [&](int off, uint16_t v) { std::memcpy(pc + off, &v, 2); };
+        auto put32 = [&](int off, int32_t v) { std::memcpy(pc + off, &v, 4); };
+        const uint16_t v1 = uint16_t(rnd(0, kNumVars - 1)), v2 = uint16_t(rnd(0, kNumVars - 1));
+        const int32_t near = pv[v1] + rnd(-1, 1);
+        switch (op[0]) {
+            case 0x02: case 0x06: case 0x34: case 0x36: put16(1, v1), put32(3, rnd(0, 1) ? near : int32_t(any())); break;
+            case 0x0B: put16(1, v1); break;
+            case 0x0C: put32(1, rnd(0, 1) ? rnd(0, 3) : int32_t(any())); break;
+            case 0x29: put16(5, v1); break;
+            case 0x33: case 0x3B: put16(1, v1), put16(3, v2); break;
+            default: break;
+        }
+        // VM-Zustand
+        mem::obj3<uint32_t>(0xA6830) = any(), mem::obj3<uint32_t>(0xA6834) = any();
+        mem::obj3<uint32_t>(0xA683C) = any();
+        mem::obj3<uint32_t>(0xA6840) = uint32_t(rnd(0, 3) ? rnd(0, 3) : int32_t(any()));
+        mem::obj3<uint32_t>(0xA6844) = vars;
+        mem::obj3<uint32_t>(0xA6848) = code + 1;
+        mem::obj3<uint32_t>(0xA6860) = any();
+        mem::obj3<uint32_t>(0xA6868) = proc;
+        if (!script_covers(op[1])) {
+            ++skipped;
+            continue;
+        }
+        ++cases;
+        if (!check_call(op[1], Regs{any(), any(), any(), any(), any(), any(), any()}, {})) ++bad;
+    }
+    mem::free_block(code), mem::free_block(vars), mem::free_block(proc);
+    std::memcpy(&mem::obj3<uint8_t>(0xA6830), saved_vm, sizeof saved_vm);
+    mem::obj3<uint8_t>(0xABC52) = saved_fade;
+    log::info("Selbsttest Skriptbefehle: %d Fälle, %d Abweichungen (%d Fehlerfälle dem Original überlassen)", cases, bad,
+              skipped);
 }
 
 // Bildschirmausgabe (0x269F0) und Füllen (0x21C30) auf den echten Bildspeicher. Erst möglich, wenn

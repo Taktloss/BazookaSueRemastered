@@ -86,6 +86,7 @@ add_executable(bazookasue
     src/ersatz/text.cpp
     src/ersatz/palette.cpp
     src/ersatz/screen.cpp
+    src/ersatz/script.cpp
     src/ersatz/selftest.cpp
     src/launcher/archive.cpp
     src/launcher/archive_view.cpp
