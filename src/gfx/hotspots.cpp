@@ -17,9 +17,43 @@ constexpr uint32_t kMaskRows = 0xA237C;                      // Format 1: Zeilen
 constexpr uint32_t kListHead = 0x86830;                      // Zeiger auf das erste Objekt
 constexpr uint32_t kListEnd = 0x86874;                       // Endmarke der Objektliste
 constexpr uint32_t kObjects = 0xA7310;                       // Eintrag 0 = Mauszeiger
+constexpr uint32_t kScript = 0xA6860, kScriptSize = 0x9271C;  // geladenes Skript, Länge in Byte
 constexpr int kFieldTop = 60, kFieldH = 360;                 // Spielfeld auf dem Bildschirm
 
+template <class T>
+T rd(uint32_t linear) {
+    return *static_cast<const T *>(mem::ptr(linear));
+}
+
 Mode g_mode = Mode::Off;
+
+// Nummern, die das Skript abfragt: Befehl 4 (Bereich) und 5 (Objekt), Aufbau
+// [Befehl][Nummer][Sprungziel dword, relativ zum Skriptanfang] (Handler 0x13760/0x137D0) [B].
+struct Asked {
+    uint32_t base = 0, size = 0;
+    bool region[256] = {}, object[256] = {};
+} g_asked;
+
+void scan_script() {
+    const uint32_t base = mem::obj3<uint32_t>(kScript), size = mem::obj3<uint32_t>(kScriptSize);
+    if (base == g_asked.base && size == g_asked.size) return;
+    g_asked = {};
+    g_asked.base = base;
+    g_asked.size = size;
+    if (base == 0 || size < 6 || size > (16u << 20)) return;
+    int nr = 0, no = 0;
+    for (uint32_t i = 0; i + 6 <= size; ++i) {
+        const uint8_t op = rd<uint8_t>(base + i);
+        if (op != 4 && op != 5) continue;
+        if (rd<uint32_t>(base + i + 2) >= size) continue;  // Sprungziel muss im Skript liegen
+        const uint8_t id = rd<uint8_t>(base + i + 1);
+        bool &f = op == 4 ? g_asked.region[id] : g_asked.object[id];
+        if (!f) f = true, ++(op == 4 ? nr : no);
+    }
+    for (int v = 0; v < 256; ++v)
+        if (g_asked.region[v]) log::trace(log::Channel::Int, "Hotspots: Skript fragt Bereich %d ab", v);
+    log::info("Hotspots: Skript %u Byte, %d Bereichs- und %d Objektnummern abgefragt", size, nr, no);
+}
 std::vector<uint8_t> g_hit;  // Deckmaske des gerade gezeichneten Objekts
 
 // Dekodierte Maske, neu bei Raumwechsel (anderer Zeiger oder andere Größe).
@@ -30,11 +64,6 @@ struct Mask {
     uint8_t walk = 0;  // Nummer mit den meisten Pixeln
     uint8_t at(int x, int y) const { return x < 0 || y < 0 || x >= w || y >= h ? 0 : px[size_t(y) * w + x]; }
 } g_mask;
-
-template <class T>
-T rd(uint32_t linear) {
-    return *static_cast<const T *>(mem::ptr(linear));
-}
 
 bool load_mask() {
     const uint32_t p = mem::obj3<uint32_t>(kMaskPtr);
@@ -138,6 +167,7 @@ void set_mode(Mode m) { g_mode = m; }
 void draw(uint32_t *px, int w, int h) {
     if (g_mode == Mode::Off || w != 640 || h < kFieldTop + kFieldH) return;
     if (!load_mask()) return;
+    scan_script();
     const int sx = mem::obj3<int32_t>(kScrollX), sy = mem::obj3<int32_t>(kScrollY);
 
     // Bereiche der Mausmaske: Ränder jeder Nummer einfärben. Die Lauffläche (größter Bereich) bleibt
@@ -146,7 +176,7 @@ void draw(uint32_t *px, int w, int h) {
         for (int x = 0; x < w; ++x) {
             const int wx = x + sx, wy = y + sy;
             const uint8_t v = g_mask.at(wx, wy);
-            if (v == 0 || v == g_mask.walk) continue;
+            if (v == 0 || v == g_mask.walk || !g_asked.region[v]) continue;
             uint32_t &d = px[size_t(y + kFieldTop) * w + x];
             const uint32_t c = region_color(v);
             if (g_mask.at(wx - 1, wy) != v || g_mask.at(wx + 1, wy) != v || g_mask.at(wx, wy - 1) != v ||
@@ -162,7 +192,7 @@ void draw(uint32_t *px, int w, int h) {
     const uint32_t end = mem::obj3_lin(kListEnd), cursor = mem::obj3_lin(kObjects);
     uint32_t p = mem::obj3<uint32_t>(kListHead);
     for (int guard = 0; p != 0 && p != end && guard < 1024; ++guard, p = rd<uint32_t>(p + 4)) {
-        if (p == cursor) continue;
+        if (p == cursor || !g_asked.object[rd<uint16_t>(p + 0x40) & 0xFF]) continue;
         const int ox = rd<int32_t>(p + 0x0E), oy = rd<int32_t>(p + 0x12);
         const int ow = rd<int32_t>(p + 0x26), oh = rd<int32_t>(p + 0x2A);
         if (ow <= 0 || oh <= 0 || ow > 2048 || oh > 1024) continue;

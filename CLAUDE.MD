@@ -60,8 +60,9 @@ Lies zuerst PLAN.md (Datei heißt `PLAN.MD`), dort stehen Ziel, Phasen und Arbei
   spielt das Intro mit den Intro-Daten vollständig ab **[B]**; ob sich die Intro-EXE anders verhält, ist offen **[V]**. Sie ist ein älterer
   Beta-Build derselben Engine (Text „Testen der BETA Version“, ohne Inventar); für das Intro unnötig.
 - **Hotspot-Anzeige auf F12** (2026-11-08, docs/hotspots.md): Stufen alles/Objekte/Bereiche/aus,
-  Objekte pixelgenau umrissen (Treffertest nachgebaut), Lauffläche ausgeblendet;
-  Lage geprüft (Lauffläche, Rathaustür). Stufe 2 (nur echte Ziele per Raumskript) offen.
+  Objekte pixelgenau umrissen (Treffertest nachgebaut), Lauffläche ausgeblendet, nur vom Skript
+  abgefragte Nummern (Befehl 4/5, Stufe 2 erledigt);
+  Lage geprüft (Lauffläche, Rathaustür).
 - **Hotspot-Daten [B]:** Objektliste ab [0x86830] (Einträge 0x46 Byte
   in 0xA7310, x +0x0E, y +0x12, w +0x26, h +0x2A, Priorität +0x36), Mausmaske des Raums [0xA6F60]
   (Breite 0xABA26, Höhe 0xABA24, Format 0xABC5C), Scroll 0xABCA8/0xABCA0, Treffertest 0x13170.

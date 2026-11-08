@@ -8,7 +8,7 @@ Bildschirmfotos. Im Testskript: `key F12`.
 - **Bereiche der Mausmaske:** halb durchsichtig eingefärbt, Rand in voller Farbe; jede Bereichsnummer
   hat eine eigene Farbe. Der größte Bereich gilt als Lauffläche und bleibt frei (Hauptplatz: 128 mit
   70 527 Pixeln) [V].
-- **Objekte** (Figuren, Gegenstände, aber auch Dekoration): gelber Umriss genau dort, wo der
+- **Objekte** (Figuren, Gegenstände): gelber Umriss genau dort, wo der
   Treffertest des Originals greift. Nachgebaut aus 0x13170: Bildformate 0x100–0x400 zeilenweise
   gepackt (Anfang, Länge, Versatz je Zeile), sonst roh; Bit 0 von Bild+4 = gespiegelt; Bit 0x40 von
   Objekt+0x0D = ganzes Rechteck [B].
@@ -28,9 +28,22 @@ Bildschirmfotos. Im Testskript: `key F12`.
 Bildschirm = Welt − Scroll, Spielfeld ab Zeile 60. Zeiger im Engine-Speicher sind lineare Adressen
 des Ports (`mem::ptr`).
 
+## Nur echte Ziele (Stufe 2)
+
+Angezeigt werden nur Nummern, die das geladene Skript abfragt:
+- Befehl 4 fragt den Bereich unter dem Klick ab, Befehl 5 das Objekt. Aufbau:
+  `[Befehl][Nummer][Sprungziel dword relativ zum Skriptanfang]` (Handler 0x13760/0x137D0) **[B]**.
+- Skript ab [0xA6860], Länge [0x9271C] (geladen in 0x1E000ff.) **[B]**. Die Anzeige durchsucht es
+  nach diesem Muster; das Sprungziel muss im Skript liegen. Neue Suche, sobald Adresse oder Länge
+  sich ändern.
+- Fehltreffer sind möglich (Bytefolge zufällig passend), stören aber nur, wenn die Nummer im Raum
+  vorkommt. Auf dem Hauptplatz (Skript 79 002 Byte) bleiben 17 Bereichs- und 39 Objektnummern; von
+  den Bereichen im Raum fallen 160, 170 und 190 weg.
+- Gegenprobe 2026-11-08: Rechtsklick auf Bereich 160/170 (Friseurladen) → keine Aktion, normaler
+  Zeiger; Bereich 180 (Rathaustür, abgefragt) → Ausgangspfeil **[B]**. Laternen, Poller, Baum und
+  Subway-Schild verschwinden aus der Anzeige.
+
 ## Grenzen
 
-- Ob ein Ziel wirklich reagiert, steht nur im Raumskript (Opcode 4 fragt Bereichsnummern ab,
-  Opcode 5 Objekt-IDs). Die Anzeige markiert daher auch Dekoration **[V]**.
-- Mögliche Stufe 2: das Raumskript nach Opcode 4/5 durchsuchen und nur abgefragte Nummern zeigen.
-  Offen ist, wo das Skript eines Raums beginnt und endet (Basis [0xA6860], PC [0xA6848]).
+- Befehl 4/5 sind die Abfragen per Klick. Fragt ein Raum Ziele auf anderem Weg ab (andere Befehle),
+  fehlen diese in der Anzeige **[V]**. Bisher nicht beobachtet.
