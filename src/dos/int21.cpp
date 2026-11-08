@@ -14,6 +14,7 @@
 
 #include "dos/dos.h"
 #include "dos/vfs.h"
+#include "input/keyboard.h"
 #include "platform/log.h"
 #include "runtime/game_state.h"
 #include "runtime/interrupts.h"
@@ -40,6 +41,23 @@ struct File {
     std::string dos_path;
 };
 std::array<File, kMaxHandles> g_files;
+
+uint8_t g_pending_ext = 0;  // Scancode einer erweiterten Taste, deren 0 schon geliefert ist
+
+uint8_t dos_getch() {
+    if (g_pending_ext) {
+        const uint8_t sc = g_pending_ext;
+        g_pending_ext = 0;
+        return sc;
+    }
+    const uint16_t k = input::read_key();
+    const uint8_t ch = uint8_t(k), sc = uint8_t(k >> 8);
+    if (ch == 0 || ch == 0xE0) {
+        g_pending_ext = sc;
+        return 0;
+    }
+    return ch;
+}
 
 void fail(CpuRegs &r, uint16_t code) {
     r.eax.w.x = code;
@@ -239,8 +257,26 @@ void int21(CpuRegs &r) {
             r.edx.b.l = uint8_t(cs);
             return;
         }
-        case 0x0B:  // Tastaturstatus: vorerst nie eine Taste
-            r.eax.b.l = 0;
+        // Tastatur über DOS (getch/kbhit der Runtime; die Namenseingabe beim Speichern nutzt
+        // 0Bh und dann 07h/08h [B] Lauf vom 2026-11-08). Erweiterte Tasten liefern wie bei DOS erst
+        // 0 und beim nächsten Aufruf den Scancode.
+        case 0x0B: {  // Taste vorhanden? AL = FFh ja, 00h nein
+            uint16_t k;
+            r.eax.b.l = (g_pending_ext || input::peek_key(&k)) ? 0xFF : 0x00;
+            return;
+        }
+        case 0x01:  // Zeichen lesen mit Echo (Echo entfällt, es gibt keine Textkonsole)
+        case 0x07:  // ohne Echo, ohne Strg+C-Prüfung
+        case 0x08:  // ohne Echo
+            r.eax.b.l = dos_getch();
+            return;
+        case 0x06:  // direkte Konsolen-E/A: DL = FFh Eingabe ohne Warten (ZF = 1: keine Taste)
+            if (r.edx.b.l == 0xFF) {
+                uint16_t k;
+                const bool have = g_pending_ext || input::peek_key(&k);
+                r.set_zero(!have);
+                r.eax.b.l = have ? dos_getch() : 0;
+            }
             return;
         case 0x25:  // Vektor setzen: AL = Nummer, DS:EDX = Handler
             interrupts::set_pm_vector(r.eax.b.l, r.edx.e);

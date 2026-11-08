@@ -27,6 +27,11 @@ Satz 1 nach der Lage der Taste, AL = Zeichen in CP437 nach der Tastaturbelegung 
 ergeben die BIOS-Sondercodes, F1–F10 54h/5Eh/68h + n mit Shift/Strg/Alt. Der Puffer fasst 15 Tasten wie
 der des BIOS. AH=00h wartet und hält dabei das Fenster bedienbar.
 
+Texteingabe (Name des Spielstands) liest dagegen über DOS: `int 21h/0Bh` (Taste da?) und 07h/08h
+(`getch`) **[B]** (Lauf vom 2026-11-08). Diese Funktionen nutzen denselben Puffer, erweiterte Tasten
+kommen wie bei DOS als 0 und danach als Scancode. Getestet: Spielstand speichern (Name eintippen, Enter)
+schreibt `SAVE00.SAV`, und das Laden läuft ohne Fehler.
+
 Port-eigene Taste: **Alt+Enter** schaltet das Vollbild um und geht nicht an das Spiel.
 
 ## 2. Maus **[B]**
