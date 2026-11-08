@@ -26,6 +26,10 @@ void call_guest(uint32_t orig_addr, Regs &r, const std::vector<uint32_t> &stack 
 // true, während im Prüfmodus der Ersatz nach dem Original läuft: Aufrufe mit Nebenwirkung, die das
 // Original schon gemacht hat (z. B. 0x26660), dann auslassen.
 bool checking();
+// Anstehende Timer-Interrupts ausführen, wie es das Rekompilat bei Rücksprüngen und Aufrufen tut
+// (SR_CheckTimer). Ersatzfunktionen rufen das in ihren Schleifen auf, damit Animationen im selben
+// Takt weiterlaufen wie mit dem Original.
+void poll_timer();
 
 // Selbsttest (BS_ERSATZ=selbsttest): ruft Original und Ersatz mit den Registern r und den
 // Stack-Argumenten auf und vergleicht; true bei Gleichheit.
@@ -43,6 +47,12 @@ void mask_row_value(Regs &r);
 // Sprite in den Bildpuffer kopieren, deckend (0x27710) bzw. mit Farbe 0 durchsichtig (0x27AA0).
 void blit_opaque(Regs &r);
 void blit_transparent(Regs &r);
+// Rechteck aus dem Zielpuffer in ein Bild kopieren (0x284A0).
+void copy_rect(Regs &r);
+// Weltausschnitt mit allen Objekten in ein Bild zusammensetzen (0x27310).
+void compose(Regs &r);
+// Geänderten Bereich neu zusammensetzen und auf den Bildschirm bringen (0x26660).
+void update_rect(Regs &r);
 // CRC-32 ohne Vor- und Nachbearbeitung (Original 0x28EE0).
 void crc32(Regs &r);
 

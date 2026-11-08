@@ -32,6 +32,9 @@ Im Prüfmodus läuft das Original ohne innere Ersatzhaken (z. B. 0x1DF30 innerha
 | 0x1DF30 | `mask_row_value` | Wert an x in einer RLE-Zeile der Mausmaske (Format 1) | alle Register |
 | 0x27710 | `blit_opaque` | Sprite deckend in den Bildpuffer [0x868BC] (Formate 0–4, Spiegelung, Beschnitt links), meldet das Rechteck an 0x26660 | Zeilen des Zielpuffers; Register nicht (Aufrufer 0x27310/0x27540 laden neu) **[B]** |
 | 0x27AA0 | `blit_transparent` | wie oben, Farbe 0 durchsichtig, außer in Zeilen ohne Löcher-Bit | wie oben |
+| 0x284A0 | `copy_rect` | Rechteck aus dem Zielpuffer in ein Bild kopieren | Zielbild bis zur letzten Zeile |
+| 0x27310 | `compose` | Weltausschnitt zusammensetzen: Hintergrund (0x284A0), dann Zeichenliste [0x86874] (über +0 verkettet, Endmarke 0x8682C) von hinten nach vorn; Spiegelbits des Objekts (+8) werden kurz ins Sprite übernommen; sichtbar wenn (+0x0C & 0xF) = 1; Quellversatz +0x16/+0x1A | Bildpuffer (Stack-Argument) |
+| 0x26660 | `update_rect` | geänderten Bereich auf den Ausschnitt [0xABCA4…] beschneiden, auf 4 Pixel ausrichten, in Streifen über den Zwischenspeicher [0x868C0, 0x868C4) zusammensetzen und mit 0x269F0 (VESA, bleibt Original) ausgeben; Stack-Bit 0 = nur sammeln | Zeiger 0xABCC4 und Zwischenspeicher |
 | 0x28EE0 | `crc32` | CRC-32 (Tabelle 0x86958, Startwert 0, ohne Endinvertierung), Prüfsumme der Skripte und Spielstände | alle Register |
 
 `object_pixel` (Teil des Treffertests) nutzt auch die Hotspot-Anzeige (docs/hotspots.md).
@@ -46,8 +49,26 @@ Testlauf: Mausraster über drei Räume, Rechtsklickmenü, Raumwechsel.
   Abweichung. Im Spiel kommen nur die Formate 0x100, 0x300, 0x400 ungespiegelt vor; der Selbsttest
   deckt den Rest ab: 4000 Fälle, keine Abweichung (Linux und Wine). Gegenprobe mit falscher
   Spiegelung: 1693 Abweichungen.
+- Bildausgabe (0x26660 mit Zusammensetzen): Intro komplett 5096 Aufrufe, Testlauf 4551, unter Wine
+  3951, keine Abweichung. Gegenprobe (deckend/durchsichtig vertauscht): 3552 Abweichungen.
 - Gegenprobe: Mit absichtlich eingebauten Fehlern meldet der Prüfmodus 901 bzw. 11 798
   Abweichungen; das Orakel greift also.
+
+Innerhalb von `update_rect` ruft der Ersatz `compose`, `copy_rect` und die Kopierroutinen direkt
+in C++ auf; deren Zähler bleiben dann bei 0, geprüft wird über die Ausgabe von 0x26660.
+
+## Timer-Abfragen
+
+Das Rekompilat fragt bei Rücksprüngen, unbedingten Sprüngen und Aufrufen den Timer ab
+(`SR_CheckTimer`, `recomp/x64/macros.inc`). Läuft ein Tick mitten in einer Funktion, rücken
+Animationen weiter, und das ändert z. B. das Ergebnis des Treffertests. Ersatzfunktionen rufen
+deshalb `poll_timer()` an den entsprechenden Stellen auf; beim Treffertest exakt an denselben
+Stellen wie das Original. Ergebnis **[B]**: Bildschirmfotos mit Ersatz und ohne sind byte-gleich,
+wo das Original selbst reproduzierbar ist (beim Laufen ist es das wegen der Echtzeit nicht: zwei
+Läufe ohne Ersatz unterscheiden sich dort auch). Ohne die Abfragen im Treffertest wich eine
+Animationsphase ab.
+
+`BS_ERSATZ_OHNE=26660,13170` schaltet einzelne Ersatzfunktionen ab (Fehlersuche).
 
 ## Funktionen mit Stack-Argumenten
 

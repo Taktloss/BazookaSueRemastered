@@ -86,16 +86,33 @@ void hit_test(Regs &r) {
     uint16_t &kind = mem::obj3<uint16_t>(kHitKind), &id = mem::obj3<uint16_t>(kHitId);
 
     // 1. Objekte in Listenreihenfolge (vorderstes zuerst); der Mauszeiger selbst zählt nicht.
+    // poll_timer() steht genau dort, wo das Rekompilat den Timer abfragt (Rücksprung, unbedingte
+    // Sprünge, Aufrufe); so laufen Animationen im selben Takt wie mit dem Original.
     const uint32_t end = mem::obj3_lin(kListEnd), cursor = mem::obj3_lin(kCursorObj);
-    for (uint32_t o = mem::obj3<uint32_t>(kListHead); o != end; o = rd<uint32_t>(o + obj::kNext)) {
+    for (uint32_t o = mem::obj3<uint32_t>(kListHead); o != end;) {
         const int32_t ox = rd<int32_t>(o + obj::kX), oy = rd<int32_t>(o + obj::kY);
         const int32_t w = rd<int32_t>(o + obj::kW), h = rd<int32_t>(o + obj::kH);
-        if (x < ox || x >= ox + w || y < oy || y >= oy + h || o == cursor) continue;
-        if (object_pixel(o, x - ox, y - oy)) {
-            kind = 1;
-            id = rd<uint16_t>(o + obj::kId);
-            break;
+        bool hit = false;
+        if (!(x < ox || x >= ox + w || y < oy || y >= oy + h || o == cursor)) {
+            if (b(o + obj::kFlags) & 0x40) {  // ganzes Rechteck zählt
+                kind = 1;
+                id = rd<uint16_t>(o + obj::kId);
+                poll_timer();
+                return;
+            }
+            const uint32_t fmt = rd<uint16_t>(rd<uint32_t>(o + obj::kSprite) + 4) & 0x0F00;
+            if (fmt > 0x400) poll_timer();
+            hit = object_pixel(o, x - ox, y - oy);
+            if (hit) {
+                if (fmt == 0x100 || fmt == 0x200) poll_timer();
+                kind = 1;
+                id = rd<uint16_t>(o + obj::kId);
+            }
         }
+        o = rd<uint32_t>(o + obj::kNext);
+        if (o == end) break;
+        poll_timer();
+        if (hit) break;
     }
     if (kind != 0) return;
 
@@ -110,6 +127,7 @@ void hit_test(Regs &r) {
             break;
         case 1: {  // zeilenweise RLE
             Regs q{mask, uint32_t(x), uint32_t(y), mem::obj3_lin(kMaskRows), 0, 0, 0};
+            poll_timer();
             mask_row_value(q);
             id = uint8_t(q.eax);
             break;
@@ -144,6 +162,7 @@ void mask_row_value(Regs &r) {
             r.eax = (p & 0xFFFFFF00u) | dl;
             return;
         }
+        poll_timer();  // Rücksprung
     }
 }
 
@@ -168,14 +187,10 @@ namespace bs::ersatz {
 namespace {
 
 constexpr uint32_t kTarget = 0x868BC;
-extern "C" uint8_t bs_orig_26660[];  // Rechteck in die Liste der geänderten Bereiche
+void update(int32_t x, int32_t y, int32_t w, int32_t h, bool defer);  // 0x26660, siehe unten
 
-void blit(Regs &r, bool transparent) {
-    const uint32_t sprite = r.eax, x = r.edx, y = r.ebx;
-    int32_t skip = int32_t(r.ecx);
-    const uint32_t row0 = stack_arg(0);
-    const int32_t W = int32_t(stack_arg(1));
-    const uint32_t H = stack_arg(2);
+void blit(uint32_t sprite, uint32_t x, uint32_t y, int32_t skip, uint32_t row0, int32_t W, uint32_t H,
+          bool transparent, const Regs &r) {
     const uint32_t buf = mem::obj3<uint32_t>(kTarget);
     const int32_t stride = rd<int16_t>(buf), sw = rd<int16_t>(sprite);
     uint32_t rowp = buf + 6 + x + uint32_t(int32_t(y) * stride);
@@ -194,7 +209,7 @@ void blit(Regs &r, bool transparent) {
     uint32_t e = sprite + 6 + row0 * kEntry[fmt];
     uint32_t raw = sprite + 6 + uint32_t(skip) + uint32_t(sw) * row0;  // nur Format 0
 
-    for (uint32_t row = 0; row < H; ++row, rowp += uint32_t(stride)) {
+    for (uint32_t row = 0; row < H; ++row, rowp += uint32_t(stride), poll_timer()) {
         int32_t n = W, len, start = 0;
         uint32_t src;
         bool holes = true;  // Zeile enthält Farbe 0 (sonst wird einfach kopiert)
@@ -262,15 +277,157 @@ void blit(Regs &r, bool transparent) {
         }
         if (fmt == 0) raw += uint32_t(done) + uint32_t(sw - W);
     }
-    if (!checking()) {
-        Regs d{x, uint32_t(W), H, y, r.esi, r.edi, r.ebp};
-        call_guest(uint32_t(reinterpret_cast<uintptr_t>(bs_orig_26660)), d, {0});
-    }
+    (void)r;
+    if (!checking()) update(int32_t(x), int32_t(y), W, int32_t(H), false);
+}
+
+void blit_regs(Regs &r, bool transparent) {
+    blit(r.eax, r.edx, r.ebx, int32_t(r.ecx), stack_arg(0), int32_t(stack_arg(1)), stack_arg(2), transparent, r);
 }
 
 }  // namespace
 
-void blit_opaque(Regs &r) { blit(r, false); }
-void blit_transparent(Regs &r) { blit(r, true); }
+void blit_opaque(Regs &r) { blit_regs(r, false); }
+void blit_transparent(Regs &r) { blit_regs(r, true); }
+
+// ---------------------------------------------------------------------------------------------
+// Bild zusammensetzen und ausgeben [B]
+//
+// Bild (Puffer): +0 s16 Breite, +2 s16 Höhe, +6 Pixel. Der Zielpuffer der Kopierroutinen steht in
+// [0x868BC] (Hintergrund des Raums in Weltkoordinaten).
+namespace {
+
+constexpr uint32_t kDrawEnabled = 0xABF02;     // u8: ≠ 0 → geänderte Bereiche sofort ausgeben
+constexpr uint32_t kDrawList = 0x86874;        // Zeichenliste (hinten → vorn), verkettet über +0
+constexpr uint32_t kDrawListEnd = 0x8682C;     // Endmarke der Zeichenliste
+constexpr uint32_t kStaging = 0x868C0, kStagingEnd = 0x868C4, kStagingCur = 0xABCC4;  // Zwischenspeicher
+constexpr uint32_t kViewX0 = 0xABCA4, kViewY0 = 0xABC98, kViewX1 = 0xABCAC, kViewY1 = 0xABC9C;
+constexpr uint32_t kDrawMode = 0xABF01, kScreenW = 0xABEF8;
+extern "C" uint8_t bs_orig_269F0[];  // Streifen auf den Bildschirm (VESA, Bankumschaltung)
+
+uint32_t addr(const uint8_t *label) { return uint32_t(reinterpret_cast<uintptr_t>(label)); }
+
+// Rechteck kopieren (0x284A0): aus [0x868BC] ab (sx, sy) in das Bild dst ab (dx, dy), w × h.
+void copy_rect(uint32_t dst, int32_t sx, int32_t sy, int32_t dx, int32_t dy, int32_t w, int32_t h) {
+    const uint32_t src = mem::obj3<uint32_t>(kTarget);
+    const int32_t sstride = rd<int16_t>(src), dstride = rd<int16_t>(dst);
+    uint32_t s = src + 6 + uint32_t(sx) + uint32_t(sstride * sy);
+    uint32_t d = dst + 6 + uint32_t(dx) + uint32_t(dstride * dy);
+    // Original: 16er-Blöcke und Rest; bei w ≤ 0 nur der Rest, also nichts
+    const int32_t n = (w / 16 > 0 ? (w / 16) * 16 : 0) + (w & 15);
+    for (int32_t y = 0; y < h; ++y, s += uint32_t(sstride), d += uint32_t(dstride), poll_timer())
+        if (n > 0) std::memmove(mem::ptr(d), mem::ptr(s), size_t(n));
+}
+
+// Ausschnitt [x0, x1) × [y0, y1) der Welt in das Bild img zusammensetzen (0x27310): Hintergrund,
+// dann alle Objekte der Zeichenliste, die den Ausschnitt schneiden.
+void compose(int32_t x0, int32_t y0, int32_t x1, int32_t y1, uint32_t img) {
+    const uint8_t enabled = mem::obj3<uint8_t>(kDrawEnabled);
+    const uint32_t target = mem::obj3<uint32_t>(kTarget);
+    mem::obj3<uint8_t>(kDrawEnabled) = 0;  // Kopierroutinen melden keine Bereiche
+    if (target) copy_rect(img, x0, y0, 0, 0, rd<int16_t>(img), rd<int16_t>(img + 2));
+    else std::memset(mem::ptr(img + 6), 0, size_t(rd<int16_t>(img) * rd<int16_t>(img + 2)));
+    mem::obj3<uint32_t>(kTarget) = img;
+    const uint32_t end = mem::obj3_lin(kDrawListEnd);
+    for (uint32_t o = mem::obj3<uint32_t>(kDrawList); o != end; o = rd<uint32_t>(o), poll_timer()) {
+        int32_t ox = rd<int32_t>(o + 0x0E), oy = rd<int32_t>(o + 0x12);
+        int32_t w = rd<int32_t>(o + 0x26), h = rd<int32_t>(o + 0x2A);
+        if (ox + w <= x0 || ox >= x1 || oy + h <= y0 || oy >= y1) continue;
+        int32_t cl = 0, ct = 0;  // links/oben abgeschnitten
+        if (ox < x0) cl = x0 - ox, w -= cl, ox += cl;
+        if (oy < y0) ct = y0 - oy, h -= ct, oy += ct;
+        if (ox + w > x1) w = x1 - ox;
+        if (oy + h > y1) h = y1 - oy;
+        // Spiegelbits des Objekts (+8) für die Dauer des Zeichnens ins Sprite übernehmen
+        const uint32_t sprite = rd<uint32_t>(o + 0x38);
+        const uint16_t saved = rd<uint16_t>(sprite + 4);
+        const uint16_t flags = uint16_t(saved | (rd<uint16_t>(o + 8) & 3));
+        std::memcpy(mem::ptr(sprite + 4), &flags, 2);
+        if ((rd<uint16_t>(o + 0x0C) & 0xF) == 1) {  // sichtbar
+            const bool opaque = b(o + 0x0D) & 0x40;
+            const Regs none{};
+            blit(sprite, uint32_t(ox - x0), uint32_t(oy - y0), cl + rd<int32_t>(o + 0x16),
+                 uint32_t(ct + rd<int32_t>(o + 0x1A)), w, uint32_t(h), !opaque, none);
+        }
+        std::memcpy(mem::ptr(sprite + 4), &saved, 2);
+    }
+    mem::obj3<uint32_t>(kTarget) = target;
+    mem::obj3<uint8_t>(kDrawEnabled) = enabled;
+}
+
+uint32_t block_size(uint32_t blk) {
+    return ((uint32_t(rd<uint16_t>(blk + 6)) * rd<uint16_t>(blk + 8) + 15) >> 2) << 2;
+}
+
+// Alle Streifen im Zwischenspeicher ausgeben und ihn leeren.
+void flush() {
+    const uint32_t first = mem::obj3<uint32_t>(kStaging);
+    for (uint32_t c = first; c != mem::obj3<uint32_t>(kStagingCur); c += block_size(c), poll_timer()) {
+        Regs r{c + 6, rd<uint16_t>(c + 2), 0, rd<uint16_t>(c), 0, 0, 0};
+        call_guest(addr(bs_orig_269F0), r);
+    }
+    mem::obj3<uint32_t>(kStagingCur) = first;
+}
+
+// Geänderten Bereich (Welt) neu zusammensetzen und ausgeben (0x26660). defer: nur sammeln,
+// Ausgabe beim nächsten Aufruf ohne defer.
+void update(int32_t x, int32_t y, int32_t w, int32_t h, bool defer) {
+    if (mem::obj3<uint32_t>(kStaging) == 0 || mem::obj3<uint8_t>(kDrawEnabled) == 0) return;
+    const int32_t vx0 = mem::obj3<int32_t>(kViewX0), vy0 = mem::obj3<int32_t>(kViewY0);
+    const int32_t vx1 = mem::obj3<int32_t>(kViewX1), vy1 = mem::obj3<int32_t>(kViewY1);
+    if (x < vx0) w -= vx0 - x, x = vx0;
+    if (y < vy0) h -= vy0 - y, y = vy0;
+    if (x + w > vx1) w = vx1 - x;
+    if (y + h > vy1) h = vy1 - y;
+    if (w <= 0 || h <= 0) {
+        if (!defer) flush();
+        return;
+    }
+    // auf ganze 4-Pixel-Gruppen ausrichten (Bildschirm- bzw. Fensterkoordinaten)
+    if (mem::obj3<uint8_t>(kDrawMode) & 2) {
+        w += x & 3, x &= ~3, w = ((w + 3) >> 2) << 2;
+        if (x + w > int32_t(mem::obj3<uint16_t>(kScreenW))) w = int32_t(mem::obj3<uint16_t>(kScreenW)) - x;
+    } else {
+        x -= vx0;
+        w += x & 3, x &= ~3, w = ((w + 3) >> 2) << 2;
+        x += vx0;
+        if (x + w > vx1) w = vx1 - x;
+    }
+    const int32_t x1 = x + w;
+    int32_t left = h;
+    for (;;) {
+        const int32_t avail = int32_t(mem::obj3<uint32_t>(kStagingEnd) - mem::obj3<uint32_t>(kStagingCur)) - 12;
+        int32_t rows;
+        if (w * left <= avail) rows = left, left = 0;
+        else rows = avail / w, left -= rows;
+        if (rows) {  // Streifen: +0 x, +2 y, +6 Bild (Breite, Höhe, 0, Pixel)
+            const uint32_t c = mem::obj3<uint32_t>(kStagingCur);
+            const uint16_t head[] = {uint16_t(x), uint16_t(y)}, img[] = {uint16_t(w), uint16_t(rows), 0};
+            std::memcpy(mem::ptr(c), head, 4);
+            std::memcpy(mem::ptr(c + 6), img, 6);
+            compose(x, y, x1, y + rows, c + 6);
+            mem::obj3<uint32_t>(kStagingCur) = c + ((uint32_t(rows * w) + 15) >> 2 << 2);
+            y += rows;
+        }
+        if (left == 0) break;
+        flush();  // Zwischenspeicher voll
+        defer = false;
+    }
+    if (!defer) flush();
+}
+
+}  // namespace
+
+void copy_rect(Regs &r) {
+    copy_rect(r.eax, int32_t(r.edx), int32_t(r.ebx), int32_t(r.ecx), int32_t(stack_arg(0)), int32_t(stack_arg(1)),
+              int32_t(stack_arg(2)));
+}
+
+void compose(Regs &r) { compose(int32_t(r.eax), int32_t(r.edx), int32_t(r.ebx), int32_t(r.ecx), stack_arg(0)); }
+
+// EAX x, EDX y, EBX Breite, ECX Höhe; Stack: Bit 0 = nur sammeln.
+void update_rect(Regs &r) {
+    update(int32_t(r.eax), int32_t(r.edx), int32_t(r.ebx), int32_t(r.ecx), stack_arg(0) & 1);
+}
 
 }  // namespace bs::ersatz

@@ -96,3 +96,6 @@ loc_1DF30,1,call bs_hook_1DF30|cmp byte [bs_hook_skip], 0|je loc_1DF30_orig|RET|
 loc_28EE0,1,call bs_hook_28EE0|cmp byte [bs_hook_skip], 0|je loc_28EE0_orig|RET|loc_28EE0_orig:|PUSH32 ebx ; Port: Ersatz CRC-32
 loc_27710,1,call bs_hook_27710|cmp byte [bs_hook_skip], 0|je loc_27710_orig|RET 12|loc_27710_orig:|PUSH32 esi ; Port: Ersatz Sprite deckend kopieren
 loc_27AA0,1,call bs_hook_27AA0|cmp byte [bs_hook_skip], 0|je loc_27AA0_orig|RET 12|loc_27AA0_orig:|PUSH32 esi ; Port: Ersatz Sprite durchsichtig kopieren
+loc_284A0,1,call bs_hook_284A0|cmp byte [bs_hook_skip], 0|je loc_284A0_orig|RET 12|loc_284A0_orig:|PUSH32 esi ; Port: Ersatz Rechteck kopieren
+loc_27310,1,call bs_hook_27310|cmp byte [bs_hook_skip], 0|je loc_27310_orig|RET 4|loc_27310_orig:|PUSH32 esi ; Port: Ersatz Ausschnitt zusammensetzen
+loc_26660,1,call bs_hook_26660|cmp byte [bs_hook_skip], 0|je loc_26660_orig|RET 4|loc_26660_orig:|PUSH32 esi ; Port: Ersatz geänderten Bereich ausgeben

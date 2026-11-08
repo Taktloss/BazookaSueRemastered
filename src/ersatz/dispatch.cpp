@@ -12,7 +12,9 @@
 
 extern "C" {
 void bs_call_guest_regs(uint32_t *esp_slot, uint32_t address, bs::ersatz::Regs *r);
-extern uint8_t bs_orig_13170[], bs_orig_1DF30[], bs_orig_28EE0[], bs_orig_27710[], bs_orig_27AA0[];
+extern uint32_t bs_timer_pending;
+void bs_run_timer();
+extern uint8_t bs_orig_13170[], bs_orig_1DF30[], bs_orig_28EE0[], bs_orig_27710[], bs_orig_27AA0[], bs_orig_284A0[], bs_orig_27310[], bs_orig_26660[];
 }
 
 namespace bs::ersatz {
@@ -53,6 +55,29 @@ void blit_rows(const Regs &r, std::vector<Range> &out) {
     if (hi > lo) out.push_back({uint32_t(lo), uint32_t(hi - lo)});
 }
 
+// Bereich auf den Heap-Block begrenzen, in dem start liegt.
+void clamped(uint32_t start, int64_t size, std::vector<Range> &out) {
+    uint32_t bstart, bsize;
+    if (size <= 0 || !mem::containing_block(start, &bstart, &bsize)) return;
+    const int64_t hi = std::min<int64_t>(int64_t(start) + size, int64_t(bstart) + bsize);
+    if (hi > start) out.push_back({start, uint32_t(hi - start)});
+}
+int32_t s16(uint32_t lin) { return *static_cast<const int16_t *>(mem::ptr(lin)); }
+// Zielbild von 0x284A0 bis zur letzten berührten Zeile
+void copy_rows(const Regs &r, std::vector<Range> &out) {
+    clamped(r.eax, 6 + int64_t(s16(r.eax)) * (int64_t(int32_t(stack_arg(0))) + int32_t(stack_arg(2))), out);
+}
+// Bild von 0x27310 (Stack-Argument)
+void image_pixels(const Regs &, std::vector<Range> &out) {
+    const uint32_t img = stack_arg(0);
+    clamped(img, 6 + int64_t(s16(img)) * s16(img + 2), out);
+}
+// Zwischenspeicher von 0x26660
+void staging(const Regs &, std::vector<Range> &out) {
+    const uint32_t a = mem::obj3<uint32_t>(0x868C0), e = mem::obj3<uint32_t>(0x868C4);
+    if (a && e > a) clamped(a, e - a, out);
+}
+
 std::vector<Entry> &table() {
     static std::vector<Entry> t = {
         // 0x13170: Aufrufer (0x13760, 0x137D0, 0x17240) lesen nur kHitKind/kHitId, nicht EAX/EDX [B]
@@ -62,6 +87,10 @@ std::vector<Entry> &table() {
         // 0x27710/0x27AA0: Aufrufer 0x27310/0x27540 laden danach alle Register neu [B]
         {0x27710, "Sprite deckend", blit_opaque, bs_orig_27710, {}, false, 3, blit_rows},
         {0x27AA0, "Sprite durchsichtig", blit_transparent, bs_orig_27AA0, {}, false, 3, blit_rows},
+        // Aufrufer laden danach alle Register neu bzw. nutzen nur gesicherte (ESI/EDI/EBP) [B]
+        {0x284A0, "Rechteck kopieren", copy_rect, bs_orig_284A0, {}, false, 3, copy_rows},
+        {0x27310, "Ausschnitt zusammensetzen", compose, bs_orig_27310, {}, false, 1, image_pixels},
+        {0x26660, "Bereich ausgeben", update_rect, bs_orig_26660, {{0xABCC4, 4}}, false, 1, staging},
     };
     return t;
 }
@@ -83,6 +112,21 @@ Mode mode() {
         return v;
     }();
     return m;
+}
+
+// BS_ERSATZ_OHNE=26660,27310: diese Funktionen laufen im Original (Fehlersuche).
+bool disabled(uint32_t id) {
+    static const std::vector<uint32_t> off = [] {
+        std::vector<uint32_t> v;
+        if (const char *e = std::getenv("BS_ERSATZ_OHNE"))
+            for (const char *p = e; *p;) {
+                char *end;
+                v.push_back(uint32_t(std::strtoul(p, &end, 16)));
+                p = *end ? end + 1 : end;
+            }
+        return v;
+    }();
+    return std::find(off.begin(), off.end(), id) != off.end();
 }
 
 bool g_in_original = false;  // Original läuft gerade zum Vergleich: innere Haken nicht ersetzen
@@ -167,6 +211,10 @@ uint32_t stack_arg(int n) { return guest_u32(*game::esp_slot() + 4 + 4 * uint32_
 
 bool checking() { return g_checking; }
 
+void poll_timer() {
+    if (bs_timer_pending) bs_run_timer();
+}
+
 bool check_call(uint32_t id, const Regs &r, const std::vector<uint32_t> &stack) {
     for (Entry &e : table()) {
         if (e.id != id) continue;
@@ -214,6 +262,7 @@ extern "C" uint32_t bs_hook_dispatch(uint32_t id, bs::ersatz::Regs *r) {
     }
     for (Entry &e : table()) {
         if (e.id != id) continue;
+        if (disabled(id)) return 0;
         if (m == Mode::Check) check(e, *r);
         else e.impl(*r);
         return 1;
