@@ -4,7 +4,8 @@
 //   Spielverzeichnis: Ordner mit den Originaldaten (CODE, DAT, FLC, …), z. B. die entpackte CD.
 //   --save: Ordner für alles, was das Spiel schreibt (Standard: SDL-Pref-Pfad).
 //   --keys: Tasten, die das Spiel zuerst bekommt (vorläufig, bis die SDL-Eingabe steht).
-// Umgebung: BS_TRACE=int,dos,dpmi,port,mem|all
+// Umgebung: BS_TRACE=int,dos,dpmi,port,mem|all; BS_SHOTS=<Verzeichnis> (Bildschirmfotos),
+//           BS_SHOT_EVERY=<n> (jedes n-te Bild, Standard 60)
 #include <SDL3/SDL.h>
 
 #include <cstdio>
@@ -14,8 +15,11 @@
 
 #include "dos/install.h"
 #include "dos/vfs.h"
+#include "gfx/display.h"
+#include "gfx/vesa.h"
 #include "input/keyboard.h"
 #include "platform/log.h"
+#include "platform/pit.h"
 #include "runtime/game_state.h"
 #include "runtime/memory.h"
 
@@ -65,9 +69,14 @@ int main(int argc, char **argv) {
     }
 
     mem::init();
+    gfx::vesa::init();
+    gfx::display::init();
+    pit::init();
     vfs::init(game_dir, save_dir);
     install::ensure_config();
     const int code = game::run(params);
+    pit::shutdown();
+    gfx::display::shutdown();
     log::info("Exit-Code %d", code);
     return code;
 }

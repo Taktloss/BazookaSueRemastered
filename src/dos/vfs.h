@@ -2,8 +2,9 @@
 //
 // - Spielverzeichnis (nur lesen): die Originaldaten des Nutzers, z. B. die entpackte CD.
 // - Speicherverzeichnis (lesen/schreiben): alles, was das Spiel anlegt oder ändert. Liegt eine
-//   Datei dort, verdeckt sie die gleichnamige im Spielverzeichnis. Wird eine Originaldatei zum
-//   Schreiben geöffnet, wird sie vorher dorthin kopiert. Die Originaldaten bleiben unverändert.
+//   Datei dort, verdeckt sie die gleichnamige im Spielverzeichnis. Wird in eine Originaldatei
+//   geschrieben, wird sie vorher dorthin kopiert (dos/int21.cpp: erst beim ersten Schreiben, nicht
+//   schon beim Öffnen). Die Originaldaten bleiben unverändert.
 //
 // DOS-Namen werden ohne Rücksicht auf Groß-/Kleinschreibung verglichen (Großschreibung nach DOS
 // für CP437). Host-Namen sind UTF-8; sie werden zum Vergleich nach CP437 umgesetzt, so wie
@@ -21,6 +22,9 @@ void init(const std::filesystem::path &game_dir, const std::filesystem::path &sa
 
 // Vorhandene Datei suchen (zuerst im Speicherverzeichnis).
 std::optional<std::filesystem::path> find(const char *dos_path);
+
+// Datei nur im Speicherverzeichnis suchen.
+std::optional<std::filesystem::path> find_saved(const char *dos_path);
 
 // Ziel zum Anlegen/Schreiben im Speicherverzeichnis; Unterverzeichnisse werden angelegt.
 // copy_original: vorhandene Originaldatei vorher dorthin kopieren.

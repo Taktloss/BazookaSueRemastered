@@ -19,6 +19,7 @@ extern bs_run_timer             ; void bs_run_timer(void)
 extern bs_fatal_unreachable     ; [[noreturn]] void bs_fatal_unreachable(uint32_t id)
 
 global bs_run_game
+global bs_call_guest
 global SR_CheckTimer
 global SR_fpu_emulator_install
 
@@ -47,6 +48,34 @@ bs_run_game:
         xor ebp, ebp
         CALL watcom_call_main
 
+        pop rdi
+        mov [rdi], r11d
+        pop r15
+        pop r14
+        pop r13
+        pop r12
+        pop rbx
+        pop rbp
+        ret
+
+; void bs_call_guest(uint32_t *esp_slot, uint32_t address)
+;   Ruft eine übersetzte Funktion (Original-Adresse = Host-Adresse, z. B. ein Interrupt-Handler
+;   aus pm_vector) mit SR-CALL auf dem 32-Bit-Stack des Spiels auf. Darf nur aus C++ gerufen
+;   werden, das selbst aus dem Rekompilat kommt (SR_CheckTimer -> bs_run_timer), weil der
+;   32-Bit-Stackzeiger aus *esp_slot stammt. x86-Register haben danach beliebige Werte; der
+;   Aufrufer (SR_CheckTimer) sichert eax/ecx/edx/esi/edi, ebx/ebp sichert dieser Code.
+align 16
+bs_call_guest:
+        push rbp
+        push rbx
+        push r12
+        push r13
+        push r14
+        push r15
+        push rdi                        ; [rsp] = esp_slot (für x86_int im Handler), ausgerichtet
+        mov r11d, [rdi]
+        mov r10d, esi
+        CALL r10
         pop rdi
         mov [rdi], r11d
         pop r15

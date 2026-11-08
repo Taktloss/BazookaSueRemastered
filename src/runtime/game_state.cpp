@@ -15,9 +15,6 @@ void bs_run_game(uint32_t *esp_slot);
 
 // Von SR verlangte Symbole (docs/recomp.md §4.1).
 uint32_t X86_InterruptFlag = 1;  // cli/sti des Spiels
-uint32_t bs_timer_pending = 0;   // != 0: SR_CheckTimer ruft bs_run_timer auf
-
-void bs_run_timer() { bs_timer_pending = 0; }
 
 [[noreturn]] void bs_fatal_unreachable(uint32_t id) {
     bs::log::fatal("Unerreichbarer Pfad im Rekompilat erreicht (Kennung %u)", id);
@@ -94,6 +91,8 @@ void setup_watcom_startup(const StartParams &p) {
 }
 
 }  // namespace
+
+uint32_t *esp_slot() { return &g_esp; }
 
 int run(const StartParams &params) {
     setup_watcom_startup(params);

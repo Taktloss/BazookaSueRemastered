@@ -8,6 +8,7 @@
 #include <unistd.h>
 
 #include <array>
+#include <string>
 #include <cerrno>
 #include <ctime>
 
@@ -29,11 +30,16 @@ constexpr uint16_t kErrFunction = 1, kErrFileNotFound = 2, kErrPathNotFound = 3,
 
 constexpr int kMaxHandles = 64;
 constexpr int kFirstFileHandle = 5;  // 0–4: stdin, stdout, stderr, stdaux, stdprn
-std::array<int, kMaxHandles> g_fd = [] {
-    std::array<int, kMaxHandles> a{};
-    a.fill(-1);
-    return a;
-}();
+
+// Offene Datei. pending_copy: zum Schreiben geöffnet, aber noch die Originaldatei (nur lesend);
+// beim ersten Schreiben wird sie ins Speicherverzeichnis kopiert. Die Soundbibliothek öffnet
+// WAV/MIDI-Dateien mit Schreibrecht, schreibt aber nicht hinein [B] (Lauf vom 2026-11-08).
+struct File {
+    int fd = -1;
+    bool pending_copy = false;
+    std::string dos_path;
+};
+std::array<File, kMaxHandles> g_files;
 
 void fail(CpuRegs &r, uint16_t code) {
     r.eax.w.x = code;
@@ -53,10 +59,10 @@ uint16_t errno_to_dos(int e) {
     }
 }
 
-int new_handle(int fd) {
+int new_handle(int fd, bool pending_copy, const char *dos_path) {
     for (int h = kFirstFileHandle; h < kMaxHandles; ++h)
-        if (g_fd[h] < 0) {
-            g_fd[h] = fd;
+        if (g_files[h].fd < 0) {
+            g_files[h] = {fd, pending_copy, dos_path};
             return h;
         }
     return -1;
@@ -64,7 +70,24 @@ int new_handle(int fd) {
 
 int host_fd(uint16_t h) {
     if (h <= 2) return h;  // stdin/stdout/stderr
-    return (h < kMaxHandles) ? g_fd[h] : -1;
+    return (h < kMaxHandles) ? g_files[h].fd : -1;
+}
+
+// Vor dem ersten Schreiben: Originaldatei kopieren und die Kopie an derselben Stelle öffnen.
+int fd_for_write(uint16_t h) {
+    const int fd = host_fd(h);
+    if (fd < 0 || h <= 2 || !g_files[h].pending_copy) return fd;
+    File &f = g_files[h];
+    const off_t pos = ::lseek(fd, 0, SEEK_CUR);
+    const auto p = vfs::writable(f.dos_path.c_str(), true);
+    const int nfd = p ? ::open(p->c_str(), O_RDWR) : -1;
+    if (nfd < 0) return -1;
+    ::lseek(nfd, pos, SEEK_SET);
+    ::close(fd);
+    f.fd = nfd;
+    f.pending_copy = false;
+    log::trace(Channel::Dos, "Kopie zum Schreiben: %s", p->c_str());
+    return nfd;
 }
 
 const char *path_arg(const CpuRegs &r) { return mem::cptr(r.edx.e); }
@@ -73,6 +96,7 @@ void open_file(CpuRegs &r, bool create) {
     const char *name = path_arg(r);
     const unsigned access = r.eax.b.l & 3;  // 0 = lesen, 1 = schreiben, 2 = beides
     int fd = -1;
+    bool pending_copy = false;
     if (create) {
         if (auto p = vfs::writable(name, false))
             fd = ::open(p->c_str(), O_RDWR | O_CREAT | O_TRUNC, 0644);
@@ -81,10 +105,13 @@ void open_file(CpuRegs &r, bool create) {
     } else if (access == 0) {
         if (auto p = vfs::find(name)) fd = ::open(p->c_str(), O_RDONLY);
         else errno = ENOENT;
+    } else if (auto saved = vfs::find_saved(name)) {
+        fd = ::open(saved->c_str(), O_RDWR);
+    } else if (auto orig = vfs::find(name)) {
+        fd = ::open(orig->c_str(), O_RDONLY);
+        pending_copy = true;
     } else {
-        if (!vfs::find(name)) errno = ENOENT;
-        else if (auto p = vfs::writable(name, true))
-            fd = ::open(p->c_str(), access == 1 ? O_WRONLY : O_RDWR);
+        errno = ENOENT;
     }
     if (fd < 0) {
         const uint16_t code = errno_to_dos(errno);
@@ -92,7 +119,7 @@ void open_file(CpuRegs &r, bool create) {
                    vfs::cp437_to_utf8(name).c_str(), access, code);
         return fail(r, code);
     }
-    const int h = new_handle(fd);
+    const int h = new_handle(fd, pending_copy, name);
     if (h < 0) {
         ::close(fd);
         return fail(r, kErrTooManyFiles);
@@ -106,9 +133,9 @@ void open_file(CpuRegs &r, bool create) {
 void close_file(CpuRegs &r) {
     const uint16_t h = r.ebx.w.x;
     if (h < kFirstFileHandle) return ok(r);  // Standardgeräte bleiben offen
-    if (h >= kMaxHandles || g_fd[h] < 0) return fail(r, kErrHandle);
-    ::close(g_fd[h]);
-    g_fd[h] = -1;
+    if (h >= kMaxHandles || g_files[h].fd < 0) return fail(r, kErrHandle);
+    ::close(g_files[h].fd);
+    g_files[h] = {};
     log::trace(Channel::Dos, "close(%u)", h);
     ok(r);
 }
@@ -128,7 +155,7 @@ void read_file(CpuRegs &r) {
 }
 
 void write_file(CpuRegs &r) {
-    const int fd = host_fd(r.ebx.w.x);
+    const int fd = fd_for_write(r.ebx.w.x);
     if (fd < 0) return fail(r, kErrHandle);
     if (r.ecx.e == 0) {  // Länge 0: Datei an der aktuellen Position abschneiden
         if (fd > 2) {
@@ -222,6 +249,11 @@ void int21(CpuRegs &r) {
             r.eax.w.x = 6 | (22 << 8);
             r.ebx.w.x = 0;
             return;
+        case 0x34: {  // InDOS-Flag: ES:EBX. Im Port ist DOS nie beschäftigt.
+            static uint8_t in_dos = 0;  // liegt unter 4 GiB (Link ohne PIE)
+            r.ebx.e = mem::lin(&in_dos);
+            return;
+        }
         case 0x35:  // Vektor lesen: ES:EBX
             r.ebx.e = interrupts::pm_vector(r.eax.b.l);
             return;

@@ -2,6 +2,7 @@
 
 #include "dos/dos.h"
 #include "input/keyboard.h"
+#include "input/mouse.h"
 #include "platform/log.h"
 
 namespace bs::interrupts {
@@ -64,6 +65,7 @@ extern "C" void X86_InterruptProcedure(uint8_t n, bs::CpuRegs *regs) {
         case 0x21: return dos::int21(r);
         case 0x2F: return interrupts::int2f(r);
         case 0x31: return dos::int31(r);
+        case 0x33: return input::mouse::int33(r);
         default: interrupts::unimplemented("Software-Interrupt", r);
     }
 }

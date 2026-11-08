@@ -147,6 +147,12 @@ std::optional<fs::path> find(const char *dos_path) {
     return std::nullopt;
 }
 
+std::optional<fs::path> find_saved(const char *dos_path) {
+    std::error_code ec;
+    if (auto p = resolve(g_save, split(dos_path), false); p && fs::is_regular_file(*p, ec)) return p;
+    return std::nullopt;
+}
+
 std::optional<fs::path> writable(const char *dos_path, bool copy_original) {
     const auto parts = split(dos_path);
     if (parts.empty()) return std::nullopt;

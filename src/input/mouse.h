@@ -1,0 +1,17 @@
+// Maus (int 33h, im Protected Mode direkt aufgerufen). Den Zustand liefert gfx/display aus den
+// SDL-Ereignissen, umgerechnet in Bildschirmpixel des aktuellen Modus.
+#pragma once
+
+#include <cstdint>
+
+#include "runtime/cpu.h"
+
+namespace bs::input::mouse {
+
+void int33(CpuRegs &r);
+
+// Von der Anzeige: Position in Pixeln des Spielbildes, Tastenzustand (Bit 0 links, 1 rechts, 2 Mitte).
+void update(int x, int y, uint32_t buttons);
+void set_screen(int width, int height);
+
+}  // namespace bs::input::mouse

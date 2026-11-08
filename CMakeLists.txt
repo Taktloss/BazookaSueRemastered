@@ -52,13 +52,19 @@ add_executable(bazookasue
     src/runtime/interrupts.cpp
     src/runtime/game_state.cpp
     src/runtime/realmode.cpp
+    src/runtime/timer.cpp
     src/cdaudio/mscdex.cpp
     src/dos/install.cpp
     src/dos/int21.cpp
     src/dos/dpmi.cpp
     src/dos/vfs.cpp
+    src/gfx/vga.cpp
+    src/gfx/vesa.cpp
+    src/gfx/display.cpp
     src/input/keyboard.cpp
+    src/input/mouse.cpp
     src/platform/ports.cpp
+    src/platform/pit.cpp
     src/platform/log.cpp
     # Allgemeine Brücken von SR (MIT, unverändert aus dem Submodul): int n und in/out.
     "${BS_SR_SUPPORT}/asm_int.asm"

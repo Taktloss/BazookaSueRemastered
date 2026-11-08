@@ -1,6 +1,7 @@
 // Start des Rekompilats: Variablen des Watcom-Startcodes setzen, __InitRtns und main_ aufrufen.
 #pragma once
 
+#include <cstdint>
 #include <string>
 #include <vector>
 
@@ -14,6 +15,9 @@ struct StartParams {
 
 // Läuft, bis das Spiel int 21h/4Ch aufruft. Rückgabe: Exit-Code des Spiels.
 int run(const StartParams &params);
+
+// Speicherstelle des 32-Bit-Stackzeigers (r11d), solange das Spiel läuft.
+uint32_t *esp_slot();
 
 // Von int 21h/4Ch aufgerufen.
 [[noreturn]] void exit_game(int code);
