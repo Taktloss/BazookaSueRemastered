@@ -177,7 +177,13 @@ auf stdout und wartete per `int 16h/00h` auf eine Taste. In diesem Pfad kommt zu
 - **Eingabe über SDL** steht (2026-11-08, `docs/input.md`): Zeiger, Klick, Funktionstasten geprüft.
 - **Timer:** offene Punkte in `docs/timer.md` §6.
 - **CD-Audio:** Wiedergabe der Audiospur (Datei oder Image); Spur-2-Adresse gegen DOSBox-X prüfen.
-- **`int 21h/41h`** löscht nur im Speicherverzeichnis. Ob das Spiel Originaldateien löscht, ist offen.
+- **`int 21h/41h`** löscht nur im Speicherverzeichnis. Die Engine ruft es nur an einer Stelle auf
+  (0x12270 → 0x55B61 → 0x592B0), und zwar für die Auslagerungsdatei (`swap.dat` aus `sue.cfg`)
+  **[B]** (2026-11-08). Originaldateien löscht das Spiel nicht.
+- Spielstand laden und sofort neu speichern ergibt eine byte-gleiche Datei bis auf den Namen
+  **[B]** (2026-11-08, Tag 1, Hotel).
+- Einziger DOS-Fehlerfall in einem Lauf mit Intro, Laden und Speichern: `open` → Fehler 2 bei der
+  Suche nach freien Spielstand-Plätzen (wie DOS) **[B]**.
 - Die Fehlercodes und Rückgabewerte von `int 21h`/`int 31h` sind nach Referenz umgesetzt. Ein
   Vergleich mit DOSBox-X/DOS/4GW steht aus.
 

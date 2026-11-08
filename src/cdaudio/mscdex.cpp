@@ -12,7 +12,8 @@ namespace {
 
 // Inhaltsverzeichnis der Original-CD (docs/inventory.md §1):
 //  Spur 1 Daten: LBA 0–232 857 [B]
-//  Spur 2 Audio: Bereich 232 858–269 836 [B]; eine einzige Spur und 150 Sektoren Pregap [V]
+//  Spur 2 Audio: Bereich 232 858–269 836 [B]; eine einzige Spur und 150 Sektoren Pregap
+//  [B 2026-11-08: letzter Sektor mit Sync 232 857, erstes Audio ungleich 0 bei 233 010, dazwischen Stille]
 constexpr uint32_t kTrack2Lba = 232858 + 150;
 constexpr uint32_t kLeadoutLba = 269837;
 constexpr uint8_t kFirstTrack = 1, kLastTrack = 2;

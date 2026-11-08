@@ -57,7 +57,12 @@ Lies zuerst PLAN.md (Datei heißt `PLAN.MD`), dort stehen Ziel, Phasen und Arbei
     Spiel im selben Prozess neu wie bei `SUE.BAT` (`docs/runtime.md` §8); `--intro-only` spielt nur das Intro.
   - Nächste Schritte: Klang gegen DOSBox-X prüfen, weiter ins Spiel testen. Offene Punkte: `docs/runtime.md` §7, `docs/timer.md` §6.
 - **Neu entdeckt:** `INTRO/DEMO.EXE` ist eine **andere** EXE (504 335 statt 519 547 Byte). Die Haupt-EXE
-  spielt das Intro mit den Intro-Daten vollständig ab **[B]**; ob sich die Intro-EXE anders verhält, ist offen **[V]**.
+  spielt das Intro mit den Intro-Daten vollständig ab **[B]**; ob sich die Intro-EXE anders verhält, ist offen **[V]**. Sie ist ein älterer
+  Beta-Build derselben Engine (Text „Testen der BETA Version“, ohne Inventar); für das Intro unnötig.
+- **Hotspots (für eine spätere Anzeige, 2026-11-08) [B]:** Objektliste ab [0x86830] (Einträge 0x46 Byte
+  in 0xA7310, x +0x0E, y +0x12, w +0x26, h +0x2A, Priorität +0x36), Mausmaske des Raums [0xA6F60]
+  (Breite 0xABA26, Höhe 0xABA24, Format 0xABC5C), Scroll 0xABCA8/0xABCA0, Treffertest 0x13170.
+  Ob ein Ziel wirklich anklickbar ist, steht nur im Raumskript (Opcodes 4/5) **[V]**.
 - DOSBox-X mit Debugger: `~/src/dosbox-x/src/dosbox-x` (aus einem Terminal starten), siehe `docs/toolchain.md` §6.3.
 
 # Wichtige Fakten (Details und Belege in docs/inventory.md)
