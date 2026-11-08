@@ -112,7 +112,7 @@ void pump() {
                 }
                 // F12: Hotspot-Anzeige (Port, docs/hotspots.md); geht nicht ans Spiel
                 if (e.key.scancode == SDL_SCANCODE_F12) {
-                    if (!e.key.repeat) hotspots::toggle();
+                    if (!e.key.repeat) hotspots::cycle();
                     break;
                 }
                 input::key_down(e.key.scancode, e.key.mod);

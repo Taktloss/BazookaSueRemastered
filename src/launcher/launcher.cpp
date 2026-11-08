@@ -244,6 +244,7 @@ std::optional<Choice> run() {
         heading("Optionen");
         if (ImGui::Checkbox("Intro abspielen", &st.intro)) save(st);
         if (ImGui::Checkbox("Im Vollbild starten (umschalten im Spiel: Alt+Enter)", &st.fullscreen)) save(st);
+        ImGui::TextDisabled("Im Spiel: F12 zeigt Hotspots (alles / nur Objekte / nur Bereiche / aus).");
         ImGui::EndDisabled();
 
         heading("Spielstände");

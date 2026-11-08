@@ -1,13 +1,17 @@
 # Hotspot-Anzeige (Port, nicht im Original)
 
-**F12** blendet die Klickziele des aktuellen Raums ein und wieder aus (`src/gfx/hotspots.*`).
+**F12** schaltet die Anzeige der Klickziele durch: alles → nur Objekte → nur Bereiche → aus
+(`src/gfx/hotspots.*`).
 Die Taste geht nicht ans Spiel. Gezeichnet wird ins Bild vor der Ausgabe, also auch in
 Bildschirmfotos. Im Testskript: `key F12`.
 
 - **Bereiche der Mausmaske:** halb durchsichtig eingefärbt, Rand in voller Farbe; jede Bereichsnummer
-  hat eine eigene Farbe. Auf dem Hauptplatz z. B. Lauffläche (128 [V]), Rathaustür, Ladentüren.
-- **Objekte** (Figuren, Gegenstände, aber auch Dekoration): gelber Rahmen um das Begrenzungsrechteck.
-  Getroffen wird im Original nur, wo das Bild Pixel hat.
+  hat eine eigene Farbe. Der größte Bereich gilt als Lauffläche und bleibt frei (Hauptplatz: 128 mit
+  70 527 Pixeln) [V].
+- **Objekte** (Figuren, Gegenstände, aber auch Dekoration): gelber Umriss genau dort, wo der
+  Treffertest des Originals greift. Nachgebaut aus 0x13170: Bildformate 0x100–0x400 zeilenweise
+  gepackt (Anfang, Länge, Versatz je Zeile), sonst roh; Bit 0 von Bild+4 = gespiegelt; Bit 0x40 von
+  Objekt+0x0D = ganzes Rechteck [B].
 
 ## Daten der Engine [B] (2026-11-08, Speicherauszug Hauptplatz)
 
@@ -30,4 +34,3 @@ des Ports (`mem::ptr`).
   Opcode 5 Objekt-IDs). Die Anzeige markiert daher auch Dekoration **[V]**.
 - Mögliche Stufe 2: das Raumskript nach Opcode 4/5 durchsuchen und nur abgefragte Nummern zeigen.
   Offen ist, wo das Skript eines Raums beginnt und endet (Basis [0xA6860], PC [0xA6848]).
-- Objekte als Umriss statt Rechteck bräuchte die vier Bildformate (Treffertest 0x13255–0x133DC).

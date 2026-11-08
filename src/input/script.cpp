@@ -59,7 +59,7 @@ void run(const Entry &e) {
         SDL_Scancode sc;
         SDL_Keymod mod;
         if (parse_key(arg(0), &sc, &mod)) {
-            if (sc == SDL_SCANCODE_F12) gfx::hotspots::toggle();  // wie im Fenster (display.cpp)
+            if (sc == SDL_SCANCODE_F12) gfx::hotspots::cycle();  // wie im Fenster (display.cpp)
             else key_down(sc, mod);
         }
         else log::warn("Eingabe-Script: unbekannte Taste %s", arg(0).c_str());
