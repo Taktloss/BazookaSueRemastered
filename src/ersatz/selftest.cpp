@@ -2,10 +2,12 @@
 // Läuft beim ersten Haken im Spiel; Original und Ersatz bekommen dieselben Eingaben.
 #include <algorithm>
 #include <cstring>
+#include <iterator>
 #include <random>
 #include <vector>
 
 #include "ersatz/ersatz.h"
+#include "gfx/vesa.h"
 #include "platform/log.h"
 #include "runtime/memory.h"
 
@@ -341,6 +343,54 @@ bool run_text_selftest() {
     mem::obj3<uint32_t>(kDirtyList) = old_list;
     mem::free_block(buf);
     log::info("Selbsttest Text: %d Fälle, %d Abweichungen", cases, bad);
+    return true;
+}
+
+// Bildschirmausgabe (0x269F0) und Füllen (0x21C30) auf den echten Bildspeicher. Erst möglich, wenn
+// ein VESA-Modus mit Fenster läuft; false bis dahin. Bildspeicher und Versätze werden danach
+// wiederhergestellt.
+bool run_screen_selftest() {
+    auto v32 = [](uint32_t a) -> int32_t & { return mem::obj3<int32_t>(a); };
+    if (mem::obj3<uint16_t>(0xABEFA) == 0xFFFF || v32(0xABC7C) <= 0 || v32(0xABC74) <= 0) return false;
+    std::mt19937 rng(1996);
+    auto rnd = [&](int lo, int hi) { return std::uniform_int_distribution<int>(lo, hi)(rng); };
+    const int32_t pitch = v32(0xABC7C), height = v32(0xABC74);
+    static constexpr uint32_t kOffsets[] = {0xABC6C, 0xABC70, 0xABCA8, 0xABCA0, 0xABC80, 0xABC88, 0xABC8C};
+    int32_t saved[std::size(kOffsets)];
+    for (size_t i = 0; i < std::size(kOffsets); ++i) saved[i] = v32(kOffsets[i]), v32(kOffsets[i]) = 0;
+    gfx::vesa::vram_flush();
+    uint8_t *vram = gfx::vesa::vram_at(0, 0);
+    const std::vector<uint8_t> keep(vram, vram + gfx::vesa::kVramBytes);
+    int cases = 0, bad = 0;
+    for (int n = 0; n < 1000; ++n) {
+        // Füllen schneidet selbst zu: Lage auch teils oder ganz außerhalb
+        v32(0xABC80) = rnd(0, 1) ? 0 : rnd(0, 64);
+        const int w = rnd(0, 3) ? rnd(0, 80) : rnd(0, pitch + 20), h = rnd(0, 3) ? rnd(0, 60) : rnd(0, height + 20);
+        const int x = rnd(-w - 10, pitch + 10), y = rnd(-h - 10, height + 10);
+        const uint32_t color = rnd(0, 7) ? uint32_t(rnd(0, 255)) : uint32_t(rnd(0, 0x7FFFFFFF));
+        ++cases;
+        if (!check_call(0x21C30, Regs{uint32_t(x), uint32_t(w), uint32_t(h), uint32_t(y), 0x11111111, 0x22222222, 0x33333333},
+                        {color}))
+            ++bad;
+        // Ausgabe schneidet nicht zu: Bild ganz auf dem Bildschirm, Versätze klein
+        v32(0xABC80) = rnd(0, 8), v32(0xABC88) = rnd(0, 8), v32(0xABC8C) = rnd(0, 4);
+        v32(0xABC6C) = rnd(0, 8), v32(0xABCA8) = rnd(0, v32(0xABC6C));
+        v32(0xABC70) = rnd(0, 4), v32(0xABCA0) = rnd(0, v32(0xABC70));
+        const int iw = rnd(1, rnd(0, 3) ? 120 : pitch - 40), ih = rnd(1, rnd(0, 3) ? 80 : height - 20);
+        const uint32_t img = mem::alloc_block(uint32_t(6 + iw * ih));
+        const int16_t head[2] = {int16_t(iw), int16_t(ih)};
+        std::memcpy(mem::ptr(img), head, 4);
+        for (int i = 0; i < iw * ih; ++i) static_cast<uint8_t *>(mem::ptr(img + 6))[i] = uint8_t(rnd(0, 255));
+        const int ix = rnd(0, pitch - iw - 24), iy = rnd(0, height - ih - 12);
+        ++cases;
+        if (!check_call(0x269F0, Regs{img, uint32_t(iy), 0x44444444, uint32_t(ix), 0x11111111, 0x22222222, 0x33333333}, {}))
+            ++bad;
+        mem::free_block(img);
+    }
+    for (size_t i = 0; i < std::size(kOffsets); ++i) v32(kOffsets[i]) = saved[i];
+    std::memcpy(vram, keep.data(), keep.size());
+    gfx::vesa::vram_reload();
+    log::info("Selbsttest Bildschirm (%dx%d): %d Fälle, %d Abweichungen", pitch, height, cases, bad);
     return true;
 }
 

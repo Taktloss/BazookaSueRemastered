@@ -106,3 +106,4 @@ loc_23A40,1,call bs_hook_23A40|cmp byte [bs_hook_skip], 0|je loc_23A40_orig|RET|
 loc_23CF0,1,call bs_hook_23CF0|cmp byte [bs_hook_skip], 0|je loc_23CF0_orig|RET|loc_23CF0_orig:|PUSH32 ecx ; Port: Ersatz Palette in den DAC
 loc_27540,1,call bs_hook_27540|cmp byte [bs_hook_skip], 0|je loc_27540_orig|RET 12|loc_27540_orig:|PUSH32 esi ; Port: Ersatz Sprite zugeschnitten
 loc_269F0,1,call bs_hook_269F0|cmp byte [bs_hook_skip], 0|je loc_269F0_orig|RET|loc_269F0_orig:|PUSH32 ecx ; Port: Ersatz Bildschirmausgabe
+loc_21C30,1,call bs_hook_21C30|cmp byte [bs_hook_skip], 0|je loc_21C30_orig|RET 4|loc_21C30_orig:|PUSH32 esi ; Port: Ersatz Füllen

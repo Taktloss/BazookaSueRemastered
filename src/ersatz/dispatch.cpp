@@ -18,7 +18,7 @@ void bs_call_guest_regs(uint32_t *esp_slot, uint32_t address, bs::ersatz::Regs *
 extern bs::ersatz::Regs bs_call_guest_result;  // Register nach dem Aufruf (bridge.asm)
 extern uint32_t bs_timer_pending;
 void bs_run_timer();
-extern uint8_t bs_orig_13170[], bs_orig_1DF30[], bs_orig_28EE0[], bs_orig_27710[], bs_orig_27AA0[], bs_orig_284A0[], bs_orig_27310[], bs_orig_26660[], bs_orig_202E0[], bs_orig_224C0[], bs_orig_22820[], bs_orig_23A40[], bs_orig_23CF0[], bs_orig_27540[], bs_orig_269F0[];
+extern uint8_t bs_orig_13170[], bs_orig_1DF30[], bs_orig_28EE0[], bs_orig_27710[], bs_orig_27AA0[], bs_orig_284A0[], bs_orig_27310[], bs_orig_26660[], bs_orig_202E0[], bs_orig_224C0[], bs_orig_22820[], bs_orig_23A40[], bs_orig_23CF0[], bs_orig_27540[], bs_orig_269F0[], bs_orig_21C30[];
 }
 
 namespace bs::ersatz {
@@ -137,6 +137,8 @@ std::vector<Entry> &table() {
         {0x23CF0, "Palette in DAC", palette_upload, bs_orig_23CF0, {}, true},
         // 0x269F0: Aufrufer (0x2403B, 0x268BC, 0x2690A, 0x26974) lesen danach nur ECX [B]. Die Bank
         // bleibt beim Ersatz unverändert, [0xABC78] deshalb nicht vergleichen.
+        // 0x21C30: einziger Aufrufer 0x21B20 sichert alle Register selbst [B]
+        {0x21C30, "Füllen", screen_fill, bs_orig_21C30, {}, false, 1, nullptr, screen_fill_range},
         {0x269F0, "Bildschirmausgabe", screen_output, bs_orig_269F0, {}, false, 0, nullptr, screen_output_range},
         {0x22820, "Text zeichnen", draw_text, bs_orig_22820, {}, false, 2, target_image},
         // 0x27540: Aufrufer (0x1A32F, 0x1A818, 0x1B29A, 0x1B428, 0x1B4D0) lesen EAX–EDX nicht [B]
@@ -342,9 +344,10 @@ extern "C" uint32_t bs_hook_dispatch(uint32_t id, bs::ersatz::Regs *r) {
         const char *e = std::getenv("BS_ERSATZ");
         return e && !std::strcmp(e, "selbsttest");
     }();
-    static bool selftest_done = false, text_done = false;
+    static bool selftest_done = false, text_done = false, screen_done = false;
     if (selftest && !selftest_done) selftest_done = true, run_selftest();
     if (selftest && !text_done && !g_in_original) text_done = run_text_selftest();
+    if (selftest && !screen_done && !g_in_original) screen_done = run_screen_selftest();
     for (Entry &e : table()) {
         if (e.id != id) continue;
         if (disabled(id)) return 0;

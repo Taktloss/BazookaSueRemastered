@@ -55,6 +55,7 @@ erste Vergleich einer Originalfunktion mit `out` (0x23CF0) stürzte unter Wine a
 | 0x23CF0 | `palette_upload` (`palette.cpp`) | Farben in den VGA-DAC schreiben (3C8h Index, 3C9h je Kanal), direkt an `gfx/vga` statt über die Ports | alle Register, DAC-Zustand |
 | 0x27540 | `blit_opaque_clipped` | auf das Zielbild [0x868BC] zuschneiden (links/oben verschiebt Spalte und erste Zeile im Sprite), dann deckend kopieren wie 0x27710. Die Geschwister 0x275D0 (durchsichtig) und 0x27660 (Rechteck) sowie 0x274E0/0x27500/0x27520 sind toter Code **[B]** | ganzes Zielbild; Register nicht (Aufrufer 0x1A32F, 0x1A818, 0x1B29A, 0x1B428, 0x1B4D0 lesen EAX–EDX nicht) **[B]** |
 | 0x269F0 | `screen_output` (`screen.cpp`) | Bild auf den Bildschirm: dieselben Bänke und Versätze wie das Original (auch der Wechsel mitten in der Zeile), aber direkt in den Bildspeicher statt über Fenster A und int 10h 4F05h. Eingeblendete Bank und [0xABC78] bleiben unverändert und damit stimmig. Andere Fenstergeometrie als die des Ports → Original | Bildspeicher (Host); Register nicht (Aufrufer lesen nur ECX) **[B]** |
+| 0x21C30 | `screen_fill` (`screen.cpp`) | Rechteck füllen: zuschneiden (links/oben auf 0, rechts auf [0xABC7C], unten auf [0xABC74]), Bänke wie 0x269F0, aber nur [0xABC80] als Versatz. Zeilen im Fenster in 16-Byte-Blöcken mit dem Muster c·0x01010101 aus dem ganzen Doppelwort, Rest und Zeilen über das Fensterende mit dem unteren Byte (bei Farben > 255 verschieden) **[B]** | Bildspeicher; Register nicht (einziger Aufrufer 0x21B20 sichert alle) **[B]** |
 | 0x28EE0 | `crc32` | CRC-32 (Tabelle 0x86958, Startwert 0, ohne Endinvertierung), Prüfsumme der Skripte und Spielstände | alle Register |
 
 `object_pixel` (Teil des Treffertests) nutzt auch die Hotspot-Anzeige (docs/hotspots.md).
@@ -90,6 +91,10 @@ Testlauf: Mausraster über drei Räume, Rechtsklickmenü, Raumwechsel.
   also häufig). Bildschirmfotos mit und ohne Ersatz byte-gleich (Linux 6 Läufe, Wine). Ein
   einzelner Linux-Lauf zeigte nach einem Klick eine Figur in anderer Animationsphase (30 × 60
   Pixel). Drei Wiederholungen waren wieder gleich, das ist Echtzeit-Schwankung beim Laufen.
+- Füllen (0x21C30): im Spiel nur 3 Aufrufe. Deshalb läuft ein Selbsttest auf dem echten Bildspeicher,
+  sobald ein VESA-Modus läuft: 1000 Rechtecke (auch außerhalb, Farben > 255) und 1000 Ausgaben mit
+  zufälligen Versätzen, Linux und Wine ohne Abweichung. Gegenproben: Blockmuster 100,
+  Zuschnitt unten 2, Bankwechsel 27.
 - Filmverwaltung (0x1F980 öffnen, 0x200D0 weiterschalten, 0x1FFC0 schließen) bleibt vorerst
   Original: Sie liest Dateien und reserviert Speicher, im Prüfmodus liefe das doppelt.
 - Gegenprobe: Mit absichtlich eingebauten Fehlern meldet der Prüfmodus 901 bzw. 11 798

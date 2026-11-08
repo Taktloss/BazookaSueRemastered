@@ -41,6 +41,7 @@ void run_selftest();
 void run_flc_selftest();
 // Selbsttest der Textausgabe; false, solange die Schriften noch nicht geladen sind.
 bool run_text_selftest();
+bool run_screen_selftest();
 
 // Treffertest Maus → Objekt/Bereich (Original 0x13170).
 void hit_test(Regs &r);
@@ -75,5 +76,8 @@ void palette_upload(Regs &r);
 // Bild auf den Bildschirm (0x269F0, screen.cpp); Bereich des Bildspeichers für den Prüfmodus.
 void screen_output(Regs &r);
 void screen_output_range(const Regs &r, uint8_t *&start, size_t &size);
+// Rechteck füllen (0x21C30, screen.cpp)
+void screen_fill(Regs &r);
+void screen_fill_range(const Regs &r, uint8_t *&start, size_t &size);
 
 }  // namespace bs::ersatz

@@ -34,3 +34,4 @@ extern bs_hook_23A40
 extern bs_hook_23CF0
 extern bs_hook_27540
 extern bs_hook_269F0
+extern bs_hook_21C30
