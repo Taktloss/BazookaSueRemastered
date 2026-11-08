@@ -79,6 +79,9 @@ add_executable(bazookasue
     src/gfx/settings.cpp
     src/runtime/quicksave.cpp
     src/game/subtitles.cpp
+    src/gfx/flc.cpp
+    src/launcher/archive.cpp
+    src/launcher/archive_view.cpp
     src/ui/overlay.cpp
     src/ui/style.cpp
     src/input/keyboard.cpp

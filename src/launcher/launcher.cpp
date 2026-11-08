@@ -12,6 +12,7 @@
 #include "imgui_impl_sdl3.h"
 #include "imgui_impl_sdlrenderer3.h"
 #include "gfx/settings.h"
+#include "launcher/archive_view.h"
 #include "launcher/setup.h"
 #include "ui/style.h"
 #include "platform/log.h"
@@ -105,6 +106,8 @@ void path_line(const fs::path &p, const char *empty) {
 }
 
 // Zum Testen: mit BS_SHOTS=<Verzeichnis> ein Bild des Menüs als launcher.bmp speichern.
+unsigned g_shot_frame = 10;  // BS_SHOT_FRAME
+
 void shot(SDL_Renderer *ren) {
     const char *dir = std::getenv("BS_SHOTS");
     if (!dir) return;
@@ -139,7 +142,11 @@ std::optional<Choice> run() {
     setup::Check src = setup::check_source(st.source);
     setup::Progress prog;
     std::thread worker;
-    bool installing = false, quit = false, play = false;
+    bool installing = false, quit = false, play = false, show_archive = false;
+    // Testen: BS_ARCHIV=<Name> öffnet das Archiv und spielt den Eintrag ab (docs/archive.md)
+    const char *archiv_test = std::getenv("BS_ARCHIV");
+    if (const char *n = std::getenv("BS_SHOT_FRAME")) g_shot_frame = unsigned(std::atoi(n));
+    if (archiv_test) show_archive = true;
     unsigned frame = 0;
     std::string install_error;
 
@@ -177,6 +184,12 @@ std::optional<Choice> run() {
         ImGui_ImplSDLRenderer3_NewFrame();
         ImGui_ImplSDL3_NewFrame();
         ImGui::NewFrame();
+        if (show_archive) {
+            show_archive = archive::draw_view(ren, setup::game_dir_for(st.source), archiv_test);
+            archiv_test = nullptr;
+            goto render;
+        }
+        {
         const ImGuiViewport *vp = ImGui::GetMainViewport();
         ImGui::SetNextWindowPos(vp->WorkPos);
         ImGui::SetNextWindowSize(vp->WorkSize);
@@ -271,17 +284,29 @@ std::optional<Choice> run() {
             ImGui::EndDisabled();
             ImGui::SameLine();
             if (ImGui::Button("Beenden", ImVec2(160, 0))) quit = true;
+            // Archiv: braucht lesbare Spieldaten (Ordner oder bereits eingerichtetes Abbild)
+            const bool data_ready =
+                src.ok && (src.kind == setup::Kind::Folder || setup::installed(st.source));
+            ImGui::SameLine();
+            ImGui::BeginDisabled(!data_ready);
+            if (ImGui::Button("Archiv...", ImVec2(160, 0))) show_archive = true;
+            ImGui::EndDisabled();
+            if (!data_ready && src.ok && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+                ImGui::SetTooltip("Erst einmal „Spielen“, damit die Daten eingerichtet sind.");
         }
         ImGui::End();
+        }
+    render:
 
         ImGui::Render();
         SDL_SetRenderScale(ren, io.DisplayFramebufferScale.x, io.DisplayFramebufferScale.y);
         SDL_SetRenderDrawColor(ren, 23, 18, 31, 255);
         SDL_RenderClear(ren);
         ImGui_ImplSDLRenderer3_RenderDrawData(ImGui::GetDrawData(), ren);
-        if (++frame == 10) shot(ren);
+        if (++frame == g_shot_frame) shot(ren);
         SDL_RenderPresent(ren);
     }
+    archive::close_view();
     if (installing) {  // Fenster während des Einrichtens geschlossen
         prog.cancel = true;
         worker.join();

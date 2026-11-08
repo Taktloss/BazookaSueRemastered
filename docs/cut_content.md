@@ -1,5 +1,7 @@
 # Gestrichene und ungenutzte Inhalte (erster Durchgang)
 
+> Im Port anseh- und anhörbar: Startmenü → „Archiv…“ (docs/archive.md).
+
 Stand: Phase 0. Methode: Textabgleich der Dateinamen in `CODE`, `INTRO/CODE` und `DEMO.EXE` mit
 den Dateien auf der CD, Werkzeug `tools/cutcontent/find_unreferenced.py`. Dazu kommen Lücken in
 den Nummerierungen und eine Sichtung von Einzelbildern der Animationen.
@@ -86,7 +88,7 @@ Viele davon sehen nach **früheren Fassungen** von Szenen aus, die im Spiel als
 
 ## 3. Ungenutzte Musik (MIDI)
 
-13 von 27 MIDI-Dateien sind unreferenziert **[B]**:
+14 von 27 MIDI-Dateien sind unreferenziert **[B]** (bis 2026-11-08 stand hier versehentlich 13):
 
 - **Ältere Fassungen**: `TOWNS`, `MOTEL`, `MAP`, `BIBLIO`, `FRIEDHOF`, `LABOR`, `SUMPFLAB`,
   `VILLAA`, `VILLAI`. Das Spiel benutzt jeweils die Datei mit „2“ (`TOWNS2.MID` usw.) **[B]**.

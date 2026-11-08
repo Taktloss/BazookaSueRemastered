@@ -25,6 +25,8 @@ SDL3.
 - **Einstellungen im Spiel (F11)** als Overlay
 - **Schnellspeichern (F5) und Schnellladen (F9)**
 - **Untertitel** zur Sprachausgabe (aus den Texten im Spiel)
+- **Archiv** im Startmenü: gestrichene Filme (u. a. ein unveröffentlichter Trailer), frühere
+  Musikfassungen, ungenutzte Sprachzeilen und Geräusche
 - Linux nativ, Windows als MinGW-Cross-Build (unter Wine getestet)
 
 **Stand:** Intro und der Anfang von Tag 1 sind durchgespielt und laufen fehlerfrei. Der Rest wird gerade
