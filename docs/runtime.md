@@ -42,10 +42,13 @@ build/bazookasue <Spielverzeichnis> [--save <Verzeichnis>] [--keys <Tasten>] [--
 | `src/dos/install.*` | Ersatz für `INSTALL.EXE`: `sue.cfg`, `jvsound.cfg` |
 | `src/cdaudio/mscdex.*` | MSCDEX-Gerätebefehle (noch ohne Wiedergabe) |
 | `src/input/keyboard.*` | Tastatur-Warteschlange (vorläufig) |
+| `src/input/mouse.*` | Maus `int 33h` aus SDL-Ereignissen |
+| `src/gfx/vesa.*`, `vga.*`, `display.*` | VESA, VGA-Ports, SDL3-Fenster (`docs/gfx.md`) |
+| `src/runtime/timer.cpp`, `src/platform/pit.*` | PIT, Taktquelle, Aufruf der Timer-Handler (`docs/timer.md`) |
 | `src/platform/ports.cpp` | Port-Ein-/Ausgabe (ohne Hardware, protokolliert) |
 | `src/platform/log.*` | Protokoll |
 
-Noch leer, laut PLAN folgen: `gfx/` (VESA → SDL3), Maus in `input/`, `audio/`.
+Noch leer, laut PLAN folgt: `audio/`.
 
 ## 3. Speicher und Start
 
@@ -87,9 +90,8 @@ SR übersetzt Zugriffe mit Segmentpräfix ohne Segment **[B]** (0x5DA4D: `mov ed
 
 **Ende.** `int 21h/4Ch` springt per `longjmp` zurück nach `game::run`.
 
-**Timer.** `SR_CheckTimer` prüft `bs_timer_pending` und ruft dann `bs_run_timer` auf. Beides ist
-vorbereitet, aber noch ohne Funktion: Es gibt noch keine Timer-Quelle und keinen Aufruf der
-Interrupt-Handler.
+**Timer.** `SR_CheckTimer` prüft `bs_timer_pending` und ruft dann `bs_run_timer` auf, das die
+Handler über `bs_call_guest` auf dem Spielstack ausführt. Einzelheiten: `docs/timer.md`.
 
 ## 4. Dateien
 
@@ -118,13 +120,21 @@ geschrieben, als im Dialog L gewählt wurde. Zeilenende CRLF **[V]**.
 | `int 31h` | 0000h, 0001h, 0006h–0008h, 0100h, 0101h, 0200h, 0201h, 0204h, 0205h, 0300h, 0400h, 0500h–0503h, 0600h, 0601h |
 | `int 16h` | 00h/10h (Warteschlange, sonst stdin), 01h/11h |
 | `int 2Fh` (PM) | 1686h |
+| `int 21h` | zusätzlich 34h (InDOS-Flag, zeigt auf 0) |
+| `int 33h` (PM) | 00h–08h, 0Bh, 0Fh, 1Ah |
 | über 0300h: `int 21h` | 6300h (leere DBCS-Tabelle) |
 | über 0300h: `int 2Fh` | 1600h, 160Ah (kein Windows), 1500h (ein CD-Laufwerk D:), 150Bh, 150Ch (MSCDEX 2.23), 1510h (Gerätebefehle 03h, 0Ch, 0Dh, 0Eh, 84h, 85h, 88h) |
-| über 0300h: `int 10h` | `4Fxxh` beendet den Lauf (Meilenstein) |
+| über 0300h: `int 21h` | 3400h (InDOS-Flag) |
+| über 0300h: `int 10h` | 00h (Modus 03h/13h), 4F00h–4F03h, 4F05h–4F07h (`docs/gfx.md`) |
 
-Ports: Lesen liefert 0xFF bzw. 0xFFFF, Schreiben wird verworfen. Jeder Port wird beim ersten Zugriff
-protokolliert (`BS_TRACE=port`). Beim Start bis zur VESA-Anfrage greift das Spiel auf keinen Port zu
-**[B]**.
+Ports (Nummer auf 10 Bit maskiert wie am ISA-Bus): VGA 3C6h–3C9h/3DAh (`gfx/vga.cpp`), PIT 40h–43h
+(`platform/pit.cpp`), PIC 20h/A0h werden ignoriert. Alle übrigen liefern 0xFF bzw. 0xFFFF, Schreiben
+wird verworfen; jeder Port wird beim ersten Zugriff protokolliert (`BS_TRACE=port`). Bis zur ersten
+VESA-Anfrage greift das Spiel auf keinen Port zu **[B]**.
+
+Dateien, die das Spiel mit Schreibrecht öffnet, bleiben bis zum ersten Schreiben die Originale (nur
+lesend). Erst dann kopiert `int21.cpp` sie ins Speicherverzeichnis. Die Soundbibliothek öffnet WAV- und
+MIDI-Dateien mit Schreibrecht, schreibt aber nicht **[B]**.
 
 CD-Inhaltsverzeichnis für MSCDEX (`docs/inventory.md` §1): Spur 1 Daten ab LBA 0 **[B]**, Spur 2 Audio
 ab LBA 233 008, Lead-out 269 837. Die Spur-2-Adresse setzt voraus, dass es genau eine Audiospur mit
@@ -146,10 +156,9 @@ auf stdout und wartete per `int 16h/00h` auf eine Taste. In diesem Pfad kommt zu
 
 ## 7. Offene Punkte
 
-- **Grafik:** VESA 4F00h–4F07h → SDL3 (nächster Meilenstein).
-- **Timer und Interrupt-Handler:** Quelle für `bs_timer_pending`, Aufruf der Handler aus den Vektoren
-  (`pm_vector`). Dabei die Stackumschaltung der Handler prüfen.
-- **Eingabe:** Tastatur über SDL statt Warteschlange/stdin; Maus (`int 33h` über 0300h).
+- **Meilenstein „Grafik“ erreicht** (2026-11-08, `docs/gfx.md` §4): erste Szene mit Animation.
+- **Eingabe:** Tastatur über SDL statt Warteschlange/stdin; Maus mit echter Eingabe prüfen.
+- **Timer:** offene Punkte in `docs/timer.md` §6.
 - **CD-Audio:** Wiedergabe der Audiospur (Datei oder Image); Spur-2-Adresse gegen DOSBox-X prüfen.
 - **`int 21h/41h`** löscht nur im Speicherverzeichnis. Ob das Spiel Originaldateien löscht, ist offen.
 - Die Fehlercodes und Rückgabewerte von `int 21h`/`int 31h` sind nach Referenz umgesetzt. Ein

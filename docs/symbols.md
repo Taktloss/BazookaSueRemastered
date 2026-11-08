@@ -21,7 +21,16 @@ Wird ein Name in `recomp/x64/global_aliases.sci` übernommen, steht das in der S
 | 0x12270 | `sound_memory_init` | | **[V]** | „MaxMemUsage : %s Bytes“, „ACHTUNG : wavs/midis und sonstige SFX …“ |
 | 0x110A0–0x118F0 | Sound-Glue (15 Funktionen) | | **[B]** | einziger Aufrufer der Soundbibliothek aus der Engine, siehe `engine/interfaces.md` §2 |
 | 0x295B0 | `sound_setup_dialog` | | **[B]** | „Select music card type“, `blaster=`, `mpuio=`; einziger Aufrufer 0x11140 |
-| 0x29020 | `isr_engine_timer` | | **[V]** | Interrupt-Handler (`iretd`), leitet weiter an `[0xABF6C]` (alter Vektor) |
+| 0x29020 | `isr_engine_timer` | | **[B]** | Timer-Handler der Engine (`docs/timer.md`), leitet weiter an `[0xABF6C]` (alter Vektor) |
+| 0x291B0 / 0x29130 | `timer_install` / `timer_remove` | | **[B]** | `docs/timer.md` §1 |
+| 0x29270–0x29390 | Engine-Timer-API | | **[B]** | `docs/timer.md` §1 |
+| 0x12E90 | Rückruf Spielzeit | | **[B]** | `add [0x8774C], 0x1F12` |
+| 0x130C0, 0x16FD3 | Scheduler | | **[B]** | warten auf `Zeit − Start ≥ Periode` |
+| 0x1DF70 | `delay` | | **[V]** | n × 0x3A42 Takte |
+| 0x110A0 | `sound_init` (Glue) | | **[B]** | `jv_init` 0x4019C mit `<PATCH>jvsound.cfg`, 1 = Erfolg; sonst Meldung 0x80AE0 |
+| 0x2E853 | `isr_jv_timer` | | **[B]** | Timer-Handler der Soundbibliothek, addiert den Teiler auf [0x8774C] |
+| 0x210B0 | `vesa_init` | | **[B]** | `docs/gfx.md` §1 |
+| 0x21C30 | Füllen mit Bankwechsel | | **[V]** | Rechteck füllen, 4F05h je Bank |
 
 ## 2. Skriptbefehle **[B]**
 
@@ -98,6 +107,10 @@ Deshalb wird jede Funktion gegen das Verhalten im DOSBox-X-Orakel geprüft, bevo
 |---|---|---|---|
 | 0x920FC | `command_table` | **[B]** | §1 |
 | 0x9251C | `error_buffer` | **[V]** | Ziel von `sprintf` vor `fatal_error` |
+| 0x8774C | Spielzeit in PIT-Takten | **[B]** | `docs/timer.md` |
+| 0xABCC0 / 0xABCE4 / 0xABEFA | VESA: Fensterbasis / Granularität / Fensternummer | **[B]** | 0x21C30 |
+| 0xABCF0 | VESA-Modusliste (Kopie) | **[B]** | 0x210B0 |
+| 0x80F4C | `"%svideo.cfg"` | **[B]** | Detailstufe aus der Leistungsmessung |
 | 0xAD414 / 0xAD418 | `_argc` / `_argv` | **[V]** | Argumente für `main_` |
 | 0x911C0 | Größe des Datensegments | **[V]** | Ergebnis von `lsl` + 1 (0x586E4); vom Startcode mit ESP vorbelegt **[B]** |
 | 0x911BC–0x911F8 | Variablen des Watcom-Startcodes | **[B]** | Liste mit Belegung im Port: `docs/runtime.md` §3 |

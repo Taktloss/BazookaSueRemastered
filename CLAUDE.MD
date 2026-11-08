@@ -39,8 +39,11 @@ Lies zuerst PLAN.md (Datei heißt `PLAN.MD`), dort stehen Ziel, Phasen und Arbei
   - **Meilenstein „Start“ erreicht:** Init-Routinen, `sue.cfg`, MSCDEX, `CODE`/`DAT` öffnen, dann erste
     VESA-Anfrage `4F00h` → sauberes Ende. Nicht umgesetzte Interrupts brechen mit Rücksprungadresse ab
     (`gdb` zeigt `loc_XXXXX` = Original-Adresse).
-  - Nächster Meilenstein: **Grafik** (VESA 4F00h–4F07h → SDL3-Fenster), dann Timer/Interrupt-Handler,
-    Eingabe (Tastatur/Maus über SDL), CD-Audio. Offene Punkte: `docs/runtime.md` §7.
+  - **Meilenstein „Grafik“ erreicht (2026-11-08):** VESA 101h (640×480×8) → SDL3, Palette über 3C8h/3C9h,
+    PIT + Timer-Handler (`docs/gfx.md`, `docs/timer.md`). Die erste Szene läuft animiert.
+    Tests ohne Fenster: `SDL_VIDEO_DRIVER=offscreen BS_SHOTS=<dir>` speichert Bilder.
+  - Nächste Schritte: Eingabe über SDL (Tastatur statt Warteschlange, Maus prüfen), dann Sound
+    (Glue-Funktionen ersetzen) und CD-Audio. Offene Punkte: `docs/runtime.md` §7, `docs/timer.md` §6.
 - **Neu entdeckt:** `INTRO/DEMO.EXE` ist eine **andere** EXE (504 335 statt 519 547 Byte). Sie braucht
   eigene Steuerdateien (Meilenstein „Intro“).
 - DOSBox-X mit Debugger: `~/src/dosbox-x/src/dosbox-x` (aus einem Terminal starten), siehe `docs/toolchain.md` §6.3.

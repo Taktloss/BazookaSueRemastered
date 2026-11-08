@@ -24,7 +24,8 @@ Steuerdatei ändert.
    (`-felf64 -O1`). Die Include-Reihenfolge ist: Ausgabe, `recomp/x64/` (eigene `misc.inc`, `macros.inc`,
    `extern.inc`), `external/SR/SR/x64-support/` (allgemeine SR-Makros). Zu weite kurze Sprünge
    wandelt `repair_short_jumps.py` aus `SR-games/Albion` um, bis NASM fehlerfrei durchläuft.
-   Vorher wird `cseg01` beschreibbar gemacht (§4.2). Ergebnis: `build/recomp/DEMO.o`.
+   Vorher werden Datenverweise hinter Ersatzbefehlen umgebogen (§3.3) und `cseg01` wird beschreibbar
+   gemacht (§4.2). Ergebnis: `build/recomp/DEMO.o`.
 
 Prüfwerkzeuge (`tools/recomp/`):
 - `sr_coverage.py` zählt, welche Ghidra-Funktionen SR als Code übersetzt hat.
@@ -116,11 +117,17 @@ Hilfsregister **[B]** (`asm_call.inc`, `asm_pushx.inc` von Albion).
 | `ftst` | 2 | `ftst` nativ | SR-x64 kennt `ftst` nicht |
 | `aam 0Ah` | 2 | Division über `r8`/`r9` | gibt es im 64-Bit-Modus nicht (Zahl → Text in der Runtime) |
 | `call` + Tabelle (0x5FB7B) | 1 | `mov edi, Tabelle` + `RET` | Der Aufgerufene (`pop edi; ret`) liefert die Adresse der Tabelle hinter dem `call` |
+| `mov ebx, [0x8774C]` vor `idiv` (0x12CA1) | 1 | dasselbe + `cmp ebx, 1` / `adc ebx, 0` | Fehler des Originals: Die Leistungsmessung teilt durch die gezählten PIT-Takte, auf schnellen Rechnern 0 → Division durch null (`docs/timer.md` §3). 0 wird 1 |
 | `lea eax, [n·3 + 0x57140]` (int386/int386x) | 2 | `mov eax, [n·4 + bs_int_stubs]` | Watcom springt mit berechneter Adresse in eine Tabelle von 256 Stubs `int n; ret` zu je 3 Byte (0x5709A und 0x57111) **[B]**. Im Rekompilat sind das nur Datenbytes, die CPU würde ein echtes `int` ausführen. Ersatz: Tabelle übersetzter Stubs in `src/runtime/int_stubs.asm` |
 
 Platzhalter `{DATA:loc_A-loc_B}`: SR legt hinter jedem Ersatz eine neue Einsprungstelle an **[B]**
 (`SR_full.c`, `SR_disassemble_replace_instructions`). Folgen Daten, muss der Ersatz sie mit abdecken.
 Die Bytes stammen aus der EXE und werden erst beim Build eingesetzt. So bleiben sie aus dem Repo.
+
+Verweise auf diese Daten gibt SR relativ zum ersetzten Befehl aus, als `(loc_S + (k))`. Nach dem
+Ersatz steht dort aber Code: Der Zähler hinter dem `iretd` bei 0x2E8EC überschrieb das `RET` des
+Timer-Handlers, und der Handler kehrte nie zurück **[B]** (Phase 2). `recomp/fix_data_refs.py` biegt
+solche Verweise nach dem SR-Lauf auf `loc_A` um (9 Stellen: 0x2E8ED, 0x3598C, 0x36CB4).
 
 ### 3.4 `external_procedures.sci`
 
