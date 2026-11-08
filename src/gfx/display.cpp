@@ -20,6 +20,7 @@
 #include "input/script.h"
 #include "platform/log.h"
 #include "runtime/game_state.h"
+#include "runtime/quicksave.h"
 #include "ui/overlay.h"
 #include "xbrz.h"
 
@@ -237,6 +238,13 @@ void pump() {
             continue;
         }
         if (ui::overlay::event(e)) continue;
+        // F5/F9: Schnellspeichern/-laden (Port, docs/quicksave.md); die Engine nutzt nur F1–F4
+        if (e.type == SDL_EVENT_KEY_DOWN && !e.key.repeat &&
+            (e.key.scancode == SDL_SCANCODE_F5 || e.key.scancode == SDL_SCANCODE_F9)) {
+            if (e.key.scancode == SDL_SCANCODE_F5) quicksave::request_save();
+            else quicksave::request_load();
+            continue;
+        }
         switch (e.type) {
             case SDL_EVENT_QUIT:
                 log::info("Fenster geschlossen");

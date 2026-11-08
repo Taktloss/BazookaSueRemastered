@@ -77,6 +77,7 @@ add_executable(bazookasue
     src/gfx/display.cpp
     src/gfx/hotspots.cpp
     src/gfx/settings.cpp
+    src/runtime/quicksave.cpp
     src/ui/overlay.cpp
     src/ui/style.cpp
     src/input/keyboard.cpp

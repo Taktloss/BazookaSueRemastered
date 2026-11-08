@@ -46,11 +46,15 @@ extern watcom_init_rtns         ; 0x57490: Watcom __InitRtns (EAX = höchste Pri
 extern watcom_call_main         ; 0x57440: Stackreserve, ruft main_(argc, argv), danach exit
 extern bs_timer_pending         ; uint32_t, != 0: Timer-Interrupt steht aus
 extern bs_run_timer             ; void bs_run_timer(void)
+extern bs_vm_pending            ; uint32_t, != 0: Port-Aktion zwischen zwei Skriptbefehlen (Schnellspeichern)
+extern bs_run_vm_hook           ; void bs_run_vm_hook(void)
 extern bs_fatal_unreachable     ; [[noreturn]] void bs_fatal_unreachable(uint32_t id)
 
 global bs_run_game
 global bs_call_guest
 global SR_CheckTimer
+global bs_vm_hook
+global bs_call_guest_eax
 global SR_fpu_emulator_install
 
 %ifidn __OUTPUT_FORMAT__, elf64
@@ -138,6 +142,69 @@ bs_call_guest:
         pop rbp
         ret
 %endif
+
+; uint32_t bs_call_guest_eax(uint32_t *esp_slot, uint32_t address, uint32_t eax)
+;   Wie bs_call_guest, übergibt EAX (Watcom-Registerkonvention, 1. Argument) und gibt EAX zurück.
+align 16
+bs_call_guest_eax:
+%ifidn __OUTPUT_FORMAT__, win64
+        WIN_FRAME_ENTER
+        mov r11d, [rcx]
+        mov r10d, edx
+        mov eax, r8d
+        CALL r10
+        WIN_FRAME_LEAVE                 ; schreibt r11d zurück, EAX bleibt
+%else
+        push rbp
+        push rbx
+        push r12
+        push r13
+        push r14
+        push r15
+        push rdi
+        mov r11d, [rdi]
+        mov r10d, esi
+        mov eax, edx
+        CALL r10
+        pop rdi
+        mov [rdi], r11d
+        pop r15
+        pop r14
+        pop r13
+        pop r12
+        pop rbx
+        pop rbp
+%endif
+        ret
+
+; bs_vm_hook: per instruction_replacements.sci vor dem Holen jedes Skriptbefehls (0x1300E, 0x13045)
+;   nativ aufgerufen, Stacklage wie bei SR_CheckTimer. Kostet ohne Auftrag nur einen Vergleich.
+align 16
+bs_vm_hook:
+        pushfq
+        cmp dword [rel bs_vm_pending], 0
+        jne .run
+        popfq
+        ret
+    .run:
+        PUSH32 eax, ecx, edx, esi, edi, ebx, ebp
+%ifidn __OUTPUT_FORMAT__, win64
+        mov r10, [rsp+2*8+FIRST_PARAMETER_OFFSET]
+        mov [r10], r11d
+        sub rsp, 4*8
+        call bs_run_vm_hook
+        add rsp, 4*8
+        mov r10, [rsp+2*8+FIRST_PARAMETER_OFFSET]
+%else
+        mov r10, [rsp+2*8]
+        mov [r10], r11d
+        call bs_run_vm_hook
+        mov r10, [rsp+2*8]
+%endif
+        mov r11d, [r10]
+        POP32 eax, ecx, edx, esi, edi, ebx, ebp
+        popfq
+        ret
 
 ; SR_CheckTimer: von den ACTION-Makros (recomp/x64/macros.inc) mit nativem call aufgerufen,
 ;   bei Rückwärtssprüngen, Schleifen und Aufrufen. Muss alle x86-Register und Flags erhalten.

@@ -2,3 +2,7 @@ loc_10010,main_
 loc_57440,watcom_call_main
 loc_57490,watcom_init_rtns
 loc_80000,bs_obj3_base
+loc_1EDA0,bs_engine_load_game
+loc_1F0A0,bs_engine_save_game
+loc_18DC0,bs_engine_after_load
+loc_1DFC0,bs_engine_load_room

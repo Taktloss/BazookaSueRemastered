@@ -23,6 +23,7 @@ SDL3.
 - **Hotspot-Anzeige (F12):** zeigt, wo man klicken kann (siehe unten)
 - **Bildfilter:** Scharf-Weich, xBRZ (abgerundete Kanten), Röhreneffekt, ganzzahlige Skalierung
 - **Einstellungen im Spiel (F11)** als Overlay
+- **Schnellspeichern (F5) und Schnellladen (F9)**
 - Linux nativ, Windows als MinGW-Cross-Build (unter Wine getestet)
 
 **Stand:** Intro und der Anfang von Tag 1 sind durchgespielt und laufen fehlerfrei. Der Rest wird gerade
@@ -85,6 +86,7 @@ Das Menü merkt sich deine Auswahl. Mehr dazu in [docs/launcher.md](docs/launche
 | Rechtsklick auf Person/Gegenstand | Aktionssymbole (ansehen, nehmen, reden, …) |
 | Rechtsklick auf Sue | Inventar |
 | Alt+Enter | Vollbild an/aus |
+| F5 / F9 | Schnellspeichern / Schnellladen (Platz 99) |
 | F11 | Einstellungen (Bildfilter, Röhreneffekt, Vollbild, Hotspots) |
 | F12 | Hotspot-Anzeige: alles → nur Objekte → nur Bereiche → aus |
 

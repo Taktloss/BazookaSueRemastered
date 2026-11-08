@@ -59,6 +59,8 @@ Lies zuerst PLAN.md (Datei heißt `PLAN.MD`), dort stehen Ziel, Phasen und Arbei
 - **Neu entdeckt:** `INTRO/DEMO.EXE` ist eine **andere** EXE (504 335 statt 519 547 Byte). Die Haupt-EXE
   spielt das Intro mit den Intro-Daten vollständig ab **[B]**; ob sich die Intro-EXE anders verhält, ist offen **[V]**. Sie ist ein älterer
   Beta-Build derselben Engine (Text „Testen der BETA Version“, ohne Inventar); für das Intro unnötig.
+- **Schnellspeichern F5 / Schnellladen F9** (2026-11-08, docs/quicksave.md): Engine-Routinen über einen
+  Haken zwischen zwei Skriptbefehlen (bs_vm_hook); Linux und Wine geprüft.
 - **Bildfilter und Overlay** (2026-11-08, docs/gfx.md §5): F11 öffnet Einstellungen im Spiel (ImGui);
   Pixelig/Scharf-Weich/xBRZ (external/xbrz 1.9), Röhreneffekt, ganzzahlig; `anzeige.cfg`. Geprüft per
   Fensterbild (`BS_SHOTS_FENSTER`), im echten Fenster vom Nutzer noch nicht.

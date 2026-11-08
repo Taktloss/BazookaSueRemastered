@@ -227,7 +227,7 @@ std::optional<Choice> run() {
             ImGui::SameLine();
             if (ImGui::Checkbox("Röhreneffekt (Scanlines)", &video.crt)) gfx::settings::save(video);
         }
-        ImGui::TextDisabled("Im Spiel: F11 Einstellungen, F12 Hotspots, Alt+Enter Vollbild.");
+        ImGui::TextDisabled("Im Spiel: F5/F9 Schnellspeichern/-laden, F11 Einstellungen, F12 Hotspots, Alt+Enter Vollbild.");
         ImGui::EndDisabled();
 
         ui::heading("Spielstände");
