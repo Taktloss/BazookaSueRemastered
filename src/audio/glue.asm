@@ -3,7 +3,7 @@
 ; Das Rekompilat ruft sie mit dem Gast-CALL auf (Rücksprungadresse auf dem 32-Bit-Stack in r11d).
 ; Watcom-Registerkonvention: Argumente in eax, edx, ebx, ecx; Rückgabe in eax; alle anderen
 ; Register bleiben erhalten. Die Stubs sichern die Gastregister, rufen die C++-Funktion nach SysV
-; (rdi, rsi, rdx, rcx) mit ausgerichtetem Stack auf und springen über den Gaststack zurück.
+; (rdi, rsi, rdx, rcx) bzw. Windows x64 (rcx, rdx, r8, r9) mit ausgerichtetem Stack auf und springen über den Gaststack zurück.
 
 %macro GLUE 1
 global bs_glue_%1
@@ -19,10 +19,19 @@ bs_glue_%1:
         push r11
         mov rbp, rsp
         and rsp, -16
+%ifidn __OUTPUT_FORMAT__, win64
+        ; Windows: rcx, rdx, r8, r9 und 32 Byte Schattenbereich
+        sub rsp, 4*8
+        mov r9d, ecx
+        mov r8d, ebx
+        ; edx ist schon das zweite Argument
+        mov ecx, eax
+%else
         mov edi, eax
         mov esi, edx
         mov edx, ebx
         ; ecx ist schon das vierte Argument
+%endif
         call bs_sound_%1
         mov rsp, rbp
         pop r11
@@ -37,8 +46,12 @@ bs_glue_%1:
         jmp r8
 %endmacro
 
+%ifidn __OUTPUT_FORMAT__, elf64
 section .note.GNU-stack noalloc noexec nowrite progbits
 section .text progbits alloc exec nowrite align=16
+%else
+section .text code align=16
+%endif
 
 GLUE init
 GLUE exit

@@ -11,6 +11,36 @@
 
 %include "asm_call.inc"
 %include "asm_pushx.inc"
+%include "asm_unwind.inc"
+
+; Windows (win64): Argumente in rcx/rdx, 32 Byte Schattenbereich, rsi/rdi gehören dem Aufgerufenen.
+; Die SR-Brücken (asm_int.asm, asm_inout.asm) erwarten dort den Rahmen aus SECTION_PROLOG
+; (asm_unwind.inc): rsi, rdi, rbp, rbx, r13 gesichert, 4*8 Byte reserviert, r13 = rsp, und den Zeiger
+; auf den 32-Bit-Stackzeiger bei [rsp+FIRST_PARAMETER_OFFSET] (Heimplatz des ersten Arguments).
+; bs_run_game und bs_call_guest bauen genau diesen Rahmen.
+%ifidn __OUTPUT_FORMAT__, win64
+%macro WIN_FRAME_ENTER 0
+        push rsi
+        push rdi
+        push rbp
+        push rbx
+        push r13
+        sub rsp, 4*8
+        mov r13, rsp
+        mov [rsp+FIRST_PARAMETER_OFFSET], rcx
+%endm
+%macro WIN_FRAME_LEAVE 0
+        mov rcx, [rsp+FIRST_PARAMETER_OFFSET]
+        mov [rcx], r11d
+        add rsp, 4*8
+        pop r13
+        pop rbx
+        pop rbp
+        pop rdi
+        pop rsi
+        ret
+%endm
+%endif
 
 extern watcom_init_rtns         ; 0x57490: Watcom __InitRtns (EAX = höchste Priorität)
 extern watcom_call_main         ; 0x57440: Stackreserve, ruft main_(argc, argv), danach exit
@@ -23,8 +53,12 @@ global bs_call_guest
 global SR_CheckTimer
 global SR_fpu_emulator_install
 
+%ifidn __OUTPUT_FORMAT__, elf64
 section .note.GNU-stack noalloc noexec nowrite progbits
 section .text progbits alloc exec nowrite align=16
+%else
+section .text code align=16
+%endif
 
 ; void bs_run_game(uint32_t *esp_slot)
 ;   Ablauf wie am Ende des Watcom-Startcodes (0x552F2–0x552FE): __InitRtns(0xFF), EBP = 0,
@@ -33,6 +67,16 @@ section .text progbits alloc exec nowrite align=16
 ;   Kehrt nur zurück, wenn main_ zurückkehrt, ohne exit aufzurufen; das kommt im Original nicht vor, weil 0x57440 danach exit aufruft (int 21h/4Ch beendet über C++).
 align 16
 bs_run_game:
+%ifidn __OUTPUT_FORMAT__, win64
+        WIN_FRAME_ENTER
+        mov r11d, [rcx]
+        xor ebp, ebp
+        mov eax, 0FFh
+        CALL watcom_init_rtns
+        xor ebp, ebp
+        CALL watcom_call_main
+        WIN_FRAME_LEAVE
+%else
         push rbp
         push rbx
         push r12
@@ -57,6 +101,7 @@ bs_run_game:
         pop rbx
         pop rbp
         ret
+%endif
 
 ; void bs_call_guest(uint32_t *esp_slot, uint32_t address)
 ;   Ruft eine übersetzte Funktion (Original-Adresse = Host-Adresse, z. B. ein Interrupt-Handler
@@ -66,6 +111,13 @@ bs_run_game:
 ;   Aufrufer (SR_CheckTimer) sichert eax/ecx/edx/esi/edi, ebx/ebp sichert dieser Code.
 align 16
 bs_call_guest:
+%ifidn __OUTPUT_FORMAT__, win64
+        WIN_FRAME_ENTER
+        mov r11d, [rcx]
+        mov r10d, edx
+        CALL r10
+        WIN_FRAME_LEAVE
+%else
         push rbp
         push rbx
         push r12
@@ -85,6 +137,7 @@ bs_call_guest:
         pop rbx
         pop rbp
         ret
+%endif
 
 ; SR_CheckTimer: von den ACTION-Makros (recomp/x64/macros.inc) mit nativem call aufgerufen,
 ;   bei Rückwärtssprüngen, Schleifen und Aufrufen. Muss alle x86-Register und Flags erhalten.
@@ -101,10 +154,21 @@ SR_CheckTimer:
     .run:
         ; [rsp] = Flags, [rsp+8] = Rücksprung, [rsp+16] = esp_slot
         PUSH32 eax, ecx, edx, esi, edi
+%ifidn __OUTPUT_FORMAT__, win64
+        ; esp_slot liegt im Rahmen bei [Rahmen+FIRST_PARAMETER_OFFSET]; Rahmen = rsp+16 hier.
+        ; C darf rcx/rdx/r8–r11 verändern, rsi/rdi nicht; eax/ecx/edx liegen auf dem Gaststack.
+        mov r10, [rsp+2*8+FIRST_PARAMETER_OFFSET]
+        mov [r10], r11d
+        sub rsp, 4*8                    ; Schattenbereich, rsp bleibt ausgerichtet
+        call bs_run_timer
+        add rsp, 4*8
+        mov r10, [rsp+2*8+FIRST_PARAMETER_OFFSET]
+%else
         mov r10, [rsp+2*8]              ; esp_slot
         mov [r10], r11d
         call bs_run_timer               ; rsp ist hier 16-Byte-ausgerichtet
         mov r10, [rsp+2*8]
+%endif
         mov r11d, [r10]
         POP32 eax, ecx, edx, esi, edi
         popfq
@@ -114,5 +178,9 @@ SR_CheckTimer:
 ;   gibt es immer eine FPU; ein Aufruf ist ein Fehler.
 align 16
 SR_fpu_emulator_install:
+%ifidn __OUTPUT_FORMAT__, win64
+        mov ecx, 1                      ; Rahmen hat den Schattenbereich schon
+%else
         mov edi, 1
+%endif
         call bs_fatal_unreachable

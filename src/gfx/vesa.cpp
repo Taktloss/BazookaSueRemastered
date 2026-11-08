@@ -1,11 +1,9 @@
 #include "gfx/vesa.h"
 
-#include <sys/mman.h>
-#include <unistd.h>
-
 #include <cstring>
 
 #include "platform/log.h"
+#include "platform/vmem.h"
 #include "runtime/memory.h"
 
 namespace bs::gfx::vesa {
@@ -28,7 +26,7 @@ constexpr Mode kModes[] = {
     {0x100, 640, 400}, {0x101, 640, 480}, {0x103, 800, 600}, {0x105, 1024, 768},
 };
 
-int g_fd = -1;
+vmem::Shared g_shared;
 uint8_t *g_vram = nullptr;      // Host-Abbildung des ganzen Bildspeichers
 uint16_t g_info_seg = 0;        // DOS-Block für OEM-Text und Modusliste
 
@@ -39,10 +37,8 @@ uint32_t g_start = 0;
 uint32_t g_bank = 0;
 
 void map_window(uint32_t bank) {
-    void *want = mem::ptr(kWindowLin);
-    void *p = mmap(want, kWindowSize, PROT_READ | PROT_WRITE, MAP_SHARED | MAP_FIXED, g_fd,
-                   off_t(bank) * kWindowSize);
-    if (p != want) log::fatal("VESA-Fenster: Bank %u lässt sich nicht einblenden", bank);
+    if (!g_shared.map_at(kWindowLin, size_t(bank) * kWindowSize, kWindowSize, true))
+        log::fatal("VESA-Fenster: Bank %u lässt sich nicht einblenden", bank);
     g_bank = bank;
 }
 
@@ -184,14 +180,9 @@ void vbe(RealModeRegs &r) {
 }  // namespace
 
 void init() {
-    g_fd = memfd_create("bs-vram", 0);
-    if (g_fd < 0 || ftruncate(g_fd, kVramSize) != 0) log::fatal("Bildspeicher: memfd fehlgeschlagen");
-    void *p = mmap(nullptr, kVramSize, PROT_READ | PROT_WRITE, MAP_SHARED, g_fd, 0);
-    if (p == MAP_FAILED) log::fatal("Bildspeicher: mmap fehlgeschlagen");
-    g_vram = static_cast<uint8_t *>(p);
-    void *want = mem::ptr(kWindowLin);
-    if (mmap(want, kWindowSize, PROT_READ | PROT_WRITE, MAP_SHARED | MAP_FIXED_NOREPLACE, g_fd, 0) !=
-        want)
+    if (!g_shared.create(kVramSize)) log::fatal("Bildspeicher lässt sich nicht anlegen");
+    g_vram = g_shared.host();
+    if (!g_shared.map_at(kWindowLin, 0, kWindowSize, false))
         log::fatal("VESA-Fenster bei 0x%X lässt sich nicht einblenden", kWindowLin);
     g_info_seg = mem::dos_alloc(8, nullptr);
     if (g_info_seg == 0) log::fatal("Kein DOS-Speicher für die VBE-Info");

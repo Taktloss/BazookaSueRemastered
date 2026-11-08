@@ -4,6 +4,7 @@
 # Aufruf: recomp/build-x64.sh <Pfad zu DEMO.EXE> [--nur-sr]
 #   --nur-sr  nur SR laufen lassen (ohne NASM), z. B. beim Erstellen der .sci-Dateien
 # Umgebung: BS_BUILD_DIR = Build-Verzeichnis (Standard: <Repo>/build); CMake setzt es.
+#           BS_NASM_FORMAT = elf64 (Linux, Standard) oder win64 (Windows); CMake setzt es.
 #
 # Ins Repo gehören nur dieses Script, SR.cfg und x64/*.sci. Alles, was hier entsteht (SR.exe,
 # DEMO.asm, Protokolle), liegt im Build-Verzeichnis und wird nie eingecheckt.
@@ -15,6 +16,7 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 ROOT=$(cd "$HERE/.." && pwd)
 SRC="$ROOT/external/SR/SR"
 BUILD=${BS_BUILD_DIR:-$ROOT/build}
+FORMAT=${BS_NASM_FORMAT:-elf64}
 TOOL="$BUILD/sr-tool-x64"
 OUT="$BUILD/recomp"
 
@@ -62,13 +64,17 @@ python3 "$HERE/fix_data_refs.py" "$HERE/x64/instruction_replacements.sci" "$OUT"
 
 # Die Soundbibliothek legt Variablen in obj1 ab (z. B. 0x3579A–0x357A5, geschrieben bei 0x1116F).
 # Laut LE-Kopf ist obj1 nur lesbar/ausführbar, unter DOS/4GW deckt DS aber den ganzen Adressraum
-# ab, das Schreiben gelingt also. Deshalb wird cseg01 beschreibbar (nur im ELF-Format).
+# ab, das Schreiben gelingt also. Deshalb wird cseg01 beschreibbar: im ELF-Format über das
+# Abschnittsflag, unter Windows zur Laufzeit (platform/vmem.cpp, COFF kennt kein solches Flag).
 sed -i 's/^section cseg01 progbits alloc exec nowrite/section cseg01 progbits alloc exec write/' DEMO.asm
 grep -q '^section cseg01 progbits alloc exec write' DEMO.asm
+# Marken um den Inhalt von cseg01 für die Laufzeit (Schnappschuss, Schreibschutz aufheben).
+sed -i 's/^%include "seg01.inc"$/global bs_code_begin, bs_code_end\nbs_code_begin:\n%include "seg01.inc"\nbs_code_end:/' DEMO.asm
+grep -q '^bs_code_end:' DEMO.asm
 python3 "$HERE/compact_source.py" "$OUT"
 REPAIR="$ROOT/external/SR/SR-games/Albion/SR/repair_short_jumps.py"
 nasm_run() {
-    nasm -felf64 -O1 -w+orphan-labels -w-number-overflow \
+    nasm -f"$FORMAT" -O1 -w+orphan-labels -w-number-overflow \
         -i"$OUT/" -i"$HERE/x64/" -i"$SRC/x64-support/" DEMO.asm -o DEMO.o 2> a.a
 }
 for pass in 1 2 3; do

@@ -10,8 +10,12 @@
 extern x86_int
 global bs_int_stubs
 
+%ifidn __OUTPUT_FORMAT__, elf64
 section .note.GNU-stack noalloc noexec nowrite progbits
 section .text progbits alloc exec nowrite align=16
+%else
+section .text code align=16
+%endif
 
 %assign n 0
 %rep 256
@@ -22,7 +26,11 @@ bs_int_stub_ %+ n:
 %assign n n+1
 %endrep
 
+%ifidn __OUTPUT_FORMAT__, elf64
 section .rodata progbits alloc noexec nowrite align=4
+%else
+section .rdata rdata align=4
+%endif
 bs_int_stubs:
 %assign n 0
 %rep 256

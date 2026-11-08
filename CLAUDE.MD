@@ -96,7 +96,8 @@ Siehe auch `docs/runtime.md` §7.
 2. Erster Raum mit korrekter Palette: erledigt.
 3. Maus/Tastatur, Sue läuft, Verben/Inventar: erledigt (Rechtsklick-Aktionen, Inventar, Optionen).
 4. Datei-I/O, FLC: erledigt (Intro-FLC vollständig); Zwischensequenzen im Spiel noch nicht gezielt gesehen.
-5. Sprache/Effekte: erledigt. 6. Musik/CD-Audio: erledigt, Klang **nicht** gegen DOSBox-X verglichen.
+5. Sprache/Effekte: erledigt. 6. Musik/CD-Audio: erledigt. Vom Nutzer im Fenster gespielt (2026-11-08): „Ton klingt gut, Spiel läuft sauber“;
+   ein genauer Vergleich mit DOSBox-X steht noch aus.
 7. Laden/Speichern: erledigt (Wiederherstellung nicht im Detail geprüft).
 8. Durchspielbar inkl. Intro: Intro + Spielstart erledigt. Durchspielen nach Lösung (xeen.de, kerstins-spieleloesungen.de)
    über `BS_CONTROL` begonnen (2026-11-08): Tag 1 bis „mit dem Wagen wegfahren“ ohne Fehler (Friseur, Kofferraum,

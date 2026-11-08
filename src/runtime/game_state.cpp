@@ -19,9 +19,6 @@
 
 extern "C" {
 // Rekompilat und Brücke (src/runtime/bridge.asm).
-extern uint8_t stack_start[];  // Stackanfang des Originals (ESP-Startwert, 0xBD740)
-// Abschnittsgrenzen vom Linker (ELF, Abschnittsnamen sind C-Bezeichner)
-extern uint8_t __start_cseg01[], __stop_cseg01[], __start_dseg03[], __stop_dseg03[];
 extern uint32_t bs_timer_pending;
 void bs_run_game(uint32_t *esp_slot);
 
@@ -55,14 +52,25 @@ constexpr uint32_t kDosMinor = 0x911F8;
 constexpr uint32_t kTextArea = 0xAD8E0;
 constexpr uint32_t kTextAreaEnd = 0xADCD4;  // dort beginnt der Stack eines Interrupt-Handlers
 
+// Rücksprung aus exit_game quer durch Rekompilat und Assembler-Brücken. Unter Windows wickelt
+// longjmp den Stack über Unwind-Daten ab, die die Brücken nicht haben; die GCC-Builtins springen
+// ohne Abwicklung, wie longjmp unter Linux.
+#ifdef _WIN32
+void *g_exit_jump[5];
+#define BS_SETJMP() __builtin_setjmp(g_exit_jump)
+#define BS_LONGJMP() __builtin_longjmp(g_exit_jump, 1)
+#else
 std::jmp_buf g_exit_jump;
+#define BS_SETJMP() setjmp(g_exit_jump)
+#define BS_LONGJMP() std::longjmp(g_exit_jump, 1)
+#endif
 int g_runs = 0;
 std::vector<uint8_t> g_code_image, g_data_image;  // Stand vor dem ersten Lauf
 
 void snapshot_or_restore() {
     if (g_runs++ == 0) {
-        g_code_image.assign(__start_cseg01, __stop_cseg01);
-        g_data_image.assign(__start_dseg03, __stop_dseg03);
+        g_code_image.assign(bs_code_begin, bs_code_end);
+        g_data_image.assign(bs_obj3_base, stack_start);
         mem::checkpoint();
         return;
     }
@@ -75,8 +83,8 @@ void snapshot_or_restore() {
     dos::reset_dpmi();
     input::mouse::reset();
     input::clear_keys();
-    std::memcpy(__start_cseg01, g_code_image.data(), g_code_image.size());
-    std::memcpy(__start_dseg03, g_data_image.data(), g_data_image.size());
+    std::memcpy(bs_code_begin, g_code_image.data(), g_code_image.size());
+    std::memcpy(bs_obj3_base, g_data_image.data(), g_data_image.size());
     mem::restore();
     X86_InterruptFlag = 1;
     bs_timer_pending = 0;
@@ -135,7 +143,7 @@ uint32_t *esp_slot() { return &g_esp; }
 int run(const StartParams &params) {
     snapshot_or_restore();
     setup_watcom_startup(params);
-    if (setjmp(g_exit_jump) == 0) {
+    if (BS_SETJMP() == 0) {
         bs_run_game(&g_esp);
         log::warn("main_ ist ohne exit zurückgekehrt");
     }
@@ -144,7 +152,7 @@ int run(const StartParams &params) {
 
 void exit_game(int code) {
     g_exit_code = code;
-    std::longjmp(g_exit_jump, 1);
+    BS_LONGJMP();
 }
 
 }  // namespace bs::game

@@ -8,6 +8,7 @@
 #include <unistd.h>
 
 #include <array>
+#include <filesystem>
 #include <string>
 #include <cerrno>
 #include <ctime>
@@ -22,6 +23,15 @@
 
 namespace bs::dos {
 namespace {
+
+// Host-Datei öffnen; unter Windows mit breitem Pfad und immer im Binärmodus.
+int open_path(const std::filesystem::path &p, int flags) {
+#ifdef _WIN32
+    return ::_wopen(p.c_str(), flags | O_BINARY, _S_IREAD | _S_IWRITE);
+#else
+    return ::open(p.c_str(), flags, 0644);
+#endif
+}
 
 using log::Channel;
 
@@ -98,7 +108,7 @@ int fd_for_write(uint16_t h) {
     File &f = g_files[h];
     const off_t pos = ::lseek(fd, 0, SEEK_CUR);
     const auto p = vfs::writable(f.dos_path.c_str(), true);
-    const int nfd = p ? ::open(p->c_str(), O_RDWR) : -1;
+    const int nfd = p ? open_path(*p, O_RDWR) : -1;
     if (nfd < 0) return -1;
     ::lseek(nfd, pos, SEEK_SET);
     ::close(fd);
@@ -117,16 +127,16 @@ void open_file(CpuRegs &r, bool create) {
     bool pending_copy = false;
     if (create) {
         if (auto p = vfs::writable(name, false))
-            fd = ::open(p->c_str(), O_RDWR | O_CREAT | O_TRUNC, 0644);
+            fd = open_path(*p, O_RDWR | O_CREAT | O_TRUNC);
         else
             errno = ENOENT;
     } else if (access == 0) {
-        if (auto p = vfs::find(name)) fd = ::open(p->c_str(), O_RDONLY);
+        if (auto p = vfs::find(name)) fd = open_path(*p, O_RDONLY);
         else errno = ENOENT;
     } else if (auto saved = vfs::find_saved(name)) {
-        fd = ::open(saved->c_str(), O_RDWR);
+        fd = open_path(*saved, O_RDWR);
     } else if (auto orig = vfs::find(name)) {
-        fd = ::open(orig->c_str(), O_RDONLY);
+        fd = open_path(*orig, O_RDONLY);
         pending_copy = true;
     } else {
         errno = ENOENT;

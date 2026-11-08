@@ -1,21 +1,21 @@
 #include "runtime/memory.h"
 
-#include <sys/mman.h>
-
 #include <cstring>
 #include <iterator>
 #include <map>
 
 #include "platform/log.h"
+#include "platform/vmem.h"
 
 namespace bs::mem {
 namespace {
 
 using log::Channel;
 
-constexpr uint32_t kPage = 4096;
-
-uint32_t round_page(uint32_t n) { return (n + kPage - 1) & ~(kPage - 1); }
+uint32_t round_page(uint32_t n) {
+    const uint32_t g = uint32_t(vmem::granularity());
+    return (n + g - 1) & ~(g - 1);
+}
 
 // Heap-Blöcke: lineare Adresse -> Größe (vom Spiel angefordert) und gemappte Größe.
 struct Block {
@@ -29,16 +29,7 @@ std::map<uint16_t, uint16_t> g_dos_used;
 std::map<uint32_t, Block> g_blocks_saved;
 std::map<uint16_t, uint16_t> g_dos_saved;
 
-uint32_t map_low(uint32_t bytes) {
-    void *p = mmap(nullptr, bytes, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_32BIT,
-                   -1, 0);
-    if (p == MAP_FAILED) return 0;
-    if (uintptr_t(p) + bytes > 0x100000000ull) {
-        munmap(p, bytes);
-        return 0;
-    }
-    return uint32_t(uintptr_t(p));
-}
+uint32_t map_low(uint32_t bytes) { return uint32_t(uintptr_t(vmem::alloc_low(bytes))); }
 
 // Größter freier DOS-Block (Paragraphen) und dessen Anfang.
 uint16_t dos_largest_free(uint16_t *start_out) {
@@ -67,10 +58,20 @@ uint16_t dos_find(uint16_t n) {
 }  // namespace
 
 void init() {
-    void *want = ptr(kDosLow);
-    void *p = mmap(want, kDosHigh - kDosLow, PROT_READ | PROT_WRITE,
-                   MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED_NOREPLACE, -1, 0);
-    if (p != want) log::fatal("DOS-Speicher 0x%X–0x%X lässt sich nicht einblenden", kDosLow, kDosHigh);
+    if (!vmem::make_code_writable(bs_code_begin, bs_code_end))
+        log::fatal("Codeabschnitt lässt sich nicht beschreibbar machen");
+    // DOS-Speicher am Stück, sonst stückweise: Unter Windows kann der Lader dort schon etwas
+    // abgelegt haben. Belegte Stücke gelten für die DOS-Verwaltung als vergeben.
+    if (!vmem::alloc_at(kDosLow, kDosHigh - kDosLow)) {
+        const uint32_t g = uint32_t(vmem::granularity());
+        uint32_t usable = 0;
+        for (uint32_t a = kDosLow; a < kDosHigh; a += g) {
+            if (vmem::alloc_at(a, g)) usable += g;
+            else g_dos_used[uint16_t(a >> 4)] = uint16_t(g >> 4);
+        }
+        if (usable < 0x40000) log::fatal("Zu wenig DOS-Speicher frei (%u KiB)", usable >> 10);
+        log::info("DOS-Speicher: %u KiB frei, Rest vom System belegt", usable >> 10);
+    }
     log::trace(Channel::Mem, "obj3 bei 0x%08X, DOS-Speicher 0x%X–0x%X", lin(bs_obj3_base), kDosLow,
                kDosHigh);
 }
@@ -86,7 +87,7 @@ void restore() {
             ++it;
             continue;
         }
-        munmap(ptr(it->first), it->second.mapped);
+        vmem::free(ptr(it->first), it->second.mapped);
         it = g_blocks.erase(it);
     }
     g_dos_used = g_dos_saved;
@@ -121,7 +122,7 @@ uint32_t alloc_block(uint32_t size) {
 bool free_block(uint32_t linear) {
     auto it = g_blocks.find(linear);
     if (it == g_blocks.end()) return false;
-    munmap(ptr(linear), it->second.mapped);
+    vmem::free(ptr(linear), it->second.mapped);
     g_blocks.erase(it);
     log::trace(Channel::Mem, "free_block(0x%08X)", linear);
     return true;

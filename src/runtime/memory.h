@@ -4,15 +4,19 @@
 // (DS-Basis 0). Im Port ist eine lineare Adresse gleich der Host-Adresse; alles, was das Spiel sieht,
 // muss deshalb unterhalb von 4 GiB liegen:
 //  - Code und Daten des Rekompilats: Link ohne PIE (CMakeLists.txt).
-//  - Heap des Spiels (DPMI 0501h, DOS 48h): eigene Blöcke per mmap(MAP_32BIT).
+//  - Heap des Spiels (DPMI 0501h, DOS 48h): eigene Blöcke unter 4 GiB (platform/vmem).
 //  - DOS-Speicher (< 1 MiB, Real-Mode-Segmente für DPMI 0100h/0300h): fester Bereich
-//    kDosLow..kDosHigh. Unter 0x10000 lässt Linux nichts einblenden (vm.mmap_min_addr).
+//    kDosLow..kDosHigh. Unter 0x10000 lässt weder Linux (vm.mmap_min_addr) noch Windows etwas zu.
 #pragma once
 
 #include <cstddef>
 #include <cstdint>
 
 extern "C" uint8_t bs_obj3_base[];  // Alias für loc_80000 (recomp/x64/global_aliases.sci)
+extern "C" uint8_t stack_start[];   // Ende von obj3 (0xBD740)
+// Codeabschnitt cseg01 (Marken aus recomp/build-x64.sh). Beschreibbar, weil das Original dort
+// Variablen ablegt (docs/recomp.md).
+extern "C" uint8_t bs_code_begin[], bs_code_end[];
 
 namespace bs::mem {
 

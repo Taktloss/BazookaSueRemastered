@@ -23,7 +23,11 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_POSITION_INDEPENDENT_CODE OFF)
-set(CMAKE_ASM_NASM_OBJECT_FORMAT elf64)
+if(WIN32)
+    set(CMAKE_ASM_NASM_OBJECT_FORMAT win64)
+else()
+    set(CMAKE_ASM_NASM_OBJECT_FORMAT elf64)
+endif()
 
 find_package(SDL3 REQUIRED CONFIG)
 
@@ -36,6 +40,7 @@ file(GLOB BS_RECOMP_INPUTS CONFIGURE_DEPENDS
 add_custom_command(
     OUTPUT "${BS_RECOMP_OBJ}"
     COMMAND ${CMAKE_COMMAND} -E env "BS_BUILD_DIR=${CMAKE_BINARY_DIR}"
+            "BS_NASM_FORMAT=${CMAKE_ASM_NASM_OBJECT_FORMAT}"
             sh "${CMAKE_SOURCE_DIR}/recomp/build-x64.sh" "${BS_DEMO_EXE}"
     DEPENDS ${BS_RECOMP_INPUTS} "${BS_DEMO_EXE}"
     COMMENT "Rekompiliere DEMO.EXE mit SR"
@@ -76,6 +81,7 @@ add_executable(bazookasue
     src/platform/ports.cpp
     src/platform/pit.cpp
     src/platform/log.cpp
+    src/platform/vmem.cpp
     # Allgemeine Brücken von SR (MIT, unverändert aus dem Submodul): int n und in/out.
     "${BS_SR_SUPPORT}/asm_int.asm"
     "${BS_SR_SUPPORT}/asm_inout.asm"
@@ -97,6 +103,15 @@ target_include_directories(bazookasue PRIVATE src)
 set_property(TARGET bazookasue APPEND PROPERTY INCLUDE_DIRECTORIES "${BS_SR_SUPPORT}")
 target_compile_options(bazookasue PRIVATE
     $<$<COMPILE_LANGUAGE:CXX>:-Wall -Wextra -fno-pie>)
-# cseg01 ist beschreibbar (recomp/build-x64.sh), das ergibt ein RWX-Segment.
-target_link_options(bazookasue PRIVATE -no-pie -Wl,--no-warn-rwx-segments)
+if(WIN32)
+    # Programmabbild fest bei 0x400000, ohne ASLR: das Rekompilat nutzt absolute 32-Bit-Adressen.
+    # Statisch gegen die GCC-Laufzeit, damit die EXE ohne MinGW-DLLs läuft (SDL3.dll liegt daneben).
+    target_link_options(bazookasue PRIVATE
+        -Wl,--image-base,0x400000 -Wl,--disable-dynamicbase -Wl,--disable-high-entropy-va
+        -static-libgcc -static-libstdc++ -Wl,-Bstatic,--whole-archive -lwinpthread
+        -Wl,--no-whole-archive,-Bdynamic)
+else()
+    # cseg01 ist beschreibbar (recomp/build-x64.sh), das ergibt ein RWX-Segment.
+    target_link_options(bazookasue PRIVATE -no-pie -Wl,--no-warn-rwx-segments)
+endif()
 target_link_libraries(bazookasue PRIVATE SDL3::SDL3)
