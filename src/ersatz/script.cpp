@@ -442,6 +442,103 @@ static bool set_text_fits() {
     return int32_t(t.eax) <= int32_t(g(0x86950)) + 1;
 }
 
+// 0x15 REMAP_PIC h d: Farben des Bildes h um d verschieben. Wo die Pixel liegen, hängt vom Typ ab:
+//   0       Pixel ab +0x10, u16 +4 × u16 +6; 0xFF bleibt, sonst + d
+//   0x0A    Pixel ab +0x10, s16 +0xC × s16 +0xA
+//   'RW'    u16 +2 Art: 0–3 überspringt u16 +6 Einträge zu 4/8/4/6 Byte + 0x10; 4 eine Folge von
+//           u16 +4 Unterköpfen (Art +2, Anzahl +6, gleiche Schritte, Art > 3 ohne Schritt)
+//   'SW'    (u16 +0xE & 0xF00): 1/3 → 4, 2 → 8, 4 → 6 Byte je s16 +0xC, 5 eine Folge von s16 +0xA
+//           Unterköpfen (Art +0xE, Anzahl s16 +0xC)
+// Bei 'RW'/'SW' reicht der Bereich bis zum Ende des Speicherblocks (0x28A60). Außer bei Typ 0:
+// 0 bleibt, 0xFF wird d, sonst + d, und ein Ergebnis 0 wird 0xFF.
+// Leeres Handle, unbekannter Typ und Arten, bei denen die Engine ein zufälliges EAX als Länge nimmt,
+// übernimmt das Original, ebenso unsinnige Längen.
+struct Remap {
+    uint32_t start = 0, count = 0;
+    uint8_t delta = 0;
+    bool keep_zero = true;
+};
+static uint32_t engine_block_size(uint32_t p) {  // 0x28A60
+    if (p == 0) return 0;
+    const uint32_t e = p - 0x14;
+    for (uint32_t n = g(0x86940); n; n = rd<uint32_t>(n + 4))
+        if (n == e) return rd<uint32_t>(e + 0x0C);
+    return rd<uint32_t>(p - 8);
+}
+static bool remap_plan(uint32_t pc, Remap &m) {
+    const uint32_t p = rd<uint32_t>(g(0xA6838) + 4u * rd<uint16_t>(pc));
+    if (p == 0) return false;
+    m.delta = rd<uint8_t>(pc + 2);
+    const uint16_t t = rd<uint16_t>(p);
+    auto skip_rest = [&](uint32_t skip) { m.start = p + skip, m.count = engine_block_size(p) - skip; };
+    if (t == 0) {
+        m.keep_zero = false, m.start = p + 0x10;
+        m.count = uint32_t(rd<uint16_t>(p + 4)) * rd<uint16_t>(p + 6);
+    } else if (t == 0x0A) {
+        m.start = p + 0x10, m.count = uint32_t(int32_t(rd<int16_t>(p + 0x0C)) * rd<int16_t>(p + 0x0A));
+    } else if (t == 0x5752) {
+        static constexpr uint32_t kStep[] = {4, 8, 4, 6};
+        const uint16_t kind = rd<uint16_t>(p + 2);
+        if (kind > 4) return false;
+        if (kind < 4) {
+            skip_rest(rd<uint16_t>(p + 6) * kStep[kind] + 0x10);
+        } else {
+            skip_rest(0x10);
+            for (uint32_t i = rd<uint16_t>(p + 4); i; --i) {
+                const uint16_t k = rd<uint16_t>(m.start + 2);
+                if (k > 3) continue;
+                const uint32_t step = rd<uint16_t>(m.start + 6) * kStep[k] + 0x10;
+                m.count -= step, m.start += step;
+            }
+        }
+    } else if (t == 0x5753) {
+        auto step_of = [](uint16_t f) -> int32_t {
+            switch (f & 0x0F00) {
+                case 0x100: case 0x300: return 4;
+                case 0x200: return 8;
+                case 0x400: return 6;
+                default: return 0;
+            }
+        };
+        const uint16_t f = rd<uint16_t>(p + 0x0E);
+        if ((f & 0x0F00) == 0x500) {
+            const int32_t n = rd<int16_t>(p + 0x0A);
+            if (n < 0) return false;
+            skip_rest(0x10);
+            for (int32_t i = n; i; --i) {
+                const int32_t k = step_of(rd<uint16_t>(m.start + 0x0E));
+                if (!k) continue;
+                const uint32_t step = uint32_t(int32_t(rd<int16_t>(m.start + 0x0C)) * k + 0x10);
+                m.count -= step, m.start += step;
+            }
+        } else if (const int32_t k = step_of(f)) {
+            skip_rest(uint32_t(int32_t(rd<int16_t>(p + 0x0C)) * k + 0x10));
+        } else {
+            return false;
+        }
+    } else {
+        return false;
+    }
+    return m.count <= 0x400000;  // höchstens 4 MiB; negative Längen liefen im Original fast endlos
+}
+void op_remap_pic(Regs &) {
+    Remap m;
+    remap_plan(g(kPc), m);
+    g(kPc) += 3;
+    auto *d = static_cast<uint8_t *>(mem::ptr(m.start));
+    for (uint32_t i = 0; i < m.count; ++i) {
+        uint8_t &c = d[i];
+        if (!m.keep_zero) {
+            if (c != 0xFF) c = uint8_t(c + m.delta);
+        } else if (c == 0xFF) {
+            c = m.delta;
+        } else if (c != 0) {
+            c = uint8_t(c + m.delta);
+            if (c == 0) c = 0xFF;
+        }
+    }
+}
+
 // Fälle, die das Original übernimmt: Fehlerpfade und RETURN ohne GOSUB (Prozess endet).
 bool script_covers(uint32_t id) {
     switch (id) {
@@ -458,6 +555,7 @@ bool script_covers(uint32_t id) {
         case 0x166F0: return handle_head(rd<uint16_t>(g(kPc) + 1)) != 0 && depth_supported();
         case 0x173B0: return rd<uint32_t>(cur_sprite()) != 0 && depth_supported();
         case 0x16CD0: return set_text_fits();
+        case 0x158F0: { Remap m; return remap_plan(g(kPc), m); }
         default: return true;
     }
 }
@@ -481,6 +579,15 @@ void script_ranges(uint32_t id, std::vector<std::pair<uint32_t, uint32_t>> &out)
             t.eax = id == 0x166F0 ? sprite(rd<uint8_t>(pc)) : cur_sprite();
             sprite_list_ranges(t, out);
             out.push_back({mem::obj3_lin(0xA6870), 4});
+            break;
+        }
+        case 0x158F0: {
+            Remap m;
+            // ganzer Block, damit ein Fehler in der Längenrechnung nicht auch den Vergleich verkürzt
+            uint32_t start = 0, size = 0;
+            if (!remap_plan(pc, m)) break;
+            if (mem::containing_block(m.start, &start, &size)) out.push_back({start, size});
+            else if (m.count) out.push_back({m.start, m.count});
             break;
         }
         case 0x15CC0: {

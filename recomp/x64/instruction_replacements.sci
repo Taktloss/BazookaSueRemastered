@@ -147,3 +147,4 @@ loc_166F0,1,call bs_hook_166F0|cmp byte [bs_hook_skip], 0|je loc_166F0_orig|RET|
 loc_16920,1,call bs_hook_16920|cmp byte [bs_hook_skip], 0|je loc_16920_orig|RET|loc_16920_orig:|PUSH32 ebx ; Port: Ersatz Skriptbefehl SET_SPRITE_HANDLE
 loc_173B0,1,call bs_hook_173B0|cmp byte [bs_hook_skip], 0|je loc_173B0_orig|RET|loc_173B0_orig:|PUSH32 ebx ; Port: Ersatz Skriptbefehl UPDATE_SPRITE
 loc_16CD0,1,call bs_hook_16CD0|cmp byte [bs_hook_skip], 0|je loc_16CD0_orig|RET|loc_16CD0_orig:|PUSH32 ebx ; Port: Ersatz Skriptbefehl SET_TEXT
+loc_158F0,1,call bs_hook_158F0|cmp byte [bs_hook_skip], 0|je loc_158F0_orig|RET|loc_158F0_orig:|PUSH32 ebx ; Port: Ersatz Skriptbefehl REMAP_PIC

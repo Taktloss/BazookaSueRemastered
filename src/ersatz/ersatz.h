@@ -131,6 +131,7 @@ void op_kill_process(Regs &r);
 void place_sprite(Regs &r);
 void op_set_sprite(Regs &r);
 void op_set_text(Regs &r);
+void op_remap_pic(Regs &r);
 void op_set_sprite_handle(Regs &r);
 void op_update_sprite(Regs &r);
 void sprite_list_ranges(const Regs &r, std::vector<std::pair<uint32_t, uint32_t>> &out);

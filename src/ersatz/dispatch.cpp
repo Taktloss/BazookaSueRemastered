@@ -19,7 +19,7 @@ void bs_call_guest_regs(uint32_t *esp_slot, uint32_t address, bs::ersatz::Regs *
 extern bs::ersatz::Regs bs_call_guest_result;  // Register nach dem Aufruf (bridge.asm)
 extern uint32_t bs_timer_pending;
 void bs_run_timer();
-extern uint8_t bs_orig_13170[], bs_orig_1DF30[], bs_orig_28EE0[], bs_orig_27710[], bs_orig_27AA0[], bs_orig_284A0[], bs_orig_27310[], bs_orig_26660[], bs_orig_202E0[], bs_orig_224C0[], bs_orig_22820[], bs_orig_23A40[], bs_orig_23CF0[], bs_orig_27540[], bs_orig_269F0[], bs_orig_21C30[], bs_orig_136E0[], bs_orig_13720[], bs_orig_13840[], bs_orig_14BD0[], bs_orig_14C50[], bs_orig_14C80[], bs_orig_14D20[], bs_orig_14DA0[], bs_orig_15720[], bs_orig_16E50[], bs_orig_16EF0[], bs_orig_16F20[], bs_orig_17C10[], bs_orig_17CA0[], bs_orig_17D00[], bs_orig_17D50[], bs_orig_186C0[], bs_orig_13760[], bs_orig_137D0[], bs_orig_15D30[], bs_orig_168B0[], bs_orig_16A60[], bs_orig_16AD0[], bs_orig_18720[], bs_orig_18750[], bs_orig_18AF0[], bs_orig_18B20[], bs_orig_17310[], bs_orig_17350[], bs_orig_17C60[], bs_orig_28E80[], bs_orig_1BFA0[], bs_orig_15CC0[], bs_orig_135F0[], bs_orig_14DC0[], bs_orig_271B0[], bs_orig_166F0[], bs_orig_16920[], bs_orig_173B0[], bs_orig_16CD0[];
+extern uint8_t bs_orig_13170[], bs_orig_1DF30[], bs_orig_28EE0[], bs_orig_27710[], bs_orig_27AA0[], bs_orig_284A0[], bs_orig_27310[], bs_orig_26660[], bs_orig_202E0[], bs_orig_224C0[], bs_orig_22820[], bs_orig_23A40[], bs_orig_23CF0[], bs_orig_27540[], bs_orig_269F0[], bs_orig_21C30[], bs_orig_136E0[], bs_orig_13720[], bs_orig_13840[], bs_orig_14BD0[], bs_orig_14C50[], bs_orig_14C80[], bs_orig_14D20[], bs_orig_14DA0[], bs_orig_15720[], bs_orig_16E50[], bs_orig_16EF0[], bs_orig_16F20[], bs_orig_17C10[], bs_orig_17CA0[], bs_orig_17D00[], bs_orig_17D50[], bs_orig_186C0[], bs_orig_13760[], bs_orig_137D0[], bs_orig_15D30[], bs_orig_168B0[], bs_orig_16A60[], bs_orig_16AD0[], bs_orig_18720[], bs_orig_18750[], bs_orig_18AF0[], bs_orig_18B20[], bs_orig_17310[], bs_orig_17350[], bs_orig_17C60[], bs_orig_28E80[], bs_orig_1BFA0[], bs_orig_15CC0[], bs_orig_135F0[], bs_orig_14DC0[], bs_orig_271B0[], bs_orig_166F0[], bs_orig_16920[], bs_orig_173B0[], bs_orig_16CD0[], bs_orig_158F0[];
 }
 
 namespace bs::ersatz {
@@ -200,6 +200,7 @@ std::vector<Entry> &table() {
         {0x16920, "SET_SPRITE_HANDLE", op_set_sprite_handle, bs_orig_16920, {{0xA6830, 0x3C}, {0xABC52, 1}}, false, 0, script_out<0x16920>, nullptr, script_covers},
         {0x173B0, "UPDATE_SPRITE", op_update_sprite, bs_orig_173B0, {{0xA6830, 0x3C}, {0xABC52, 1}}, false, 0, script_out<0x173B0>, nullptr, script_covers},
         {0x16CD0, "SET_TEXT", op_set_text, bs_orig_16CD0, {{0xA6830, 0x3C}, {0xABC52, 1}, {0xA0DD4, 600}}, false, 0, nullptr, nullptr, script_covers},
+        {0x158F0, "REMAP_PIC", op_remap_pic, bs_orig_158F0, {{0xA6830, 0x3C}, {0xABC52, 1}}, false, 0, script_out<0x158F0>, nullptr, script_covers},
         // 0x21C30: einziger Aufrufer 0x21B20 sichert alle Register selbst [B]
         {0x21C30, "Füllen", screen_fill, bs_orig_21C30, {}, false, 1, nullptr, screen_fill_range},
         {0x269F0, "Bildschirmausgabe", screen_output, bs_orig_269F0, {}, false, 0, nullptr, screen_output_range},
