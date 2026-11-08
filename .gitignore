@@ -25,6 +25,7 @@ DAT
 
 # Build
 /build/
+/build-win/
 __pycache__/
 
 # Eigene NASM-Includes für den SR-Ausgabecode (keine SR-Ausgabe)
