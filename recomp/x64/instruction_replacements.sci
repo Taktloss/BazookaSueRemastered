@@ -87,3 +87,4 @@ loc_5D9C5,3,xor eax, eax ; Runtime: "mov eax, cr0" (FPU-Bit EM) – im Port ohne
 loc_5D9CA,3,; Runtime: "mov cr0, eax" entfällt
 loc_5709A,10,mov eax, [esi*4+bs_int_stubs]
 loc_57111,10,mov eax, [eax*4+bs_int_stubs]
+loc_12CA1,6,mov ebx, [loc_8774C]|cmp ebx, 1|adc ebx, 0 ; Engine: Leistungsmessung teilt durch die gezählten PIT-Takte; auf schnellen Rechnern 0 -> Division durch null. 0 wird 1 (= sehr schnell)

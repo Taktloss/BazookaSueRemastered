@@ -56,6 +56,10 @@ grep -c '^Warning' sr_err.log | sed 's/^/SR-Warnungen: /' || true
 # 3. NASM. Includes: zuerst eigene (recomp/x64: misc/macros/extern), dann die allgemeinen
 #    SR-Makros (external/SR/SR/x64-support). Kurze Sprünge, die nicht reichen, wandelt
 #    repair_short_jumps.py (aus SR-games, MIT) in lange um; dafür sind zwei Durchläufe nötig.
+# Verweise auf Daten hinter ersetzten Befehlen (z. B. Zähler hinter iretd) zeigen bei SR auf den
+# ersetzten Befehl; fix_data_refs.py biegt sie auf die Datenmarke um (docs/recomp.md §3.3).
+python3 "$HERE/fix_data_refs.py" "$HERE/x64/instruction_replacements.sci" "$OUT"
+
 # Die Soundbibliothek legt Variablen in obj1 ab (z. B. 0x3579A–0x357A5, geschrieben bei 0x1116F).
 # Laut LE-Kopf ist obj1 nur lesbar/ausführbar, unter DOS/4GW deckt DS aber den ganzen Adressraum
 # ab, das Schreiben gelingt also. Deshalb wird cseg01 beschreibbar (nur im ELF-Format).
