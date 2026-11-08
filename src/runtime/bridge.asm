@@ -122,6 +122,7 @@ global bs_hook_16C10
 global bs_hook_15FF0
 global bs_hook_138A0
 global bs_hook_18B50
+global bs_hook_1BC20
 global SR_fpu_emulator_install
 
 %ifidn __OUTPUT_FORMAT__, elf64
@@ -381,6 +382,7 @@ HOOK bs_hook_16C10, 0x16C10
 HOOK bs_hook_15FF0, 0x15FF0
 HOOK bs_hook_138A0, 0x138A0
 HOOK bs_hook_18B50, 0x18B50
+HOOK bs_hook_1BC20, 0x1BC20
 
 ; Lage: [rsp] = id, [rsp+8] = Rücksprung. Rahmen: 112 Byte (32 Schattenbereich, Regs ab +32).
 align 16

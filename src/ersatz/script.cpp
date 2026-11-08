@@ -5,6 +5,7 @@
 // neu, die übrigen Register sichern die Handler [B]; der Ersatz lässt die Register unverändert.
 // Fehlerpfade (Stapelüberlauf, NEXT ohne FOR) und das Prozessende bei RETURN ohne GOSUB
 // übernimmt das Original (`script_covers`).
+#include <algorithm>
 #include <cstring>
 
 #include "ersatz/ersatz.h"
@@ -579,6 +580,80 @@ static bool sue_step_ok() {
     return rd<uint32_t>(g(0xA6838) + 4u * idx) != 0;
 }
 
+// 0x1BF00: 'RW'-Kopf q (Art +2, a +4, n +6, b +8, c +0xA) in einen 'SW'-Kopf umbauen (b +2, c +4,
+// a +0xA, n +0xC, (Art + 1) << 8 an +0xE) und hinter das Bild zeigen (n · 4/8/4/6 + 0x10). Art > 3:
+// +0xE bleibt, Rückgabe q.
+static uint32_t rw_to_sw(uint32_t q) {
+    const uint16_t kind = rd<uint16_t>(q + 2), a = rd<uint16_t>(q + 4), n = rd<uint16_t>(q + 6);
+    const uint16_t b = rd<uint16_t>(q + 8), c = rd<uint16_t>(q + 0x0A);
+    wr<uint16_t>(q, 0x5753), wr<uint16_t>(q + 2, b), wr<uint16_t>(q + 4, c);
+    wr<uint16_t>(q + 0x0A, a), wr<uint16_t>(q + 0x0C, n);
+    if (kind > 3) return q;
+    static constexpr uint32_t kStep[] = {4, 8, 4, 6};
+    wr<uint16_t>(q + 0x0E, uint16_t((kind + 1) << 8));
+    return q + n * kStep[kind] + 0x10;
+}
+
+// 0x3F MAKE_MASK h1 h2: Bilder der Handles h1..h2 ins Sprite-Format umbauen. Typ 0 → 0x0A (Kopf
+// umstellen, Pixel 0 und 0xFF tauschen), 'RW' Art < 4 → 'SW' (0x1BF00), 'RW' Art ≥ 4 → 'SW' Art 5
+// mit u16 +4 Unterbildern, die als neue Handles ab h2 + 1 eingetragen werden. Leere Handles werden
+// übersprungen. Andere Typen (Fehler), Debug-Ausgabe ([0xA6F94] Bit 4) und h2 = 0xFFFF
+// übernimmt das Original.
+void op_make_mask(Regs &) {
+    const uint16_t first = take<uint16_t>(), last = take<uint16_t>();
+    uint16_t next = uint16_t(last + 1);
+    const uint32_t table = g(0xA6838);
+    for (uint32_t h = first; h <= last; ++h) {
+        const uint32_t p = rd<uint32_t>(table + 4 * h);
+        if (p == 0) continue;
+        if (rd<uint16_t>(p) == 0) {
+            const uint16_t w = rd<uint16_t>(p + 4), ht = rd<uint16_t>(p + 6);
+            wr<uint16_t>(p, 0x0A), wr<uint16_t>(p + 2, rd<uint16_t>(p + 8)), wr<uint16_t>(p + 4, rd<uint16_t>(p + 0x0A));
+            wr<uint16_t>(p + 0x0A, w), wr<uint16_t>(p + 0x0C, ht), wr<uint16_t>(p + 0x0E, 0);
+            auto *d = static_cast<uint8_t *>(mem::ptr(p + 0x10));
+            for (uint32_t i = 0, n = uint32_t(w) * ht; i < n; ++i) d[i] = d[i] == 0 ? 0xFF : d[i] == 0xFF ? 0 : d[i];
+        } else if (rd<uint16_t>(p + 2) < 4) {
+            rw_to_sw(p);
+        } else {
+            const uint16_t n = rd<uint16_t>(p + 4);
+            wr<uint16_t>(p, 0x5753), wr<uint16_t>(p + 0x0E, 0x500), wr<uint16_t>(p + 0x0A, n);
+            uint32_t q = p + 0x10;
+            for (uint16_t i = n; i; --i) {
+                wr<uint32_t>(table + 4u * next++, q);
+                q = rw_to_sw(q);
+            }
+        }
+    }
+}
+// Fehlerfrei nur, wenn jedes Bild im Bereich Typ 0 oder 'RW' hat, wenn es an die Reihe kommt; ein
+// doppelt eingetragenes Bild ist dann schon umgebaut.
+static bool make_mask_ok() {
+    if (mem::obj3<uint8_t>(0xA6F94) & 0x10) return false;
+    const uint32_t pc = g(kPc), table = g(0xA6838);
+    const uint16_t first = rd<uint16_t>(pc), last = rd<uint16_t>(pc + 2);
+    if (last == 0xFFFF) return false;
+    std::vector<uint32_t> seen;
+    for (uint32_t h = first; h <= last; ++h) {
+        const uint32_t p = rd<uint32_t>(table + 4 * h);
+        if (p == 0) continue;
+        const uint16_t t = rd<uint16_t>(p);
+        if ((t != 0 && t != 0x5752) || std::find(seen.begin(), seen.end(), p) != seen.end()) return false;
+        seen.push_back(p);
+    }
+    return true;
+}
+static void make_mask_ranges(uint32_t pc, std::vector<std::pair<uint32_t, uint32_t>> &out) {
+    const uint32_t table = g(0xA6838);
+    uint32_t start = 0, size = 0;
+    if (mem::containing_block(table, &start, &size)) out.push_back({start, size});
+    else out.push_back({table, 4u * 0x10000});
+    for (uint32_t h = rd<uint16_t>(pc), last = rd<uint16_t>(pc + 2); h <= last && h < 0xFFFF; ++h) {
+        const uint32_t p = rd<uint32_t>(table + 4 * h);
+        if (p && mem::containing_block(p, &start, &size)) out.push_back({start, size});
+        else if (p) out.push_back({p, 0x10});
+    }
+}
+
 // 0x15 REMAP_PIC h d: Farben des Bildes h um d verschieben. Wo die Pixel liegen, hängt vom Typ ab:
 //   0       Pixel ab +0x10, u16 +4 × u16 +6; 0xFF bleibt, sonst + d
 //   0x0A    Pixel ab +0x10, s16 +0xC × s16 +0xA
@@ -695,6 +770,7 @@ bool script_covers(uint32_t id) {
         case 0x154E0: return rd<uint32_t>(cur_sprite()) != 0 && handle_head(rd<uint16_t>(g(kPc))) != 0 && depth_supported();
         case 0x16C10: return int32_t(g(0xA6F58)) < 20;
         case 0x138A0: return copy_pal_ok();
+        case 0x1BC20: return make_mask_ok();
         case 0x18B50: return sue_step_ok();
         case 0x15FF0: return mem::obj3<uint16_t>(0xABA28) < 4;
         case 0x158F0: { Remap m; return remap_plan(g(kPc), m); }
@@ -724,6 +800,7 @@ void script_ranges(uint32_t id, std::vector<std::pair<uint32_t, uint32_t>> &out)
             out.push_back({mem::obj3_lin(0xA6870), 4});
             break;
         }
+        case 0x1BC20: make_mask_ranges(pc, out); break;
         case 0x158F0: {
             Remap m;
             // ganzer Block, damit ein Fehler in der Längenrechnung nicht auch den Vergleich verkürzt

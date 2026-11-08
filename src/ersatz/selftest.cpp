@@ -20,6 +20,7 @@ void run_sprite_cmd_selftest();
 void run_remap_selftest();
 void run_table_selftest();
 void run_sue_step_selftest();
+void run_make_mask_selftest();
 namespace {
 
 constexpr uint32_t kTarget = 0x868BC, kDirtyList = 0x868C0;
@@ -307,6 +308,7 @@ void run_selftest() {
     run_remap_selftest();
     run_table_selftest();
     run_sue_step_selftest();
+    run_make_mask_selftest();
 }
 
 // Textausgabe mit den beiden Schriften der Engine (0x867E0 Systemschrift, 0xA102C) [B: Aufrufer
@@ -939,6 +941,71 @@ void run_sue_step_selftest() {
     set_trace_only(false);
     for (const Save &v : saved) std::memcpy(&mem::obj3<uint8_t>(v.addr), v.data.data(), v.size);
     log::info("Selbsttest SUE_ANIM_STEP: %d Fälle, %d Abweichungen (%d dem Original überlassen)", cases, bad, skipped);
+}
+
+// MAKE_MASK (0x1BC20): eigene Handle-Tabelle mit 12 Bildern (Typ 0, 'RW' Art 0–5 samt Unterköpfen,
+// andere Typen, leer, doppelt), Bereich h1..h2 zufällig.
+void run_make_mask_selftest() {
+    std::mt19937 rng(1996);
+    auto rnd = [&](int lo, int hi) { return std::uniform_int_distribution<int>(lo, hi)(rng); };
+    auto w16 = [](uint32_t a, int v) { const uint16_t x = uint16_t(v); std::memcpy(mem::ptr(a), &x, 2); };
+    auto w32 = [](uint32_t a, uint32_t v) { std::memcpy(mem::ptr(a), &v, 4); };
+    uint8_t saved_vm[0x3C];
+    std::memcpy(saved_vm, &mem::obj3<uint8_t>(0xA6830), sizeof saved_vm);
+    const uint8_t saved_dbg = mem::obj3<uint8_t>(0xA6F94);
+    constexpr uint32_t kPics = 12, kPic = 0x800;
+    const uint32_t handles = mem::alloc_block(4 * 80), code = mem::alloc_block(16);
+    std::vector<uint32_t> pics;
+    for (uint32_t i = 0; i < kPics; ++i) pics.push_back(mem::alloc_block(kPic));
+    int cases = 0, bad = 0, skipped = 0;
+    for (int n = 0; n < 3000; ++n) {
+        for (uint32_t i = 0; i < 80; ++i) w32(handles + 4 * i, uint32_t(rng()));
+        for (uint32_t i = 0; i < kPics; ++i) {
+            const uint32_t pp = pics[i];
+            auto *b = static_cast<uint8_t *>(mem::ptr(pp));
+            for (uint32_t k = 0; k < kPic; ++k) { const int v = rnd(0, 4); b[k] = v == 0 ? 0 : v == 1 ? 0xFF : uint8_t(rng()); }
+            const int kind = rnd(0, 19);
+            if (kind < 8) {
+                w16(pp, 0), w16(pp + 4, rnd(0, 40)), w16(pp + 6, rnd(0, 40));
+            } else if (kind < 18) {
+                const int art = rnd(0, 5);
+                w16(pp, 0x5752), w16(pp + 2, art), w16(pp + 6, rnd(0, 60));
+                if (art >= 4) {
+                    const int cnt = rnd(0, 4);
+                    w16(pp + 4, cnt);
+                    uint32_t q = pp + 0x10;
+                    for (int c = 0; c < cnt; ++c) {
+                        const int k = rnd(0, 4), m = rnd(0, 20);
+                        w16(q + 2, k), w16(q + 6, m);
+                        // ohne Schritt baut die Engine denselben Kopf erneut um; +8 wird dabei die
+                        // Art, also auch > 3, sonst ginge es hinter dem Kopf ins Ungewisse
+                        if (k > 3) { w16(q + 8, rnd(4, 0xFFFF)); break; }
+                        q += uint32_t(m) * (k == 1 ? 8u : k == 3 ? 6u : 4u) + 0x10;
+                    }
+                }
+            } else {
+                w16(pp, kind == 18 ? 0x0A : 0x5753);
+            }
+            const int slot = rnd(0, 11);
+            w32(handles + 4 * i, slot == 0 ? 0 : slot == 1 ? pics[size_t(rnd(0, int(kPics) - 1))] : pp);
+        }
+        const int h1 = rnd(0, 11), h2 = rnd(0, 7) ? rnd(h1, 11) : rnd(0, 11);
+        w16(code, h1), w16(code + 2, h2);
+        mem::obj3<uint8_t>(0xA6F94) = uint8_t(rnd(0, 19) ? saved_dbg & ~0x10 : saved_dbg | 0x10);
+        mem::obj3<uint32_t>(0xA6838) = handles;
+        mem::obj3<uint32_t>(0xA6848) = code;
+        if (!script_covers(0x1BC20)) {
+            ++skipped;
+            continue;
+        }
+        ++cases;
+        if (!check_call(0x1BC20, Regs{1, 2, 3, 4, 5, 6, 7}, {})) ++bad;
+    }
+    for (uint32_t pp : pics) mem::free_block(pp);
+    mem::free_block(code), mem::free_block(handles);
+    mem::obj3<uint8_t>(0xA6F94) = saved_dbg;
+    std::memcpy(&mem::obj3<uint8_t>(0xA6830), saved_vm, sizeof saved_vm);
+    log::info("Selbsttest MAKE_MASK: %d Fälle, %d Abweichungen (%d dem Original überlassen)", cases, bad, skipped);
 }
 
 // IF_AREA/IF_OBJECT (0x13760/0x137D0) mit dem echten Treffertest: Punkt zufällig im geladenen Raum.

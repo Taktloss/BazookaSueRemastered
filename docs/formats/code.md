@@ -170,7 +170,7 @@ Vorkommen in `CODE` und `INTRO/CODE` zusammen.
 | 0x3C | 0x18D30 | GAME_MENU | – | 1 | Inventar-/Optionsmenü (Speichern/Laden, Inventar-Grafiken) **[B]** | 199 |
 | 0x3D | 0x1BAE0 | SCROLL_TO | d d | 9 | Bildausschnitt nach (x, y); bei laufender Textanzeige ([0xABC51]) 50 ms warten und wiederholen **[B]** | 28 |
 | 0x3E | 0x1BB70 | SCROLL_BY | d d | 9 | Bildausschnitt um (dx, dy) **[B]** | 1 |
-| 0x3F | 0x1BC20 | MAKE_MASK | h h | 5 | Trefferdaten für Bilder von Handle 1 bis 2 erzeugen **[B]** | 1252 |
+| 0x3F | 0x1BC20 | MAKE_MASK | h h | 5 | Bilder von Handle 1 bis 2 ins Sprite-Format umbauen (Typ 0 → 0x0A mit Pixeltausch 0 ↔ 0xFF, `RW` → `SW`, Unterbilder als neue Handles); der Name täuscht **[B]** | 1252 |
 | 0x40 | 0x1BFA0 | POINT_FROM_MOUSE | – | 1 | Punkt = Mausposition + Scroll **[B]** | 320 |
 | 0x41 | 0x184F0 | SAMPLE_LOAD | n z | var | WAV-Datei (relativ zu `WAV/`) in Slot n laden **[B]** | 5505 |
 | 0x42 | 0x18680 | SAMPLE_FREE | n | 3 | **[B]** | 5379 |
