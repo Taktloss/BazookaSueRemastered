@@ -44,6 +44,7 @@ void run_flc_selftest();
 bool run_text_selftest();
 bool run_screen_selftest();
 bool run_hit_selftest();
+bool run_set_text_selftest();
 
 // Treffertest Maus → Objekt/Bereich (Original 0x13170).
 void hit_test(Regs &r);
@@ -129,6 +130,7 @@ void op_kill_process(Regs &r);
 // Sprite nach Priorität einordnen und ausgeben (0x271B0, sprites.cpp)
 void place_sprite(Regs &r);
 void op_set_sprite(Regs &r);
+void op_set_text(Regs &r);
 void op_set_sprite_handle(Regs &r);
 void op_update_sprite(Regs &r);
 void sprite_list_ranges(const Regs &r, std::vector<std::pair<uint32_t, uint32_t>> &out);

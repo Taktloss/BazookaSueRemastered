@@ -416,6 +416,32 @@ void op_update_sprite(Regs &) {
     finish_place(s);
 }
 
+// 0x28 SET_TEXT z: Zeilen 0–4 des Textpuffers (6 × 100 Byte ab 0xA0DD4) eine nach unten schieben,
+// z (höchstens 99 Zeichen) als Zeile 0, PC hinter die Null. Fehlerpfade (keine Schrift
+// [0xA6F8C], kein Zielbild [0x868BC], Zeile breiter als [0x86950] + 1) übernimmt das Original.
+constexpr uint32_t kTextBuf = 0xA0DD4, kTextLine = 100, kTextFont = 0xA1054;
+void op_set_text(Regs &) {
+    const uint32_t buf = mem::obj3_lin(kTextBuf);
+    std::memmove(mem::ptr(buf + kTextLine), mem::ptr(buf), 5 * kTextLine);
+    uint32_t n = 0;
+    while (n < kTextLine - 1 && rd<uint8_t>(g(kPc)) != 0) wr<uint8_t>(buf + n++, take<uint8_t>());
+    wr<uint8_t>(buf + n, 0);
+    while (take<uint8_t>() != 0) {
+    }
+}
+static bool set_text_fits() {
+    if (g(0xA6F8C) == 0 || g(0x868BC) == 0) return false;
+    // Breite der künftigen Zeile 0 wie das Original prüfen, in einem eigenen Puffer
+    static const uint32_t scratch = mem::alloc_block(kTextLine);
+    uint32_t n = 0;
+    for (uint32_t pc = g(kPc); n < kTextLine - 1 && rd<uint8_t>(pc) != 0; ++pc) wr<uint8_t>(scratch + n++, rd<uint8_t>(pc));
+    wr<uint8_t>(scratch + n, 0);
+    Regs t{};
+    t.eax = scratch, t.edx = mem::obj3_lin(kTextFont);
+    text_width(t);
+    return int32_t(t.eax) <= int32_t(g(0x86950)) + 1;
+}
+
 // Fälle, die das Original übernimmt: Fehlerpfade und RETURN ohne GOSUB (Prozess endet).
 bool script_covers(uint32_t id) {
     switch (id) {
@@ -431,6 +457,7 @@ bool script_covers(uint32_t id) {
         case 0x16920: return rd<uint32_t>(cur_sprite()) != 0 && handle_head(rd<uint16_t>(g(kPc))) != 0;
         case 0x166F0: return handle_head(rd<uint16_t>(g(kPc) + 1)) != 0 && depth_supported();
         case 0x173B0: return rd<uint32_t>(cur_sprite()) != 0 && depth_supported();
+        case 0x16CD0: return set_text_fits();
         default: return true;
     }
 }

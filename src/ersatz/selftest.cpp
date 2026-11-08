@@ -688,6 +688,48 @@ void run_sprite_cmd_selftest() {
     log::info("Selbsttest Sprite-Befehle: %d Fälle, %d Abweichungen (%d dem Original überlassen)", cases, bad, skipped);
 }
 
+// SET_TEXT (0x16CD0): zufällige Zeichenketten (auch über 99 Zeichen und zu breit), echter
+// Textpuffer und echte Schrift. Erst möglich, wenn Schrift [0xA6F8C] und Zielbild [0x868BC] da
+// sind; false bis dahin. Puffer und VM werden danach zurückgesetzt.
+bool run_set_text_selftest() {
+    if (mem::obj3<uint32_t>(0xA6F8C) == 0 || mem::obj3<uint32_t>(0x868BC) == 0) return false;
+    std::mt19937 rng(1996);
+    auto rnd = [&](int lo, int hi) { return std::uniform_int_distribution<int>(lo, hi)(rng); };
+    std::vector<uint8_t> saved_buf(&mem::obj3<uint8_t>(0xA0DD4), &mem::obj3<uint8_t>(0xA0DD4) + 600);
+    uint8_t saved_vm[0x3C];
+    std::memcpy(saved_vm, &mem::obj3<uint8_t>(0xA6830), sizeof saved_vm);
+    const uint32_t code = mem::alloc_block(256);
+    static constexpr uint8_t kSpecial[] = {0x84, 0x94, 0x81, 0x8E, 0x99, 0x9A, 0xE1, ' ', '!', '?'};
+    int cases = 0, bad = 0, skipped = 0;
+    for (int n = 0; n < 3000; ++n) {
+        auto *pc = static_cast<uint8_t *>(mem::ptr(code));
+        for (int i = 0; i < 256; ++i) pc[i] = uint8_t(rng());
+        for (int i = 0; i < 600; ++i) mem::obj3<uint8_t>(0xA0DD4 + uint32_t(i)) = uint8_t(rng());
+        pc[0] = 0x28;
+        // Längen gleich verteilt; schmale Zeichen, damit auch Zeilen über 99 Zeichen und Zeilen knapp
+        // an der Breitengrenze vorkommen
+        const int len = rnd(0, 140);
+        const bool narrow = rnd(0, 1);
+        static constexpr uint8_t kNarrow[] = {'i', 'l', '.', ' ', '!', '\'', ',', 'j'};
+        for (int i = 0; i < len; ++i)
+            pc[1 + i] = narrow ? kNarrow[rnd(0, int(sizeof kNarrow) - 1)]
+                        : rnd(0, 4) ? uint8_t(rnd('a', 'z')) : kSpecial[rnd(0, int(sizeof kSpecial) - 1)];
+        pc[1 + len] = 0;
+        mem::obj3<uint32_t>(0xA6848) = code + 1;
+        if (!script_covers(0x16CD0)) {
+            ++skipped;
+            continue;
+        }
+        ++cases;
+        if (!check_call(0x16CD0, Regs{1, 2, 3, 4, 5, 6, 7}, {})) ++bad;
+    }
+    mem::free_block(code);
+    std::memcpy(&mem::obj3<uint8_t>(0xA0DD4), saved_buf.data(), saved_buf.size());
+    std::memcpy(&mem::obj3<uint8_t>(0xA6830), saved_vm, sizeof saved_vm);
+    log::info("Selbsttest SET_TEXT: %d Fälle, %d Abweichungen (%d zu breit, dem Original überlassen)", cases, bad, skipped);
+    return true;
+}
+
 // IF_AREA/IF_OBJECT (0x13760/0x137D0) mit dem echten Treffertest: Punkt zufällig im geladenen Raum.
 // Erst möglich, wenn Mausmaske und Skript geladen sind; false bis dahin.
 bool run_hit_selftest() {
