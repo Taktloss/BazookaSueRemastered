@@ -128,6 +128,9 @@ void op_start_process(Regs &r);
 void op_kill_process(Regs &r);
 // Sprite nach Priorität einordnen und ausgeben (0x271B0, sprites.cpp)
 void place_sprite(Regs &r);
+void op_set_sprite(Regs &r);
+void op_set_sprite_handle(Regs &r);
+void op_update_sprite(Regs &r);
 void sprite_list_ranges(const Regs &r, std::vector<std::pair<uint32_t, uint32_t>> &out);
 bool script_covers(uint32_t id);
 void script_ranges(uint32_t id, std::vector<std::pair<uint32_t, uint32_t>> &out);

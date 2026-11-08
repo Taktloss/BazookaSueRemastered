@@ -58,3 +58,6 @@ loc_15CC0,bs_orig_15CC0
 loc_135F0,bs_orig_135F0
 loc_14DC0,bs_orig_14DC0
 loc_271B0,bs_orig_271B0
+loc_166F0,bs_orig_166F0
+loc_16920,bs_orig_16920
+loc_173B0,bs_orig_173B0

@@ -306,6 +306,116 @@ void op_kill_process(Regs &) {
     g(kFreeList) = p;
 }
 
+// Bild aus Handle h: Zeiger auf den Kopf (u16 Typ 0x0A/0x0B/0x5753 'SW', s16 Bezugspunkt +2/+4),
+// Bild ab +0x0A (s16 Breite, s16 Höhe, ...). 0 bei leerem Handle oder anderem Typ.
+static uint32_t handle_head(uint16_t h) {
+    const uint32_t p = rd<uint32_t>(g(0xA6838) + 4u * h);
+    if (p == 0) return 0;
+    const uint16_t t = rd<uint16_t>(p);
+    return t == 0x0A || t == 0x0B || t == 0x5753 ? p : 0;
+}
+
+// 0x1E970: Tiefe aus der Ebenen-Datei [0xA686C] am Fußpunkt (x + w/2, y + h), wenn +0x42 Bit 0.
+// Format [0xABC60]: 0 roh (Daten ab +0x10, Zeilen zu Raumbreite), 1 zeilenweise (0x1DF30 mit den
+// Zeilenzeigern 0xA117C). Wert ≠ 0 → Priorität +0x36. Format ≥ 2 übernimmt das Original
+// (script_covers), dort nimmt die Engine ein zufälliges Registerbyte.
+static void sprite_depth(uint32_t s) {
+    if (!(rd<uint8_t>(s + 0x42) & 1)) return;
+    const int32_t fx = (rd<int32_t>(s + 0x26) >> 1) + rd<int32_t>(s + 0x0E);
+    const int32_t fy = rd<int32_t>(s + 0x12) + rd<int32_t>(s + 0x2A);
+    const uint32_t lvl = g(0xA686C);
+    const int32_t rw = mem::obj3<uint16_t>(0xABA26), rh = mem::obj3<uint16_t>(0xABA24);
+    if (lvl == 0 || fx >= rw || fy >= rh || fx < 0 || fy < 0) return;
+    uint8_t v;
+    if (mem::obj3<uint8_t>(0xABC60) == 0) {
+        v = rd<uint8_t>(uint32_t(int32_t(lvl) + fy * rw + fx + 0x10));
+    } else {
+        Regs m{};
+        m.eax = lvl, m.edx = mem::obj3_lin(0xA117C), m.ebx = uint32_t(fx), m.ecx = uint32_t(fy);
+        mask_row_value(m);
+        v = uint8_t(m.eax);
+    }
+    if (v) wr<uint16_t>(s + 0x36, v);
+}
+static bool depth_supported() { return g(0xA686C) == 0 || mem::obj3<uint8_t>(0xABC60) <= 1; }
+
+// Sprite an den Punkt setzen (Bezugspunkt abziehen), Tiefe holen, einordnen und ausgeben
+static void place_at_point(uint32_t s, uint32_t head) {
+    wr<int32_t>(s + 0x0E, point_x() - rd<int16_t>(head + 2));
+    wr<int32_t>(s + 0x12, point_y() - rd<int16_t>(head + 4));
+    wr<uint32_t>(s + 0x08, 0);
+}
+static void finish_place(uint32_t s) {
+    g(0xA6870) = 1;
+    sprite_depth(s);
+    Regs p{};
+    p.eax = s;
+    place_sprite(p);
+    wr<uint8_t>(s + 0x42, rd<uint8_t>(s + 0x42) | 2);
+}
+static uint32_t anim_tail(uint32_t pic) {  // Typ 0x0B: Animationsdaten hinter den Pixeln
+    return pic + 6 + uint32_t(int32_t(rd<int16_t>(pic)) * rd<int16_t>(pic + 2));
+}
+
+// 0x23 SET_SPRITE S h b: Sprite S wird aktuell, Bild aus h, Priorität b, an den Punkt
+void op_set_sprite(Regs &) {
+    const uint32_t s = sprite(take<uint8_t>());
+    g(kCurSprite) = s;
+    const uint32_t head = handle_head(take<uint16_t>());
+    const uint32_t pic = head + 0x0A;
+    wr<uint32_t>(s + 0x38, pic);
+    wr<uint16_t>(s + 0x36, take<uint8_t>());
+    place_at_point(s, head);
+    wr<int32_t>(s + 0x26, rd<int16_t>(pic));
+    wr<int32_t>(s + 0x2A, rd<int16_t>(pic + 2));
+    finish_place(s);
+    if (rd<uint16_t>(head) == 0x0B) wr<uint16_t>(s + 0x44, rd<uint16_t>(anim_tail(pic)));
+}
+
+// 0x25 SET_SPRITE_HANDLE h: Bild des aktuellen Sprites wechseln, Größe übernehmen, Bit 1 löschen
+void op_set_sprite_handle(Regs &) {
+    const uint32_t s = cur_sprite(), pic = handle_head(take<uint16_t>()) + 0x0A;
+    wr<uint32_t>(s + 0x38, pic);
+    wr<int32_t>(s + 0x26, rd<int16_t>(pic));
+    wr<int32_t>(s + 0x2A, rd<int16_t>(pic + 2));
+    wr<uint8_t>(s + 0x42, rd<uint8_t>(s + 0x42) & 0xFD);
+}
+
+// 0x31 UPDATE_SPRITE: aktuelles Sprite an den Punkt setzen und neu ausgeben. Animationen (Typ 0x0B)
+// mit unveränderter Lage und Priorität geben nur das Änderungsrechteck des nächsten Bildes aus
+// (Bildnummer +0x44 = vorige + 1, oder Rücksprung auf Bild 1 vom letzten) oder gar nichts, wenn
+// das Bild gleich bleibt.
+void op_update_sprite(Regs &) {
+    const uint32_t s = cur_sprite(), pic = rd<uint32_t>(s + 0x38), head = pic - 0x0A;
+    bool done = false;
+    if (rd<uint16_t>(head) == 0x0B) {
+        const uint32_t tail = anim_tail(pic);
+        if (rd<uint8_t>(s + 0x42) & 2) {
+            const int32_t nx = point_x() - rd<int16_t>(head + 2);
+            const uint8_t old_prio = rd<uint8_t>(s + 0x36);
+            sprite_depth(s);
+            const int32_t ny = point_y() - rd<int16_t>(head + 4);
+            if (nx == rd<int32_t>(s + 0x0E) && ny == rd<int32_t>(s + 0x12) && rd<uint16_t>(s + 0x36) == old_prio) {
+                const uint32_t frame = rd<uint16_t>(tail), shown = rd<uint16_t>(s + 0x44);
+                if (frame - 1 == shown || (rd<uint16_t>(s + 0x44) == rd<uint16_t>(tail + 0x69) && rd<uint16_t>(tail) == 1)) {
+                    wr<uint32_t>(s + 0x08, 0);
+                    g(0xA6870) = 1;
+                    update_area(rd<int32_t>(tail + 0x43) + nx, rd<int32_t>(tail + 0x47) + ny, rd<int32_t>(tail + 0x4B),
+                                rd<int32_t>(tail + 0x4F), false);
+                    wr<uint8_t>(s + 0x42, rd<uint8_t>(s + 0x42) | 2);
+                    done = true;
+                } else if (frame == shown) {
+                    done = true;
+                }
+            }
+        }
+        wr<uint16_t>(s + 0x44, rd<uint16_t>(tail));
+    }
+    if (done) return;
+    place_at_point(s, head);
+    finish_place(s);
+}
+
 // Fälle, die das Original übernimmt: Fehlerpfade und RETURN ohne GOSUB (Prozess endet).
 bool script_covers(uint32_t id) {
     switch (id) {
@@ -318,6 +428,9 @@ bool script_covers(uint32_t id) {
         case 0x15720: case 0x17D00: return pfield(kForDepth) != 0;  // NEXT, BREAK
         case 0x15D30: return rd<uint32_t>(sprite(rd<uint8_t>(g(kPc))) + 0x38) != 0;  // SET_ACTUAL_SPRITE
         case 0x168B0: case 0x16AD0: return rd<uint32_t>(cur_sprite()) != 0;  // aktuelles Sprite leer
+        case 0x16920: return rd<uint32_t>(cur_sprite()) != 0 && handle_head(rd<uint16_t>(g(kPc))) != 0;
+        case 0x166F0: return handle_head(rd<uint16_t>(g(kPc) + 1)) != 0 && depth_supported();
+        case 0x173B0: return rd<uint32_t>(cur_sprite()) != 0 && depth_supported();
         default: return true;
     }
 }
@@ -335,7 +448,14 @@ void script_ranges(uint32_t id, std::vector<std::pair<uint32_t, uint32_t>> &out)
         case 0x18720: case 0x18750: case 0x18AF0: case 0x18B20: case 0x16A60:
             out.push_back({sprite(rd<uint8_t>(pc)), kSpriteSize});
             break;
-        case 0x168B0: case 0x16AD0: out.push_back({cur_sprite(), kSpriteSize}); break;
+        case 0x168B0: case 0x16AD0: case 0x16920: out.push_back({cur_sprite(), kSpriteSize}); break;
+        case 0x166F0: case 0x173B0: {
+            Regs t{};
+            t.eax = id == 0x166F0 ? sprite(rd<uint8_t>(pc)) : cur_sprite();
+            sprite_list_ranges(t, out);
+            out.push_back({mem::obj3_lin(0xA6870), 4});
+            break;
+        }
         case 0x15CC0: {
             const uint32_t s = sprite(rd<uint8_t>(pc));
             out.push_back({s, kSpriteSize});

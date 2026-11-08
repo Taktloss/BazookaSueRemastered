@@ -71,3 +71,6 @@ extern bs_hook_15CC0
 extern bs_hook_135F0
 extern bs_hook_14DC0
 extern bs_hook_271B0
+extern bs_hook_166F0
+extern bs_hook_16920
+extern bs_hook_173B0

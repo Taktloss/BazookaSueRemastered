@@ -16,6 +16,7 @@ namespace bs::ersatz {
 void run_script_selftest();
 void run_process_selftest();
 void run_place_selftest();
+void run_sprite_cmd_selftest();
 namespace {
 
 constexpr uint32_t kTarget = 0x868BC, kDirtyList = 0x868C0;
@@ -299,6 +300,7 @@ void run_selftest() {
     run_script_selftest();
     run_process_selftest();
     run_place_selftest();
+    run_sprite_cmd_selftest();
 }
 
 // Textausgabe mit den beiden Schriften der Engine (0x867E0 Systemschrift, 0xA102C) [B: Aufrufer
@@ -570,6 +572,120 @@ void run_place_selftest() {
     std::memcpy(mem::ptr(head), saved_head, kRec), std::memcpy(mem::ptr(end), saved_end, kRec);
     mem::obj3<uint32_t>(0x868C0) = saved_staging, mem::obj3<uint8_t>(0xABF02) = saved_draw;
     log::info("Selbsttest Sprite einordnen: %d Fälle, %d Abweichungen", cases, bad);
+}
+
+// SET_SPRITE, SET_SPRITE_HANDLE, UPDATE_SPRITE: eigene Handles (Typ 0x0A/0x0B/'SW'/ungültig) mit
+// kleinen Bildern und Animationsdaten, eigene Ebenen-Daten (roh, Format 0), eigene Sprite-Liste.
+// Ausgaben des Originals werden nur aufgezeichnet. Alles wird danach zurückgesetzt.
+void run_sprite_cmd_selftest() {
+    std::mt19937 rng(1996);
+    auto rnd = [&](int lo, int hi) { return std::uniform_int_distribution<int>(lo, hi)(rng); };
+    auto any = [&] { return uint32_t(rng()); };
+    auto w32 = [](uint32_t a, uint32_t v) { std::memcpy(mem::ptr(a), &v, 4); };
+    auto w16 = [](uint32_t a, uint16_t v) { std::memcpy(mem::ptr(a), &v, 2); };
+    auto r32 = [](uint32_t a) { int32_t v; std::memcpy(&v, mem::ptr(a), 4); return v; };
+    auto r16 = [](uint32_t a) { int16_t v; std::memcpy(&v, mem::ptr(a), 2); return v; };
+    constexpr uint32_t kRec = 0x46, kSprTab = 0xA7310, kSprCount = 100;
+    // Sicherung
+    std::vector<uint8_t> saved_spr(&mem::obj3<uint8_t>(kSprTab), &mem::obj3<uint8_t>(kSprTab) + kRec * kSprCount);
+    uint8_t saved_vm[0x3C];
+    std::memcpy(saved_vm, &mem::obj3<uint8_t>(0xA6830), sizeof saved_vm);
+    const uint32_t head = mem::obj3_lin(0x8682C), end = mem::obj3_lin(0x86874);
+    uint8_t saved_head[kRec], saved_end[kRec];
+    std::memcpy(saved_head, mem::ptr(head), kRec), std::memcpy(saved_end, mem::ptr(end), kRec);
+    struct Saved { uint32_t addr, size; uint32_t v; };
+    std::vector<Saved> vars = {{0xA686C, 4, 0}, {0xABC60, 1, 0}, {0xABA24, 4, 0}, {0xA6870, 4, 0}, {0x868C0, 4, 0}, {0xABF02, 1, 0}};
+    for (Saved &v : vars) std::memcpy(&v.v, &mem::obj3<uint8_t>(v.addr), v.size);
+    mem::obj3<uint32_t>(0x868C0) = 1, mem::obj3<uint8_t>(0xABF02) = 1;
+    set_trace_only(true);
+    constexpr int kW = 64, kH = 48;
+    const uint32_t handles = mem::alloc_block(4 * 8), heads = mem::alloc_block(8 * 0x200), nodes = mem::alloc_block(kRec * 8);
+    const uint32_t level = mem::alloc_block(0x10 + kW * kH), code = mem::alloc_block(16);
+    int cases = 0, bad = 0, skipped = 0;
+    static constexpr uint32_t kOps[][2] = {{0x23, 0x166F0}, {0x25, 0x16920}, {0x31, 0x173B0}};
+    for (int n = 0; n < 6000; ++n) {
+        const auto &op = kOps[size_t(n) % 3];
+        // Handles 0–7: Kopf mit Typ, Bezugspunkt, Bild (w, h ≤ 8), Animationsdaten hinter den Pixeln
+        for (uint32_t i = 0; i < 8 * 0x200; ++i) static_cast<uint8_t *>(mem::ptr(heads))[i] = uint8_t(any());
+        static constexpr uint16_t kTypes[] = {0x0A, 0x0B, 0x0B, 0x5753, 0x0C};
+        for (uint32_t h = 0; h < 8; ++h) {
+            const uint32_t hd = heads + 0x200 * h;
+            w32(handles + 4 * h, rnd(0, 9) ? hd : 0);
+            w16(hd, kTypes[rnd(0, 4)]);
+            w16(hd + 2, uint16_t(rnd(-20, 20))), w16(hd + 4, uint16_t(rnd(-20, 40)));
+            const int pw = rnd(0, 8), ph = rnd(0, 8);
+            w16(hd + 0x0A, uint16_t(pw)), w16(hd + 0x0C, uint16_t(ph));
+            const uint32_t tail = hd + 0x0A + 6 + uint32_t(pw * ph);
+            w16(tail, uint16_t(rnd(0, 4)));                    // aktuelles Bild
+            w16(tail + 0x69, uint16_t(rnd(0, 4)));             // letztes Bild
+            for (uint32_t off : {0x43u, 0x47u}) w32(tail + off, uint32_t(rnd(-10, 300)));
+            for (uint32_t off : {0x4Bu, 0x4Fu}) w32(tail + off, uint32_t(rnd(0, 60)));
+        }
+        mem::obj3<uint32_t>(0xA6838) = handles;
+        // Ebenen-Daten roh oder keine; Raum kW × kH
+        for (int i = 0; i < kW * kH; ++i) static_cast<uint8_t *>(mem::ptr(level + 0x10))[i] = uint8_t(rnd(0, 3) ? 0 : rnd(1, 9));
+        mem::obj3<uint32_t>(0xA686C) = rnd(0, 3) ? level : 0;
+        mem::obj3<uint8_t>(0xABC60) = 0;
+        mem::obj3<uint16_t>(0xABA26) = kW, mem::obj3<uint16_t>(0xABA24) = kH;
+        // Sprite S im echten Feld, Liste head → nodes → end, S manchmal eingehängt
+        const uint8_t sn = uint8_t(rnd(1, int(kSprCount) - 1));
+        const uint32_t spr = mem::obj3_lin(kSprTab) + kRec * sn;
+        for (uint32_t i = 0; i < kRec; ++i) static_cast<uint8_t *>(mem::ptr(spr))[i] = uint8_t(any());
+        for (uint32_t i = 0; i < kRec * 8; ++i) static_cast<uint8_t *>(mem::ptr(nodes))[i] = uint8_t(any());
+        w16(head + 0x36, 0xFFFF), w16(end + 0x36, 0), w32(head, 0);
+        const int k = rnd(0, 6);
+        std::vector<uint32_t> chain;
+        std::vector<uint16_t> pr;
+        for (int i = 0; i < k; ++i) pr.push_back(uint16_t(rnd(1, 9)));
+        std::sort(pr.begin(), pr.end(), std::greater<>());
+        for (int i = 0; i < k; ++i) w16(nodes + kRec * uint32_t(i) + 0x36, pr[size_t(i)]), chain.push_back(nodes + kRec * uint32_t(i));
+        const bool linked = rnd(0, 3) != 0;
+        if (linked) chain.insert(chain.begin() + rnd(0, k), spr);
+        uint32_t last = head;
+        for (uint32_t c : chain) w32(c, last), w32(last + 4, c), last = c;
+        w32(last + 4, end), w32(end, last);
+        if (!linked) w32(spr, 0);
+        w16(spr + 0x36, uint16_t(rnd(1, 9)));
+        const uint32_t sh = rnd(0, 7);  // Bild des Sprites aus Handle sh
+        w32(spr + 0x38, heads + 0x200 * sh + 0x0A);
+        w32(spr + 0x26, uint32_t(r16(heads + 0x200 * sh + 0x0A))), w32(spr + 0x2A, uint32_t(r16(heads + 0x200 * sh + 0x0C)));
+        // Lage: oft genau dort, wohin UPDATE_SPRITE es setzen würde; Bild +0x44 nah am aktuellen
+        const int32_t px = rnd(0, 60), py = rnd(0, 50);
+        const uint32_t shd = heads + 0x200 * sh;
+        if (rnd(0, 2)) w32(spr + 0x0E, uint32_t(px - r16(shd + 2))), w32(spr + 0x12, uint32_t(py - r16(shd + 4)));
+        const uint32_t stail = shd + 0x0A + 6 + uint32_t(r16(shd + 0x0A) * r16(shd + 0x0C));
+        w16(spr + 0x44, uint16_t(r16(stail) + rnd(-1, 1)));
+        if (rnd(0, 3) == 0) w16(spr + 0x44, uint16_t(r16(stail + 0x69))), w16(stail, 1);
+        w32(spr + 0x42 - 2, any());
+        static_cast<uint8_t *>(mem::ptr(spr + 0x42))[0] = uint8_t(rnd(0, 3));
+        for (uint32_t off : {0x1Eu, 0x22u}) w32(spr + off, uint32_t(rnd(0, 300)));
+        for (uint32_t off : {0x2Eu, 0x32u}) w32(spr + off, uint32_t(rnd(0, 60)));
+        // VM
+        for (uint32_t a = 0xA6830; a < 0xA686C; a += 4)
+            if (a != 0xA6838 && a != 0xA6844 && a != 0xA6868) mem::obj3<uint32_t>(a) = any();
+        mem::obj3<int32_t>(0xA6830) = px, mem::obj3<int32_t>(0xA6834) = py;
+        mem::obj3<uint32_t>(0xA6864) = spr;
+        auto *pc = static_cast<uint8_t *>(mem::ptr(code));
+        for (int i = 0; i < 16; ++i) pc[i] = uint8_t(any());
+        pc[0] = uint8_t(op[0]);
+        if (op[0] == 0x23) pc[1] = sn, w16(code + 2, uint16_t(rnd(0, 7))), pc[4] = uint8_t(rnd(1, 9));
+        if (op[0] == 0x25) w16(code + 1, uint16_t(rnd(0, 7)));
+        mem::obj3<uint32_t>(0xA6848) = code + 1;
+        (void)r32;
+        if (!script_covers(op[1])) {
+            ++skipped;
+            continue;
+        }
+        ++cases;
+        if (!check_call(op[1], Regs{1, 2, 3, 4, 5, 6, 7}, {})) ++bad;
+    }
+    mem::free_block(code), mem::free_block(level), mem::free_block(nodes), mem::free_block(heads), mem::free_block(handles);
+    set_trace_only(false);
+    for (const Saved &v : vars) std::memcpy(&mem::obj3<uint8_t>(v.addr), &v.v, v.size);
+    std::memcpy(mem::ptr(head), saved_head, kRec), std::memcpy(mem::ptr(end), saved_end, kRec);
+    std::memcpy(&mem::obj3<uint8_t>(0xA6830), saved_vm, sizeof saved_vm);
+    std::memcpy(&mem::obj3<uint8_t>(kSprTab), saved_spr.data(), saved_spr.size());
+    log::info("Selbsttest Sprite-Befehle: %d Fälle, %d Abweichungen (%d dem Original überlassen)", cases, bad, skipped);
 }
 
 // IF_AREA/IF_OBJECT (0x13760/0x137D0) mit dem echten Treffertest: Punkt zufällig im geladenen Raum.

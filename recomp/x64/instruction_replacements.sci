@@ -143,3 +143,6 @@ loc_15CC0,1,call bs_hook_15CC0|cmp byte [bs_hook_skip], 0|je loc_15CC0_orig|RET|
 loc_135F0,1,call bs_hook_135F0|cmp byte [bs_hook_skip], 0|je loc_135F0_orig|RET|loc_135F0_orig:|PUSH32 ebx ; Port: Ersatz Skriptbefehl START_PROCESS
 loc_14DC0,1,call bs_hook_14DC0|cmp byte [bs_hook_skip], 0|je loc_14DC0_orig|RET|loc_14DC0_orig:|PUSH32 ebx ; Port: Ersatz Skriptbefehl KILL_PROCESS
 loc_271B0,1,call bs_hook_271B0|cmp byte [bs_hook_skip], 0|je loc_271B0_orig|RET|loc_271B0_orig:|PUSH32 ebx ; Port: Ersatz Sprite einordnen
+loc_166F0,1,call bs_hook_166F0|cmp byte [bs_hook_skip], 0|je loc_166F0_orig|RET|loc_166F0_orig:|PUSH32 ebx ; Port: Ersatz Skriptbefehl SET_SPRITE
+loc_16920,1,call bs_hook_16920|cmp byte [bs_hook_skip], 0|je loc_16920_orig|RET|loc_16920_orig:|PUSH32 ebx ; Port: Ersatz Skriptbefehl SET_SPRITE_HANDLE
+loc_173B0,1,call bs_hook_173B0|cmp byte [bs_hook_skip], 0|je loc_173B0_orig|RET|loc_173B0_orig:|PUSH32 ebx ; Port: Ersatz Skriptbefehl UPDATE_SPRITE
