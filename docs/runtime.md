@@ -44,6 +44,7 @@ build/bazookasue <Spielverzeichnis> [--save <Verzeichnis>] [--keys <Tasten>] [--
 | `src/input/keyboard.*` | Tastatur `int 16h` aus SDL-Ereignissen (`docs/input.md`) |
 | `src/input/mouse.*` | Maus `int 33h` aus SDL-Ereignissen |
 | `src/input/script.*` | Eingabe-Script zum Testen (`BS_INPUT`) |
+| `src/cdaudio/player.*` | CD-Audio aus Rohabbild/WAV über SDL3 (`docs/cdaudio.md`) |
 | `src/gfx/vesa.*`, `vga.*`, `display.*` | VESA, VGA-Ports, SDL3-Fenster (`docs/gfx.md`) |
 | `src/runtime/timer.cpp`, `src/platform/pit.*` | PIT, Taktquelle, Aufruf der Timer-Handler (`docs/timer.md`) |
 | `src/platform/ports.cpp` | Port-Ein-/Ausgabe (ohne Hardware, protokolliert) |

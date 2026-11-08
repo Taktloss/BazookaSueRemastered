@@ -44,7 +44,10 @@ Lies zuerst PLAN.md (Datei heißt `PLAN.MD`), dort stehen Ziel, Phasen und Arbei
     Tests ohne Fenster: `SDL_VIDEO_DRIVER=offscreen BS_SHOTS=<dir>` speichert Bilder.
   - **Eingabe über SDL** (2026-11-08): Tastatur → BIOS-Codes, Maus mit eigenem Zeiger der Engine,
     Klick lässt die Figur laufen (`docs/input.md`). Tests per Eingabe-Script `BS_INPUT=<datei>`.
-  - Nächste Schritte: Sound (Glue-Funktionen ersetzen) und CD-Audio, damit ist Phase 2 komplett. Offene Punkte: `docs/runtime.md` §7, `docs/timer.md` §6.
+  - **CD-Audio** (2026-11-08): MSCDEX 84h/85h/88h spielen aus dem Rohabbild (`--cd`), geprüft bitgleich
+    (`docs/cdaudio.md`). Offen: welche Szene Skriptbefehl 0x55 auslöst.
+  - Nächster Schritt: Sound (`docs/sound.md`). Der Weg (Hardware emulieren oder Glue ersetzen) und der
+    MIDI-Synthesizer (neue Abhängigkeit) sind beim Nutzer zur Entscheidung. Offene Punkte: `docs/runtime.md` §7, `docs/timer.md` §6.
 - **Neu entdeckt:** `INTRO/DEMO.EXE` ist eine **andere** EXE (504 335 statt 519 547 Byte). Sie braucht
   eigene Steuerdateien (Meilenstein „Intro“).
 - DOSBox-X mit Debugger: `~/src/dosbox-x/src/dosbox-x` (aus einem Terminal starten), siehe `docs/toolchain.md` §6.3.

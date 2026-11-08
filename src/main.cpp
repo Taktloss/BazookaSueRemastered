@@ -3,6 +3,8 @@
 // Aufruf: bazookasue <Spielverzeichnis> [--save <Verzeichnis>] [-- <Befehlszeile für das Spiel>]
 //   Spielverzeichnis: Ordner mit den Originaldaten (CODE, DAT, FLC, …), z. B. die entpackte CD.
 //   --save: Ordner für alles, was das Spiel schreibt (Standard: SDL-Pref-Pfad).
+//   --cd: CD-Audio aus dem Rohabbild der Original-CD (2352 Byte/Sektor) oder einem Verzeichnis mit
+//         trackNN.wav; ohne --cd bleibt die CD-Musik stumm.
 //   --keys: Zeichen, die das Spiel zuerst als Tasten bekommt (zum Testen; sonst SDL-Eingabe).
 // Umgebung: BS_TRACE=int,dos,dpmi,port,mem|all; BS_SHOTS=<Verzeichnis> (Bildschirmfotos),
 //           BS_SHOT_EVERY=<n> (jedes n-te Bild, Standard 60)
@@ -13,6 +15,7 @@
 #include <filesystem>
 #include <string>
 
+#include "cdaudio/mscdex.h"
 #include "dos/install.h"
 #include "dos/vfs.h"
 #include "gfx/display.h"
@@ -27,7 +30,7 @@ namespace {
 
 int usage() {
     std::fputs("Aufruf: bazookasue <Spielverzeichnis> [--save <Verzeichnis>] [--keys <Tasten>] "
-               "[-- <Argumente>]\n",
+               "[--cd <Abbild|Verzeichnis>] [-- <Argumente>]\n",
                stderr);
     return 2;
 }
@@ -38,11 +41,13 @@ int main(int argc, char **argv) {
     using namespace bs;
     log::init_from_env();
 
-    std::filesystem::path game_dir, save_dir;
+    std::filesystem::path game_dir, save_dir, cd_source;
     game::StartParams params;
     for (int i = 1; i < argc; ++i) {
         if (std::strcmp(argv[i], "--save") == 0 && i + 1 < argc) {
             save_dir = argv[++i];
+        } else if (std::strcmp(argv[i], "--cd") == 0 && i + 1 < argc) {
+            cd_source = argv[++i];
         } else if (std::strcmp(argv[i], "--keys") == 0 && i + 1 < argc) {
             input::queue_keys(argv[++i]);
         } else if (std::strcmp(argv[i], "--") == 0) {
@@ -74,8 +79,10 @@ int main(int argc, char **argv) {
     pit::init();
     vfs::init(game_dir, save_dir);
     install::ensure_config();
+    cdaudio::init(cd_source);
     const int code = game::run(params);
     pit::shutdown();
+    cdaudio::shutdown();
     gfx::display::shutdown();
     log::info("Exit-Code %d", code);
     return code;

@@ -54,6 +54,7 @@ add_executable(bazookasue
     src/runtime/realmode.cpp
     src/runtime/timer.cpp
     src/cdaudio/mscdex.cpp
+    src/cdaudio/player.cpp
     src/dos/install.cpp
     src/dos/int21.cpp
     src/dos/dpmi.cpp
