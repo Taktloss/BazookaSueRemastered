@@ -85,3 +85,10 @@ extern bs_hook_18B50
 extern bs_hook_1BC20
 extern bs_hook_15180
 extern bs_hook_15130
+extern bs_hook_17EF0
+extern bs_hook_17FC0
+extern bs_hook_183E0
+extern bs_hook_18090
+extern bs_hook_18180
+extern bs_hook_184B0
+extern bs_hook_18680

@@ -157,3 +157,10 @@ loc_18B50,1,call bs_hook_18B50|cmp byte [bs_hook_skip], 0|je loc_18B50_orig|RET|
 loc_1BC20,1,call bs_hook_1BC20|cmp byte [bs_hook_skip], 0|je loc_1BC20_orig|RET|loc_1BC20_orig:|PUSH32 ebx ; Port: Ersatz Skriptbefehl MAKE_MASK
 loc_15180,1,call bs_hook_15180|cmp byte [bs_hook_skip], 0|je loc_15180_orig|RET|loc_15180_orig:|PUSH32 ebx ; Port: Ersatz Sprites im Block austragen
 loc_15130,1,call bs_hook_15130|cmp byte [bs_hook_skip], 0|je loc_15130_orig|RET|loc_15130_orig:|PUSH32 ebx ; Port: Ersatz Handles im Block löschen
+loc_17EF0,1,call bs_hook_17EF0|cmp byte [bs_hook_skip], 0|je loc_17EF0_orig|RET|loc_17EF0_orig:|PUSH32 ebx ; Port: Ersatz/Aufzeichnung 0x17EF0
+loc_17FC0,1,call bs_hook_17FC0|cmp byte [bs_hook_skip], 0|je loc_17FC0_orig|RET|loc_17FC0_orig:|PUSH32 ebx ; Port: Ersatz/Aufzeichnung 0x17FC0
+loc_183E0,1,call bs_hook_183E0|cmp byte [bs_hook_skip], 0|je loc_183E0_orig|RET|loc_183E0_orig:|PUSH32 ebx ; Port: Ersatz/Aufzeichnung 0x183E0
+loc_18090,1,call bs_hook_18090|cmp byte [bs_hook_skip], 0|je loc_18090_orig|RET|loc_18090_orig:|PUSH32 ebx ; Port: Ersatz/Aufzeichnung 0x18090
+loc_18180,1,call bs_hook_18180|cmp byte [bs_hook_skip], 0|je loc_18180_orig|RET|loc_18180_orig:|PUSH32 ebx ; Port: Ersatz/Aufzeichnung 0x18180
+loc_184B0,1,call bs_hook_184B0|cmp byte [bs_hook_skip], 0|je loc_184B0_orig|RET|loc_184B0_orig:|PUSH32 edx ; Port: Ersatz/Aufzeichnung 0x184B0
+loc_18680,1,call bs_hook_18680|cmp byte [bs_hook_skip], 0|je loc_18680_orig|RET|loc_18680_orig:|PUSH32 edx ; Port: Ersatz/Aufzeichnung 0x18680

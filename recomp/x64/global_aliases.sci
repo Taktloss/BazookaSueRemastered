@@ -72,3 +72,10 @@ loc_18B50,bs_orig_18B50
 loc_1BC20,bs_orig_1BC20
 loc_15180,bs_orig_15180
 loc_15130,bs_orig_15130
+loc_17EF0,bs_orig_17EF0
+loc_17FC0,bs_orig_17FC0
+loc_183E0,bs_orig_183E0
+loc_18090,bs_orig_18090
+loc_18180,bs_orig_18180
+loc_184B0,bs_orig_184B0
+loc_18680,bs_orig_18680

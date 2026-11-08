@@ -12,6 +12,7 @@
 
 #include "game/subtitles.h"
 #include "audio/glue.h"
+#include "ersatz/ersatz.h"
 #include "audio/mixer.h"
 #include "audio/music.h"
 #include "audio/wav.h"
@@ -163,7 +164,11 @@ struct SlotInfo {
 std::unordered_map<uint32_t, SlotInfo> g_slot_info;
 
 // 0x117F0 sample_free(eax = Slot)
-uint32_t bs_sound_sample_free(uint32_t p, uint32_t, uint32_t, uint32_t) {
+static uint32_t sample_free_impl(uint32_t, uint32_t, uint32_t, uint32_t);
+uint32_t bs_sound_sample_free(uint32_t p, uint32_t d, uint32_t b, uint32_t c) {
+    return bs::ersatz::glue_call(0x117F0, sample_free_impl, p, d, b, c);
+}
+static uint32_t sample_free_impl(uint32_t p, uint32_t, uint32_t, uint32_t) {
     if (!active()) return 0;
     Slot &s = slot(p);
     if (s.buf == 0) return 0;
@@ -212,7 +217,11 @@ uint32_t bs_sound_sample_load(uint32_t p, uint32_t name, uint32_t, uint32_t) {
 }
 
 // 0x11840 sample_play(eax = Slot): Lautstärke +0C, Pan +0F, Loop +10.
-uint32_t bs_sound_sample_play(uint32_t p, uint32_t, uint32_t, uint32_t) {
+static uint32_t sample_play_impl(uint32_t, uint32_t, uint32_t, uint32_t);
+uint32_t bs_sound_sample_play(uint32_t p, uint32_t d, uint32_t b, uint32_t c) {
+    return bs::ersatz::glue_call(0x11840, sample_play_impl, p, d, b, c);
+}
+static uint32_t sample_play_impl(uint32_t p, uint32_t, uint32_t, uint32_t) {
     if (!active()) return 0;
     Slot &s = slot(p);
     if (s.buf == 0) return 0;
@@ -231,7 +240,11 @@ uint32_t bs_sound_sample_play(uint32_t p, uint32_t, uint32_t, uint32_t) {
 }
 
 // 0x118B0 sample_stop(eax = Slot)
-uint32_t bs_sound_sample_stop(uint32_t p, uint32_t, uint32_t, uint32_t) {
+static uint32_t sample_stop_impl(uint32_t, uint32_t, uint32_t, uint32_t);
+uint32_t bs_sound_sample_stop(uint32_t p, uint32_t d, uint32_t b, uint32_t c) {
+    return bs::ersatz::glue_call(0x118B0, sample_stop_impl, p, d, b, c);
+}
+static uint32_t sample_stop_impl(uint32_t p, uint32_t, uint32_t, uint32_t) {
     if (!active()) return 0;
     Slot &s = slot(p);
     if (s.buf == 0 || s.voice == 0) return 0;

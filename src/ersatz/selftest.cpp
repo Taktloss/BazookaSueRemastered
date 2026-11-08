@@ -22,6 +22,7 @@ void run_table_selftest();
 void run_sue_step_selftest();
 void run_make_mask_selftest();
 void run_free_helpers_selftest();
+void run_sound_selftest();
 namespace {
 
 constexpr uint32_t kTarget = 0x868BC, kDirtyList = 0x868C0;
@@ -311,6 +312,7 @@ void run_selftest() {
     run_sue_step_selftest();
     run_make_mask_selftest();
     run_free_helpers_selftest();
+    run_sound_selftest();
 }
 
 // Textausgabe mit den beiden Schriften der Engine (0x867E0 Systemschrift, 0xA102C) [B: Aufrufer
@@ -1082,6 +1084,40 @@ void run_free_helpers_selftest() {
     set_trace_only(false);
     for (const Save &v : saved) std::memcpy(&mem::obj3<uint8_t>(v.addr), v.data.data(), v.size);
     log::info("Selbsttest FREE-Hilfen: %d Fälle, %d Abweichungen (%d dem Original überlassen)", cases, bad, skipped);
+}
+
+// Sound-Befehle: zufällige Slots 0–20, Lautstärken [0xABC37/38], Zeit [0x8774C], Operanden. Die
+// Soundaufrufe des Originals werden nur aufgezeichnet (nichts erklingt), der Ersatz wird dagegen
+// verglichen.
+void run_sound_selftest() {
+    std::mt19937 rng(1996);
+    auto rnd = [&](int lo, int hi) { return std::uniform_int_distribution<int>(lo, hi)(rng); };
+    struct Save { uint32_t addr, size; std::vector<uint8_t> data; };
+    std::vector<Save> saved = {{0xA6830, 0x3C, {}}, {0xA447C, 0x1D * 21, {}}, {0xABC37, 2, {}}, {0x8774C, 4, {}}};
+    for (Save &v : saved) v.data.assign(&mem::obj3<uint8_t>(v.addr), &mem::obj3<uint8_t>(v.addr) + v.size);
+    set_trace_only(true);
+    const uint32_t code = mem::alloc_block(16);
+    static constexpr uint32_t kOps[][2] = {{0x39, 0x17EF0}, {0x4F, 0x17FC0}, {0x57, 0x183E0}, {0x51, 0x18090},
+                                           {0x52, 0x18180}, {0x3A, 0x184B0}, {0x42, 0x18680}};
+    int cases = 0, bad = 0;
+    for (int n = 0; n < 3500; ++n) {
+        const auto &op = kOps[size_t(n) % 7];
+        for (uint32_t i = 0; i < 0x1D * 21; ++i) mem::obj3<uint8_t>(0xA447C + i) = uint8_t(rng());
+        mem::obj3<uint8_t>(0xABC37) = uint8_t(rng()), mem::obj3<uint8_t>(0xABC38) = uint8_t(rng());
+        mem::obj3<uint32_t>(0x8774C) = uint32_t(rng());
+        auto *pc = static_cast<uint8_t *>(mem::ptr(code));
+        for (int i = 0; i < 16; ++i) pc[i] = uint8_t(rng());
+        pc[0] = uint8_t(op[0]);
+        const uint16_t slot = uint16_t(rnd(0, 20));
+        std::memcpy(pc + 1, &slot, 2);
+        mem::obj3<uint32_t>(0xA6848) = code + 1;
+        ++cases;
+        if (!check_call(op[1], Regs{1, 2, 3, 4, 5, 6, 7}, {})) ++bad;
+    }
+    mem::free_block(code);
+    set_trace_only(false);
+    for (const Save &v : saved) std::memcpy(&mem::obj3<uint8_t>(v.addr), v.data.data(), v.size);
+    log::info("Selbsttest Sound-Befehle: %d Fälle, %d Abweichungen", cases, bad);
 }
 
 // IF_AREA/IF_OBJECT (0x13760/0x137D0) mit dem echten Treffertest: Punkt zufällig im geladenen Raum.

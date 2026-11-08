@@ -507,6 +507,51 @@ void free_handles_ranges(const Regs &, std::vector<std::pair<uint32_t, uint32_t>
     out.push_back({g(0xA6838), 4u * mem::obj3<uint16_t>(0x92512)});
 }
 
+// Sound-Befehle: Sample-Slot n (0x1D Byte ab 0xA447C) einstellen, dann abspielen (0x11840),
+// anhalten (0x118B0) oder freigeben (0x117F0); diese drei bleiben Original (external_call).
+// Slot: +0x0C Lautstärke, +0x0D Lautstärke roh, +0x0F Panorama, +0x10 Schleife, +0x15 Startzeit
+// ([0x8774C]) [B] für die Schreibstellen, Bedeutung der Felder aus docs/sound.md.
+constexpr uint32_t kSlots = 0xA447C, kSlotSize = 0x1D;
+static uint32_t sample_slot(uint16_t n) { return mem::obj3_lin(kSlots) + kSlotSize * n; }
+static void play_slot(uint32_t s) {
+    Regs c{};
+    c.eax = s;
+    external_call(0x11840, c);
+}
+// SAMPLE_PLAY, SAMPLE_LOOP, SPEECH_PLAY n: Lautstärke aus [vol], roh 0x7F, Mitte 0x40
+static void play_fixed(uint8_t loop, uint32_t vol) {
+    const uint32_t s = sample_slot(rd<uint16_t>(g(kPc)));
+    wr<uint8_t>(s + 0x10, loop), wr<uint8_t>(s + 0x0C, mem::obj3<uint8_t>(vol));
+    wr<uint8_t>(s + 0x0D, 0x7F), wr<uint8_t>(s + 0x0F, 0x40);
+    play_slot(s);
+    g(kPc) += 2;
+    wr<uint32_t>(s + 0x15, g(0x8774C));
+}
+void op_sample_play(Regs &) { play_fixed(0, 0xABC38); }
+void op_sample_loop(Regs &) { play_fixed(1, 0xABC38); }
+void op_speech_play(Regs &) { play_fixed(0, 0xABC37); }
+// SAMPLE_PLAY_PV, SAMPLE_LOOP_PV n p v: Panorama p, Lautstärke [0xABC38] · v / 127, roh v
+static void play_pv(uint8_t loop) {
+    const uint32_t pc = g(kPc), s = sample_slot(rd<uint16_t>(pc));
+    const uint8_t pan = rd<uint8_t>(pc + 2), v = rd<uint8_t>(pc + 3);
+    wr<uint8_t>(s + 0x10, loop), wr<uint8_t>(s + 0x0F, pan);
+    wr<uint8_t>(s + 0x0C, uint8_t(int32_t(mem::obj3<uint8_t>(0xABC38)) * v / 0x7F));
+    wr<uint8_t>(s + 0x0D, v);
+    play_slot(s);
+    g(kPc) += 4;
+    wr<uint32_t>(s + 0x15, g(0x8774C));
+}
+void op_sample_play_pv(Regs &) { play_pv(0); }
+void op_sample_loop_pv(Regs &) { play_pv(1); }
+// SAMPLE_STOP n, SAMPLE_FREE n
+static void slot_call(uint32_t fn) {
+    Regs c{};
+    c.eax = sample_slot(take<uint16_t>());
+    external_call(fn, c);
+}
+void op_sample_stop(Regs &) { slot_call(0x118B0); }
+void op_sample_free(Regs &) { slot_call(0x117F0); }
+
 // 0x16 MOV_SPRITE h b: aktuelles Sprite bekommt Bild h und Priorität b, an den Punkt; wie SET_SPRITE
 // ohne Sprite-Nummer
 void op_mov_sprite(Regs &) {
@@ -858,6 +903,9 @@ void script_ranges(uint32_t id, std::vector<std::pair<uint32_t, uint32_t>> &out)
             break;
         }
         case 0x1BC20: make_mask_ranges(pc, out); break;
+        case 0x17EF0: case 0x17FC0: case 0x183E0: case 0x18090: case 0x18180: case 0x184B0: case 0x18680:
+            out.push_back({sample_slot(rd<uint16_t>(pc)), kSlotSize});
+            break;
         case 0x158F0: {
             Remap m;
             // ganzer Block, damit ein Fehler in der Längenrechnung nicht auch den Vergleich verkürzt

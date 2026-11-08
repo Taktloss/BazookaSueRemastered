@@ -139,6 +139,18 @@ void op_set_examine(Regs &r);
 void op_copy_pal(Regs &r);
 void op_sue_anim_step(Regs &r);
 void op_make_mask(Regs &r);
+void external_call(uint32_t id, Regs &r);
+using GlueFn = uint32_t (*)(uint32_t, uint32_t, uint32_t, uint32_t);
+// Für glue.cpp: Aufruf ausführen, im Prüfmodus (Lauf des Originals) dabei aufzeichnen
+uint32_t glue_call(uint32_t id, GlueFn impl, uint32_t a, uint32_t d, uint32_t b, uint32_t c);
+void op_sample_play(Regs &r);
+void op_sample_loop(Regs &r);
+void op_speech_play(Regs &r);
+void op_sample_play_pv(Regs &r);
+void op_sample_loop_pv(Regs &r);
+void op_sample_stop(Regs &r);
+void op_sample_free(Regs &r);
+
 void free_sprites_in(Regs &r);
 bool free_sprites_covers(const Regs &r);
 void free_sprites_ranges(const Regs &r, std::vector<std::pair<uint32_t, uint32_t>> &out);
