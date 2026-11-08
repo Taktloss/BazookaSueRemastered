@@ -10,6 +10,7 @@
 #include <string>
 #include <unordered_map>
 
+#include "game/subtitles.h"
 #include "audio/glue.h"
 #include "audio/mixer.h"
 #include "audio/music.h"
@@ -154,12 +155,20 @@ uint32_t bs_sound_stop_samples(uint32_t, uint32_t, uint32_t, uint32_t) {
     return 0;
 }
 
+// Dateiname und Dauer je Slot, für die Untertitel (game/subtitles.h)
+struct SlotInfo {
+    std::string name;
+    double seconds = 0;
+};
+std::unordered_map<uint32_t, SlotInfo> g_slot_info;
+
 // 0x117F0 sample_free(eax = Slot)
 uint32_t bs_sound_sample_free(uint32_t p, uint32_t, uint32_t, uint32_t) {
     if (!active()) return 0;
     Slot &s = slot(p);
     if (s.buf == 0) return 0;
     stop_voice(s);
+    if (auto it = g_slot_info.find(p); it != g_slot_info.end()) subtitles::stop(it->second.name), g_slot_info.erase(it);
     g_samples.erase(s.buf);
     s.buf = 0;
     s.voice = 0;
@@ -197,6 +206,7 @@ uint32_t bs_sound_sample_load(uint32_t p, uint32_t name, uint32_t, uint32_t) {
     s.ticks = uint32_t((d / 0x5622) * 0x1234DC / 10);
     s.start = 0;
     s.voice = 0;
+    g_slot_info[p] = {static_cast<const char *>(mem::ptr(name)), double(frames) / mixer::kRate};
     log::trace(Channel::Dos, "Sound: %s geladen (%u Frames)", dos.c_str(), unsigned(frames));
     return 1;
 }
@@ -215,6 +225,8 @@ uint32_t bs_sound_sample_play(uint32_t p, uint32_t, uint32_t, uint32_t) {
     const float l = vol * std::min(1.0f, 2.0f * (1.0f - pan));
     const float r = vol * std::min(1.0f, 2.0f * pan);
     s.voice = mixer::play(it->second, l, r, s.loop != 0) & 0xFFFF;
+    if (auto si = g_slot_info.find(p); si != g_slot_info.end() && !s.loop)
+        subtitles::start(si->second.name, si->second.seconds);
     return s.voice;
 }
 
@@ -223,6 +235,7 @@ uint32_t bs_sound_sample_stop(uint32_t p, uint32_t, uint32_t, uint32_t) {
     if (!active()) return 0;
     Slot &s = slot(p);
     if (s.buf == 0 || s.voice == 0) return 0;
+    if (auto si = g_slot_info.find(p); si != g_slot_info.end()) subtitles::stop(si->second.name);
     stop_voice(s);
     s.voice = 0;
     return 0;
@@ -235,6 +248,7 @@ namespace bs::audio {
 void reset_glue() {
     bs_sound_exit(0, 0, 0, 0);  // falls das Programm ohne sound_exit endete
     g_samples.clear();
+    g_slot_info.clear();
 }
 
 }  // namespace bs::audio

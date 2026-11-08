@@ -24,6 +24,7 @@ SDL3.
 - **Bildfilter:** Scharf-Weich, xBRZ (abgerundete Kanten), Röhreneffekt, ganzzahlige Skalierung
 - **Einstellungen im Spiel (F11)** als Overlay
 - **Schnellspeichern (F5) und Schnellladen (F9)**
+- **Untertitel** zur Sprachausgabe (aus den Texten im Spiel)
 - Linux nativ, Windows als MinGW-Cross-Build (unter Wine getestet)
 
 **Stand:** Intro und der Anfang von Tag 1 sind durchgespielt und laufen fehlerfrei. Der Rest wird gerade

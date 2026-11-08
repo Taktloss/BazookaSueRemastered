@@ -14,7 +14,8 @@ bool open();
 void toggle();
 // Ereignis ans Overlay; true, wenn es das Spiel nicht mehr bekommen soll.
 bool event(const SDL_Event &e);
-// Zeichnet das Overlay (im Fensterkoordinatensystem); true, wenn Bildeinstellungen geändert wurden.
-bool draw();
+// Zeichnet Overlay und Untertitel im Fensterkoordinatensystem; game = Rechteck des Spielbilds.
+// true, wenn Bildeinstellungen geändert wurden.
+bool draw(float gx, float gy, float gw, float gh);
 
 }  // namespace bs::ui::overlay

@@ -226,6 +226,7 @@ std::optional<Choice> run() {
             if (ImGui::Checkbox("Ganzzahlig skalieren", &video.integer)) gfx::settings::save(video);
             ImGui::SameLine();
             if (ImGui::Checkbox("Röhreneffekt (Scanlines)", &video.crt)) gfx::settings::save(video);
+            if (ImGui::Checkbox("Untertitel zur Sprachausgabe", &video.subtitles)) gfx::settings::save(video);
         }
         ImGui::TextDisabled("Im Spiel: F5/F9 Schnellspeichern/-laden, F11 Einstellungen, F12 Hotspots, Alt+Enter Vollbild.");
         ImGui::EndDisabled();

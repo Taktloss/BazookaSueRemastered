@@ -27,6 +27,7 @@
 #include "gfx/display.h"
 #include "gfx/vesa.h"
 #include "input/keyboard.h"
+#include "game/subtitles.h"
 #include "launcher/launcher.h"
 #include "launcher/setup.h"
 #include "platform/log.h"
@@ -113,6 +114,7 @@ int main(int argc, char **argv) {
     gfx::display::init(fullscreen);
     pit::init();
     vfs::init(game_dir, save_dir);
+    if (const auto code = vfs::find("C:\\CODE")) subtitles::load(*code);
     install::ensure_config();
     cdaudio::init(cd_source);
     realmode::init();

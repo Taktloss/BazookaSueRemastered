@@ -324,11 +324,9 @@ void present() {
     }
     SDL_RenderTexture(g_renderer, img, nullptr, nullptr);
     if (g_video.crt) scanlines(scale);
-    if (ui::overlay::open()) {
-        SDL_SetRenderLogicalPresentation(g_renderer, 0, 0, SDL_LOGICAL_PRESENTATION_DISABLED);
-        ui::overlay::draw();
-        apply_presentation();
-    }
+    SDL_SetRenderLogicalPresentation(g_renderer, 0, 0, SDL_LOGICAL_PRESENTATION_DISABLED);
+    ui::overlay::draw(out.x, out.y, out.w, out.h);  // Untertitel und Einstellungen
+    apply_presentation();
     if (g_window_shots && g_shot_pending) window_shot();
     SDL_RenderPresent(g_renderer);
     ++g_frame;

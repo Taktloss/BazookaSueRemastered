@@ -2,8 +2,14 @@
 
 #include <SDL3/SDL.h>
 
+#include <algorithm>
+#include <cfloat>
+#include <string>
+#include <vector>
+
 #include "gfx/display.h"
 #include "gfx/hotspots.h"
+#include "game/subtitles.h"
 #include "gfx/settings.h"
 #include "imgui.h"
 #include "imgui_impl_sdl3.h"
@@ -66,12 +72,46 @@ bool event(const SDL_Event &e) {
     }
 }
 
-bool draw() {
-    if (!g_win || !g_open) return false;
+namespace {
+
+// Untertitel im schwarzen Balken unter dem Spielfeld (Bildzeilen 420–480), weiß mit dunklem Rand.
+void draw_subtitles(const std::vector<std::string> &lines, float gx, float gy, float gw, float gh) {
+    const float bar_y = gy + gh * 420.0f / 480.0f, bar_h = gh * 60.0f / 480.0f;
+    const float size = std::min(gh * 22.0f / 480.0f, bar_h / (float(lines.size()) * 1.12f));
+    ImFont *font = ImGui::GetFont();
+    ImDrawList *dl = ImGui::GetForegroundDrawList();
+    const ImU32 color = subtitles::sue_speaking() ? IM_COL32(255, 160, 205, 255) : IM_COL32(255, 245, 210, 255);
+    const float block = size * 1.12f * float(lines.size());
+    float y = bar_y + (bar_h - block) * 0.5f;
+    for (const auto &l : lines) {
+        const ImVec2 ts = font->CalcTextSizeA(size, FLT_MAX, 0, l.c_str());
+        const float x = gx + (gw - ts.x) * 0.5f;
+        const float o = std::max(1.0f, size / 14.0f);
+        for (int dx = -1; dx <= 1; ++dx)
+            for (int dy = -1; dy <= 1; ++dy)
+                if (dx || dy) dl->AddText(font, size, {x + dx * o, y + dy * o}, IM_COL32(0, 0, 0, 230), l.c_str());
+        dl->AddText(font, size, {x, y}, color, l.c_str());
+        y += size * 1.12f;
+    }
+}
+
+}  // namespace
+
+bool draw(float gx, float gy, float gw, float gh) {
+    if (!g_win) return false;
+    static gfx::settings::Video v = gfx::settings::load();
+    const auto subs = v.subtitles ? subtitles::current() : std::vector<std::string>{};
+    if (!g_open && subs.empty()) return false;
     bool changed = false;
     ImGui_ImplSDLRenderer3_NewFrame();
     ImGui_ImplSDL3_NewFrame();
     ImGui::NewFrame();
+    if (!subs.empty()) draw_subtitles(subs, gx, gy, gw, gh);
+    if (!g_open) {
+        ImGui::Render();
+        ImGui_ImplSDLRenderer3_RenderDrawData(ImGui::GetDrawData(), g_ren);
+        return false;
+    }
 
     const ImGuiViewport *vp = ImGui::GetMainViewport();
     ImGui::GetBackgroundDrawList()->AddRectFilled(vp->Pos, {vp->Pos.x + vp->Size.x, vp->Pos.y + vp->Size.y},
@@ -82,7 +122,6 @@ bool draw() {
                  ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoMove |
                      ImGuiWindowFlags_NoSavedSettings);
 
-    static gfx::settings::Video v = gfx::settings::load();
     heading("Bild");
     int f = int(v.filter);
     ImGui::SetNextItemWidth(280);
@@ -94,6 +133,7 @@ bool draw() {
     if (ImGui::Checkbox("Vollbild (Alt+Enter)", &full)) SDL_SetWindowFullscreen(g_win, full);
 
     heading("Hilfen");
+    changed |= ImGui::Checkbox("Untertitel zur Sprachausgabe", &v.subtitles);
     int hs = int(gfx::hotspots::mode());
     ImGui::SetNextItemWidth(280);
     if (ImGui::Combo("Hotspots (F12)", &hs, "Aus\0Objekte und Bereiche\0Nur Objekte\0Nur Bereiche\0"))

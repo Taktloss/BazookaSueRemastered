@@ -10,6 +10,7 @@ struct Video {
     Filter filter = Filter::Sharp;
     bool integer = false;  // nur ganzzahlige Vielfache, Rand drumherum
     bool crt = false;      // Scanlines wie ein Röhrenmonitor
+    bool subtitles = true; // Untertitel zur Sprachausgabe (game/subtitles.h)
 };
 
 Video load();

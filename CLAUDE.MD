@@ -64,6 +64,8 @@ Lies zuerst PLAN.md (Datei heißt `PLAN.MD`), dort stehen Ziel, Phasen und Arbei
   im Skript (Zweig ohne Sprache, `SET_TEXT`) → Untertitel möglich. Format `DAT` vollständig
   (docs/formats/dat.md, tools/formats/bs_dat.py `check`: 7140 Einträge decken alle 137 430 236 Byte,
   0 Fehler); kein Verzeichnis, adressiert über LOADRAW in CODE; Hauptplatz als Bild exportiert und geprüft.
+- **Untertitel** (2026-11-08, docs/subtitles.md): Texte aus dem Zweig „Sprache aus“ der Skripte, beim
+  Start aus CODE gelesen, Anzeige im Balken unter dem Spielfeld; im Spiel geprüft.
 - **Schnellspeichern F5 / Schnellladen F9** (2026-11-08, docs/quicksave.md): Engine-Routinen über einen
   Haken zwischen zwei Skriptbefehlen (bs_vm_hook); Linux und Wine geprüft.
 - **Bildfilter und Overlay** (2026-11-08, docs/gfx.md §5): F11 öffnet Einstellungen im Spiel (ImGui);
