@@ -67,7 +67,8 @@ Lies zuerst PLAN.md (Datei heißt `PLAN.MD`), dort stehen Ziel, Phasen und Arbei
 - **Ersatz von Original-Funktionen** (2026-11-08, docs/ersatz.md): Haken + `BS_ERSATZ=an|aus|pruefen`,
   ersetzt: 0x13170 Treffertest, 0x1DF30 Maskenzeile, 0x28EE0 CRC, 0x27710/0x27AA0 Sprite-Kopieren,
   0x284A0/0x27310/0x26660 Bild zusammensetzen und ausgeben (0x269F0 VESA bleibt Original),
-  0x202E0 FLC-Bilddekoder, 0x224C0/0x22820 Textbreite und Text zeichnen;
+  0x202E0 FLC-Bilddekoder, 0x224C0/0x22820 Textbreite und Text zeichnen, 0x23A40/0x23CF0
+  Helligkeit und Palette in den DAC (Prüfmodus vergleicht auch den DAC);
   im Spiel und per Selbsttest (`BS_ERSATZ=selbsttest`) ohne Abweichung geprüft.
 - **Archiv gestrichener Inhalte** (2026-11-08, docs/archive.md): im Startmenü, 158 ungenutzte Dateien,
   eigener FLC-Decoder (gegen ffmpeg geprüft), Musik/Ton über den Port.

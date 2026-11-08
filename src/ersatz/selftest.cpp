@@ -269,6 +269,24 @@ void run_selftest() {
     mem::free_block(buf);
     log::info("Selbsttest Sprite-Kopieren: %d Fälle, %d Abweichungen", cases, bad);
     run_flc_selftest();
+    // Helligkeit (0x23A40) und DAC (0x23CF0): beliebige Bytes, Stufen 0–130
+    cases = bad = 0;
+    const uint32_t src = mem::alloc_block(768), dst = mem::alloc_block(768);
+    for (int n = 0; n < 500; ++n) {
+        for (int i = 0; i < 768; ++i) static_cast<uint8_t *>(mem::ptr(src))[i] = uint8_t(rnd(0, 255));
+        const uint32_t count = uint32_t(rnd(0, 256)), level = uint32_t(rnd(0, 7) ? rnd(0, 130) : 64);
+        ++cases;
+        if (!check_call(0x23A40, Regs{count, dst, 0xABCD0000u | level, src, 0x11111111, 0x22222222, 0x33333333}, {}))
+            ++bad;
+        const uint32_t first = uint32_t(rnd(0, 255));
+        ++cases;
+        if (!check_call(0x23CF0, Regs{src, uint32_t(rnd(0, 256 - int(first))) | 0x12340000u, 0x55555555, first | 0x77770000u,
+                                      0x11111111, 0x22222222, 0x33333333},
+                        {}))
+            ++bad;
+    }
+    mem::free_block(src), mem::free_block(dst);
+    log::info("Selbsttest Palette: %d Fälle, %d Abweichungen", cases, bad);
 }
 
 // Textausgabe mit den beiden Schriften der Engine (0x867E0 Systemschrift, 0xA102C) [B: Aufrufer

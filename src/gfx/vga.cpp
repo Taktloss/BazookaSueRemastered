@@ -60,6 +60,13 @@ uint8_t in(uint16_t port) {
     }
 }
 
+DacState dac_state() { return {g_pal, g_write_index, g_read_index, g_write_comp, g_read_comp}; }
+void set_dac_state(const DacState &s) {
+    g_pal = s.pal, g_write_index = s.write_index, g_read_index = s.read_index;
+    g_write_comp = s.write_comp, g_read_comp = s.read_comp;
+    display::palette_changed();
+}
+
 void out(uint16_t port, uint8_t value) {
     switch (port) {
         case 0x3C7: g_read_index = value, g_read_comp = 0; break;

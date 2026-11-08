@@ -65,5 +65,8 @@ void flc_frame(Regs &r);
 // Breite eines Textes in Pixeln (0x224C0) und Text zeichnen (0x22820, text.cpp).
 void text_width(Regs &r);
 void draw_text(Regs &r);
+// Palette: Helligkeitsstufe anwenden (0x23A40), Farben in den DAC schreiben (0x23CF0), palette.cpp.
+void palette_brightness(Regs &r);
+void palette_upload(Regs &r);
 
 }  // namespace bs::ersatz

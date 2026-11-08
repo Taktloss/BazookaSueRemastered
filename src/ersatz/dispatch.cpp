@@ -6,15 +6,17 @@
 #include <vector>
 
 #include "ersatz/ersatz.h"
+#include "gfx/vga.h"
 #include "platform/log.h"
 #include "runtime/game_state.h"
 #include "runtime/memory.h"
 
 extern "C" {
 void bs_call_guest_regs(uint32_t *esp_slot, uint32_t address, bs::ersatz::Regs *r);
+extern bs::ersatz::Regs bs_call_guest_result;  // Register nach dem Aufruf (bridge.asm)
 extern uint32_t bs_timer_pending;
 void bs_run_timer();
-extern uint8_t bs_orig_13170[], bs_orig_1DF30[], bs_orig_28EE0[], bs_orig_27710[], bs_orig_27AA0[], bs_orig_284A0[], bs_orig_27310[], bs_orig_26660[], bs_orig_202E0[], bs_orig_224C0[], bs_orig_22820[];
+extern uint8_t bs_orig_13170[], bs_orig_1DF30[], bs_orig_28EE0[], bs_orig_27710[], bs_orig_27AA0[], bs_orig_284A0[], bs_orig_27310[], bs_orig_26660[], bs_orig_202E0[], bs_orig_224C0[], bs_orig_22820[], bs_orig_23A40[], bs_orig_23CF0[];
 }
 
 namespace bs::ersatz {
@@ -104,6 +106,12 @@ void text_outputs(const Regs &r, std::vector<Range> &out) {
     staging(r, out);
 }
 
+// Helligkeit (0x23A40): Zielfarben
+void brightness_out(const Regs &r, std::vector<Range> &out) {
+    const uint32_t n = uint16_t(r.eax * 3);
+    if (n) out.push_back({r.ebx, n});
+}
+
 std::vector<Entry> &table() {
     static std::vector<Entry> t = {
         // 0x13170: Aufrufer (0x13760, 0x137D0, 0x17240) lesen nur kHitKind/kHitId, nicht EAX/EDX [B]
@@ -121,6 +129,8 @@ std::vector<Entry> &table() {
         // 0x224C0: Aufrufer lesen EAX; EDX wird geändert und mitverglichen
         {0x224C0, "Textbreite", text_width, bs_orig_224C0, {}, true},
         // 0x22820: Aufrufer (0x22760, 0x227C0 und deren Aufrufer) lesen EAX–EDX nicht [B]
+        {0x23A40, "Helligkeit", palette_brightness, bs_orig_23A40, {}, true, 0, brightness_out},
+        {0x23CF0, "Palette in DAC", palette_upload, bs_orig_23CF0, {}, true},
         {0x22820, "Text zeichnen", draw_text, bs_orig_22820, {{0xABCC4, 4}}, false, 2, text_outputs},
     };
     return t;
@@ -198,6 +208,7 @@ std::string describe(const Regs &r) {
 void check(Entry &e, Regs &r) {
     const auto rs = ranges(e, r);
     const auto before = snapshot(rs);
+    const gfx::vga::DacState dac_before = gfx::vga::dac_state();  // Palette liegt auf der Host-Seite
     Regs orig = r;
     std::vector<uint32_t> args;
     for (uint32_t i = 0; i < e.stack_args; ++i) args.push_back(stack_arg(int(i)));
@@ -205,19 +216,23 @@ void check(Entry &e, Regs &r) {
     call_guest(uint32_t(reinterpret_cast<uintptr_t>(e.orig)), orig, args);
     g_in_original = false;
     const auto after_orig = snapshot(rs);
+    const gfx::vga::DacState dac_orig = gfx::vga::dac_state();
     restore(rs, before);
+    if (!(dac_orig == dac_before)) gfx::vga::set_dac_state(dac_before);
     Regs mine = r;
     g_checking = true;
     e.impl(mine);
     g_checking = false;
     const auto after_mine = snapshot(rs);
+    const bool dac_differs = !(gfx::vga::dac_state() == dac_orig);
     ++e.calls;
     const bool regs_differ = e.compare_regs && std::memcmp(&orig, &mine, sizeof orig) != 0;
-    if (regs_differ || after_orig != after_mine) {
+    if (regs_differ || dac_differs || after_orig != after_mine) {
         if (++e.diffs <= 20) {
             log::warn("Ersatz %s weicht ab, Eingabe %s", e.name, describe(r).c_str());
             log::warn("  Original %s", describe(orig).c_str());
             log::warn("  Ersatz   %s", describe(mine).c_str());
+            if (dac_differs) log::warn("  VGA-DAC (Palette) weicht ab");
             size_t i = 0;
             for (const Range &v : rs) {
                 for (uint32_t k = 0; k < v.size; ++k)
@@ -231,6 +246,7 @@ void check(Entry &e, Regs &r) {
         }
     }
     restore(rs, after_orig);  // weiter mit dem Ergebnis des Originals
+    if (dac_differs) gfx::vga::set_dac_state(dac_orig);
     r = orig;
 }
 
@@ -276,6 +292,7 @@ void call_guest(uint32_t addr, Regs &r, const std::vector<uint32_t> &args) {
     }
     *slot = esp;
     bs_call_guest_regs(slot, addr, &r);
+    r = bs_call_guest_result;
     if (*slot != esp0) log::fatal("Ersatz: Gaststack nach Aufruf von %08X verschoben (%08X statt %08X)", addr, *slot, esp0);
 }
 

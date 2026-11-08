@@ -57,6 +57,7 @@ global SR_CheckTimer
 global bs_vm_hook
 global bs_call_guest_eax
 global bs_call_guest_regs
+global bs_call_guest_result
 global bs_hook_skip
 global bs_hook_13170
 global bs_hook_1DF30
@@ -69,6 +70,8 @@ global bs_hook_26660
 global bs_hook_202E0
 global bs_hook_224C0
 global bs_hook_22820
+global bs_hook_23A40
+global bs_hook_23CF0
 global SR_fpu_emulator_install
 
 %ifidn __OUTPUT_FORMAT__, elf64
@@ -193,12 +196,11 @@ bs_call_guest_eax:
 
 ; void bs_call_guest_regs(uint32_t *esp_slot, uint32_t address, Regs *r)
 ;   Ruft eine übersetzte Funktion mit allen Registern aus r (eax, ebx, ecx, edx, esi, edi, ebp) auf
-;   und schreibt sie danach zurück. Für den Vergleich mit dem Original (src/ersatz/).
+;   und legt sie danach in bs_call_guest_result ab. Für den Vergleich mit dem Original (src/ersatz/).
 align 16
 bs_call_guest_regs:
 %ifidn __OUTPUT_FORMAT__, win64
         WIN_FRAME_ENTER
-        mov [rsp+FIRST_PARAMETER_OFFSET+16], r8   ; Heimplatz des 3. Arguments
         mov r10d, edx
         mov r11d, [rcx]
         mov r9, r8
@@ -224,11 +226,10 @@ bs_call_guest_regs:
         mov edi, [r9+20]
         mov ebp, [r9+24]
         CALL r10
-%ifidn __OUTPUT_FORMAT__, win64
-        mov r9, [rsp+FIRST_PARAMETER_OFFSET+16]
-%else
-        mov r9, [rsp+8]
-%endif
+        ; Ergebnis in die feste Ablage, nicht über einen gesicherten Zeiger: Unter Win64 benutzen
+        ; die SR-Hilfsroutinen (z. B. x86_out_dx_al) die Heimplätze [rsp+FIRST_PARAMETER_OFFSET+8…31]
+        ; als Zwischenspeicher. Der Aufrufer übernimmt die Ablage sofort nach der Rückkehr.
+        lea r9, [rel bs_call_guest_result]
         mov [r9], eax
         mov [r9+4], ebx
         mov [r9+8], ecx
@@ -278,6 +279,8 @@ HOOK bs_hook_26660, 0x26660
 HOOK bs_hook_202E0, 0x202E0
 HOOK bs_hook_224C0, 0x224C0
 HOOK bs_hook_22820, 0x22820
+HOOK bs_hook_23A40, 0x23A40
+HOOK bs_hook_23CF0, 0x23CF0
 
 ; Lage: [rsp] = id, [rsp+8] = Rücksprung. Rahmen: 112 Byte (32 Schattenbereich, Regs ab +32).
 align 16
@@ -393,3 +396,5 @@ SR_fpu_emulator_install:
 
 section .data
 bs_hook_skip: db 0
+align 4
+bs_call_guest_result: times 7 dd 0       ; Regs nach bs_call_guest_regs

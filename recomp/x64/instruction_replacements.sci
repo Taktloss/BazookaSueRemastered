@@ -102,3 +102,5 @@ loc_26660,1,call bs_hook_26660|cmp byte [bs_hook_skip], 0|je loc_26660_orig|RET 
 loc_202E0,1,call bs_hook_202E0|cmp byte [bs_hook_skip], 0|je loc_202E0_orig|RET|loc_202E0_orig:|PUSH32 ebx ; Port: Ersatz FLC-Bilddekoder
 loc_224C0,1,call bs_hook_224C0|cmp byte [bs_hook_skip], 0|je loc_224C0_orig|RET|loc_224C0_orig:|PUSH32 ebx ; Port: Ersatz Textbreite
 loc_22820,1,call bs_hook_22820|cmp byte [bs_hook_skip], 0|je loc_22820_orig|RET 8|loc_22820_orig:|PUSH32 esi ; Port: Ersatz Text zeichnen
+loc_23A40,1,call bs_hook_23A40|cmp byte [bs_hook_skip], 0|je loc_23A40_orig|RET|loc_23A40_orig:|PUSH32 esi ; Port: Ersatz Helligkeit
+loc_23CF0,1,call bs_hook_23CF0|cmp byte [bs_hook_skip], 0|je loc_23CF0_orig|RET|loc_23CF0_orig:|PUSH32 ecx ; Port: Ersatz Palette in den DAC

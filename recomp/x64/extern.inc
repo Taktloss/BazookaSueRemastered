@@ -30,3 +30,5 @@ extern bs_hook_26660
 extern bs_hook_202E0
 extern bs_hook_224C0
 extern bs_hook_22820
+extern bs_hook_23A40
+extern bs_hook_23CF0

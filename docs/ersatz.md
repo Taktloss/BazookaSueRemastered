@@ -19,10 +19,17 @@ Jede ersetzte Funktion wird im laufenden Spiel gegen das Original geprüft.
 |---|---|
 | `an` (Standard) | nur der Ersatz läuft |
 | `aus` | nur das Original läuft |
-| `selbsttest` | wie `pruefen`, zusätzlich Zufallsfälle (`src/ersatz/selftest.cpp`): beim ersten Haken 4000 für das Sprite-Kopieren (alle Formate, gespiegelt/ungespiegelt) und 3000 erzeugte FLC-Bilder (alle Chunk-Arten, mit Zuschnitt, Quellversatz und Farbversatz), sobald eine Schrift geladen ist 1000 für die Textausgabe (Zufallstexte mit Umlauten in CP437 und Latin-1, Steuerzeichen, Schlüsselfarbe) |
+| `selbsttest` | wie `pruefen`, zusätzlich Zufallsfälle (`src/ersatz/selftest.cpp`): beim ersten Haken 4000 für das Sprite-Kopieren (alle Formate, gespiegelt/ungespiegelt) und 3000 erzeugte FLC-Bilder (alle Chunk-Arten, mit Zuschnitt, Quellversatz und Farbversatz), 1000 für Helligkeit und DAC, sobald eine Schrift geladen ist 1000 für die Textausgabe (Zufallstexte mit Umlauten in CP437 und Latin-1, Steuerzeichen, Schlüsselfarbe) |
 | `pruefen` | beide laufen. Verglichen werden Register und die angegebene Speicherwirkung; Abweichungen kommen ins Log (die ersten 20 je Funktion), beim Beenden steht eine Zählung. Das Spiel läuft mit dem Ergebnis des Originals weiter. |
 
 Im Prüfmodus läuft das Original ohne innere Ersatzhaken (z. B. 0x1DF30 innerhalb von 0x13170).
+Neben dem Gastspeicher wird bei jedem Aufruf auch der Zustand des nachgebildeten VGA-DAC (Palette,
+Lese-/Schreibzeiger) gesichert, zurückgesetzt und verglichen; er liegt auf der Host-Seite.
+
+`bs_call_guest_regs` legt die Register nach dem Aufruf in der festen Ablage `bs_call_guest_result`
+ab. Vorher stand der Zeiger auf die Register in einem Heimplatz des Stackrahmens. Unter Win64
+benutzen die SR-Hilfsroutinen für Port-Ein-/Ausgabe genau diese Plätze als Zwischenspeicher, und der
+erste Vergleich einer Originalfunktion mit `out` (0x23CF0) stürzte unter Wine ab **[B]**.
 
 ## Ersetzte Funktionen
 
@@ -38,6 +45,8 @@ Im Prüfmodus läuft das Original ohne innere Ersatzhaken (z. B. 0x1DF30 innerha
 | 0x202E0 | `flc_frame` (`flc.cpp`) | nächstes FLC-Bild dekodieren (Chunks 4, 7, 11, 12, 13, 15, 16; 0xF100 übersprungen) direkt ins Zielbild des Film-Datensatzes, mit Zuschnitt, Quellversatz und Farbversatz; schneller Pfad bei genauer Passung merkt sich das geänderte Rechteck (+0x43…+0x4F). Rückgabe Bit 0 Pixel, Bit 1 Palette. Eigenheiten des Originals (zugeschnittenes DELTA_FLC nur erste Zeile, DELTA_FLI mit Spaltenversatz je Zeile, 16-Bit-Übertrag beim Farbversatz) sind nachgebildet, Liste im Dateikopf | alle Register; Lesezeiger, Änderungsrechteck, Palette ab dem Farbversatz, Zielbild |
 | 0x224C0 | `text_width` (`text.cpp`) | Breite eines Textes: CP437-Umlaute → Latin-1, fehlende Umlaut-Glyphen als „ae“/„Ae“/„AE“/„ss“, Zeichen unter dem ersten Zeichen der Schrift übersprungen | alle Register (EDX endet mit DL = DH = 0) |
 | 0x22820 | `draw_text` (`text.cpp`) | Text zeichnen: Schriftart 0 (1 Bit, Farbe aus dem Aufruf) oder 1 (8 Bit, optional Schlüsselfarbe → Farbe), x-Versatz- und Vorschubtabelle, danach Bereich ausgeben (0x26660). Schriftaufbau im Dateikopf | Zielbild und Zwischenspeicher; Register nicht (Aufrufer 0x22760/0x227C0 und deren Aufrufer lesen EAX–EDX nicht) **[B]** |
+| 0x23A40 | `palette_brightness` (`palette.cpp`) | Helligkeitsstufe auf Farben anwenden: 64 = unverändert (& 0x3F), darunter c · s / 64, darüber c + (63 − c) · (s − 64) / 64 (arithmetisch geschoben), Ergebnis 6 Bit | alle Register, Zielfarben |
+| 0x23CF0 | `palette_upload` (`palette.cpp`) | Farben in den VGA-DAC schreiben (3C8h Index, 3C9h je Kanal), direkt an `gfx/vga` statt über die Ports | alle Register, DAC-Zustand |
 | 0x28EE0 | `crc32` | CRC-32 (Tabelle 0x86958, Startwert 0, ohne Endinvertierung), Prüfsumme der Skripte und Spielstände | alle Register |
 
 `object_pixel` (Teil des Treffertests) nutzt auch die Hotspot-Anzeige (docs/hotspots.md).
@@ -63,6 +72,11 @@ Testlauf: Mausraster über drei Räume, Rechtsklickmenü, Raumwechsel.
 - Textausgabe: im Testlauf ohne Aufruf (Text erscheint vor allem in Dialogauswahlen), Selbsttest mit
   der Systemschrift 0x867E0 (Art 0): 1000 Fälle, keine Abweichung (Linux und Wine). Gegenprobe mit
   falschem Bit: 465 Abweichungen. Schriftart 1 und die zweite Schrift 0xA102C sind noch ungeprüft.
+- Palette: Testlauf 64 Helligkeits- und 34 DAC-Aufrufe, Selbsttest 1000 Fälle, keine Abweichung
+  (Linux und Wine). Gegenproben: falscher DAC-Wert 525 (Spiel) bzw. 491 (Selbsttest), falsche
+  Abdunklung 278 bzw. 216 Abweichungen.
+- Filmverwaltung (0x1F980 öffnen, 0x200D0 weiterschalten, 0x1FFC0 schließen) bleibt vorerst
+  Original: Sie liest Dateien und reserviert Speicher, im Prüfmodus liefe das doppelt.
 - Gegenprobe: Mit absichtlich eingebauten Fehlern meldet der Prüfmodus 901 bzw. 11 798
   Abweichungen; das Orakel greift also.
 

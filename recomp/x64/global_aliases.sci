@@ -18,3 +18,5 @@ loc_269F0,bs_orig_269F0
 loc_202E0,bs_orig_202E0
 loc_224C0,bs_orig_224C0
 loc_22820,bs_orig_22820
+loc_23A40,bs_orig_23A40
+loc_23CF0,bs_orig_23CF0
