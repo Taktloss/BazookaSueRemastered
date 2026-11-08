@@ -8,6 +8,8 @@
 
 namespace bs::realmode {
 
+// Vor dem ersten Programmlauf: Nullblock im DOS-Speicher anlegen.
+void init();
 void interrupt(uint8_t n, RealModeRegs &r);
 
 }  // namespace bs::realmode

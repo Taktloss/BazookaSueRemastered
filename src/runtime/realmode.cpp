@@ -12,10 +12,11 @@ namespace {
 constexpr uint16_t kCarry = 1;
 
 // Ein Paragraph mit Nullen für Zeiger, die auf „nichts“ zeigen sollen (DBCS-Tabelle, InDOS-Flag).
+uint16_t g_zero_seg = 0;
+
 uint16_t zero_segment() {
-    static uint16_t seg = mem::dos_alloc(1, nullptr);
-    if (seg == 0) log::fatal("Kein DOS-Speicher für den Nullblock");
-    return seg;
+    if (g_zero_seg == 0) log::fatal("realmode::init fehlt");
+    return g_zero_seg;
 }
 
 bool dos(RealModeRegs &r) {
@@ -73,6 +74,11 @@ void interrupt(uint8_t n, RealModeRegs &r) {
     if (n == 0x21 && dos(r)) return;
     if (n == 0x2F && multiplex(r)) return;
     log::fatal("Real-Mode-int %02Xh, AX=%04X nicht umgesetzt", n, uint16_t(r.eax));
+}
+
+void init() {
+    g_zero_seg = mem::dos_alloc(1, nullptr);
+    if (g_zero_seg == 0) log::fatal("Kein DOS-Speicher für den Nullblock");
 }
 
 }  // namespace bs::realmode

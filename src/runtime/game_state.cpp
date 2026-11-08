@@ -5,12 +5,24 @@
 #include <cstring>
 #include <string>
 
+#include <vector>
+
+#include "audio/glue.h"
+#include "cdaudio/player.h"
+#include "dos/dos.h"
+#include "input/keyboard.h"
+#include "input/mouse.h"
 #include "platform/log.h"
+#include "platform/pit.h"
+#include "runtime/interrupts.h"
 #include "runtime/memory.h"
 
 extern "C" {
 // Rekompilat und Brücke (src/runtime/bridge.asm).
 extern uint8_t stack_start[];  // Stackanfang des Originals (ESP-Startwert, 0xBD740)
+// Abschnittsgrenzen vom Linker (ELF, Abschnittsnamen sind C-Bezeichner)
+extern uint8_t __start_cseg01[], __stop_cseg01[], __start_dseg03[], __stop_dseg03[];
+extern uint32_t bs_timer_pending;
 void bs_run_game(uint32_t *esp_slot);
 
 // Von SR verlangte Symbole (docs/recomp.md §4.1).
@@ -44,6 +56,32 @@ constexpr uint32_t kTextArea = 0xAD8E0;
 constexpr uint32_t kTextAreaEnd = 0xADCD4;  // dort beginnt der Stack eines Interrupt-Handlers
 
 std::jmp_buf g_exit_jump;
+int g_runs = 0;
+std::vector<uint8_t> g_code_image, g_data_image;  // Stand vor dem ersten Lauf
+
+void snapshot_or_restore() {
+    if (g_runs++ == 0) {
+        g_code_image.assign(__start_cseg01, __stop_cseg01);
+        g_data_image.assign(__start_dseg03, __stop_dseg03);
+        mem::checkpoint();
+        return;
+    }
+    // Reihenfolge: erst nichts mehr aufrufen lassen (Vektoren), dann Ton (liest obj3), dann Speicher.
+    interrupts::reset();
+    audio::reset_glue();
+    cdaudio::player::stop();
+    pit::reset();
+    dos::reset_files();
+    dos::reset_dpmi();
+    input::mouse::reset();
+    input::clear_keys();
+    std::memcpy(__start_cseg01, g_code_image.data(), g_code_image.size());
+    std::memcpy(__start_dseg03, g_data_image.data(), g_data_image.size());
+    mem::restore();
+    X86_InterruptFlag = 1;
+    bs_timer_pending = 0;
+    log::info("Programm neu gestartet (Speicher zurückgesetzt)");
+}
 int g_exit_code = 0;
 uint32_t g_esp = 0;
 
@@ -95,6 +133,7 @@ void setup_watcom_startup(const StartParams &p) {
 uint32_t *esp_slot() { return &g_esp; }
 
 int run(const StartParams &params) {
+    snapshot_or_restore();
     setup_watcom_startup(params);
     if (setjmp(g_exit_jump) == 0) {
         bs_run_game(&g_esp);

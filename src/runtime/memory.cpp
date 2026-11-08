@@ -26,6 +26,8 @@ std::map<uint32_t, Block> g_blocks;
 
 // DOS-Speicher: Segment -> Größe in Paragraphen (nur belegte Blöcke).
 std::map<uint16_t, uint16_t> g_dos_used;
+std::map<uint32_t, Block> g_blocks_saved;
+std::map<uint16_t, uint16_t> g_dos_saved;
 
 uint32_t map_low(uint32_t bytes) {
     void *p = mmap(nullptr, bytes, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_32BIT,
@@ -71,6 +73,23 @@ void init() {
     if (p != want) log::fatal("DOS-Speicher 0x%X–0x%X lässt sich nicht einblenden", kDosLow, kDosHigh);
     log::trace(Channel::Mem, "obj3 bei 0x%08X, DOS-Speicher 0x%X–0x%X", lin(bs_obj3_base), kDosLow,
                kDosHigh);
+}
+
+void checkpoint() {
+    g_blocks_saved = g_blocks;
+    g_dos_saved = g_dos_used;
+}
+
+void restore() {
+    for (auto it = g_blocks.begin(); it != g_blocks.end();) {
+        if (g_blocks_saved.contains(it->first)) {
+            ++it;
+            continue;
+        }
+        munmap(ptr(it->first), it->second.mapped);
+        it = g_blocks.erase(it);
+    }
+    g_dos_used = g_dos_saved;
 }
 
 uint8_t *obj3_ptr(uint32_t orig_addr) {

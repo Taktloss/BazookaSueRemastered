@@ -134,4 +134,10 @@ void int31(CpuRegs &r) {
     }
 }
 
+void reset_dpmi() {
+    g_desc.clear();
+    g_next_sel = 0x100;
+    for (auto &v : g_rm_vector) v = 0;
+}
+
 }  // namespace bs::dos

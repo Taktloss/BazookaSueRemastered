@@ -313,4 +313,13 @@ void int21(CpuRegs &r) {
     }
 }
 
+void reset_files() {
+    for (int h = kFirstFileHandle; h < kMaxHandles; ++h)
+        if (g_files[h].fd >= 0) {
+            ::close(g_files[h].fd);
+            g_files[h] = {};
+        }
+    g_pending_ext = 0;
+}
+
 }  // namespace bs::dos

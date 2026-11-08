@@ -22,5 +22,6 @@ void key_down(SDL_Scancode sc, SDL_Keymod mod);
 uint16_t read_key();
 // Taste vorhanden? Liefert sie, ohne sie zu entnehmen.
 bool peek_key(uint16_t *key);
+void clear_keys();
 
 }  // namespace bs::input

@@ -180,6 +180,8 @@ void key_down(SDL_Scancode sc, SDL_Keymod mod) {
     if (ch) push(uint16_t(code << 8 | ch));
 }
 
+void clear_keys() { g_queue.clear(); }
+
 bool peek_key(uint16_t *key) {
     if (g_queue.empty()) return false;
     *key = g_queue.front();

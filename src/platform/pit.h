@@ -8,6 +8,7 @@ namespace bs::pit {
 
 void init();
 void shutdown();
+void reset();  // Kanäle auf den BIOS-Stand (Teiler 65536)
 
 bool handles_port(uint16_t port);
 uint8_t in(uint16_t port);

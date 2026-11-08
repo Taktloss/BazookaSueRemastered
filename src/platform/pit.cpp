@@ -58,6 +58,14 @@ void init() {
     if (g_timer == 0) log::fatal("SDL_AddTimerNS: %s", SDL_GetError());
 }
 
+void reset() {
+    for (int ch = 0; ch < 3; ++ch) {
+        set_reload(ch, 65536);
+        g_ch[ch].access = 3;
+        g_ch[ch].high_next = false;
+    }
+}
+
 void shutdown() {
     if (g_timer) SDL_RemoveTimer(g_timer);
     g_timer = 0;

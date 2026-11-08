@@ -10,6 +10,7 @@
 #include <string>
 #include <unordered_map>
 
+#include "audio/glue.h"
 #include "audio/mixer.h"
 #include "audio/music.h"
 #include "audio/wav.h"
@@ -228,3 +229,12 @@ uint32_t bs_sound_sample_stop(uint32_t p, uint32_t, uint32_t, uint32_t) {
 }
 
 }  // extern "C"
+
+namespace bs::audio {
+
+void reset_glue() {
+    bs_sound_exit(0, 0, 0, 0);  // falls das Programm ohne sound_exit endete
+    g_samples.clear();
+}
+
+}  // namespace bs::audio

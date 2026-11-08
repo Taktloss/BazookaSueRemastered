@@ -13,5 +13,6 @@ void int33(CpuRegs &r);
 // Von der Anzeige: Position in Pixeln des Spielbildes, Tastenzustand (Bit 0 links, 1 rechts, 2 Mitte).
 void update(int x, int y, uint32_t buttons);
 void set_screen(int width, int height);
+void reset();  // Treiberzustand wie nach dem Laden
 
 }  // namespace bs::input::mouse

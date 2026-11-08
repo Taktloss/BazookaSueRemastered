@@ -49,6 +49,11 @@ uint32_t block_size(uint32_t linear);                       // 0, wenn unbekannt
 // größte freie Block.
 uint16_t dos_alloc(uint16_t paragraphs, uint16_t *largest);
 bool dos_free(uint16_t segment);
+
+// Zwischen zwei Programmläufen (Intro, dann Spiel): Heap- und DOS-Blöcke auf den Stand von
+// checkpoint() zurücksetzen. Alles danach Angeforderte wird freigegeben.
+void checkpoint();
+void restore();
 bool dos_resize(uint16_t segment, uint16_t paragraphs, uint16_t *largest);
 
 // Kopiert eine Zeichenkette in einen neuen Block unter 4 GiB.

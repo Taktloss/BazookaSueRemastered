@@ -14,6 +14,9 @@ struct StartParams {
 };
 
 // Läuft, bis das Spiel int 21h/4Ch aufruft. Rückgabe: Exit-Code des Spiels.
+// Ein weiterer Aufruf startet das Programm neu wie DOS nach dem Beenden: Datensegment und
+// beschreibbarer Code aus dem Schnappschuss vor dem ersten Lauf, Heap, Dateien, Vektoren, Timer,
+// Maus und Ton zurückgesetzt. So spielt ein Prozess Intro und Spiel nacheinander (SUE.BAT).
 int run(const StartParams &params);
 
 // Speicherstelle des 32-Bit-Stackzeigers (r11d), solange das Spiel läuft.

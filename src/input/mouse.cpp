@@ -107,4 +107,13 @@ void int33(CpuRegs &r) {
     }
 }
 
+void reset() {
+    g_min_x = 0, g_max_x = 639, g_min_y = 0, g_max_y = 199;
+    g_buttons = 0;
+    g_visible = -1;
+    for (int b = 0; b < 3; ++b) g_press_count[b] = g_release_count[b] = 0;
+    g_mickey_x = g_mickey_y = 0;
+    remap();
+}
+
 }  // namespace bs::input::mouse

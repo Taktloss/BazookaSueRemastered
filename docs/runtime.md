@@ -165,3 +165,23 @@ auf stdout und wartete per `int 16h/00h` auf eine Taste. In diesem Pfad kommt zu
 - **`int 21h/41h`** löscht nur im Speicherverzeichnis. Ob das Spiel Originaldateien löscht, ist offen.
 - Die Fehlercodes und Rückgabewerte von `int 21h`/`int 31h` sind nach Referenz umgesetzt. Ein
   Vergleich mit DOSBox-X/DOS/4GW steht aus.
+
+## 8. Zwei Programmläufe in einem Prozess (Intro, dann Spiel)
+
+`SUE.BAT` der CD startet zweimal `demo`: erst in `INTRO\` (Intro), dann im Spielverzeichnis. Der Port
+macht das in einem Prozess, damit das Fenster offen bleibt. `game::run` lässt sich dazu mehrfach
+aufrufen. Vor dem ersten Lauf hält er fest:
+- den Inhalt von `cseg01` (beschreibbar wegen eingebetteter Daten) und `dseg03` (Daten, BSS, Stack),
+  Grenzen über `__start_`/`__stop_` des Linkers,
+- die belegten Heap- und DOS-Blöcke (`mem::checkpoint`). Dazu gehören die Blöcke, die der Port vor dem
+  Lauf anlegt (VESA-Infoblock, Nullblock für Real-Mode-Zeiger).
+
+Vor jedem weiteren Lauf, in dieser Reihenfolge:
+1. Interrupt-Vektoren leeren, damit der Timer keinen Gastcode mehr aufruft.
+2. Ton schließen (`sound_exit`, falls nötig). Dieser Schritt liest noch das alte Datensegment.
+3. CD-Audio anhalten, PIT auf Teiler 65536, offene Dateien schließen, DPMI-Selektoren und Real-Mode-Vektoren
+   leeren, Maustreiber und Tastaturpuffer zurücksetzen.
+4. Code- und Datensegment zurückkopieren, Heap und DOS-Speicher auf den festgehaltenen Stand bringen.
+
+Geprüft am 2026-11-08: Intro per Klick beendet, danach Spielstart und Laufen wie bei einem frischen
+Start (Bildvergleich).

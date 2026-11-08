@@ -41,6 +41,10 @@ void int2f(CpuRegs &r) {
 
 uint32_t pm_vector(uint8_t n) { return g_pm_vector[n]; }
 
+void reset() {
+    for (auto &v : g_pm_vector) v = 0;
+}
+
 void set_pm_vector(uint8_t n, uint32_t handler) {
     log::trace(log::Channel::Int, "Vektor %02Xh = 0x%08X", n, handler);
     g_pm_vector[n] = handler;

@@ -54,8 +54,8 @@ Lies zuerst PLAN.md (Datei heißt `PLAN.MD`), dort stehen Ziel, Phasen und Arbei
     Raumwechsel Straße ↔ Radiosender ↔ Diner geprüft.
   - **Intro** (`--intro`, 2026-11-08): dieselbe EXE mit `INTRO\SUE.CFG` nach dem Installer spielt `SUE.FLC`
     mit CD-Audio und WAVs **[B]**; ein Mausklick beendet es (Tasten fragt es nicht ab). Danach startet das
-    Spiel nicht von selbst (`SUE.BAT` ruft zweimal `demo` auf).
-  - Nächste Schritte: Klang gegen DOSBox-X prüfen, Intro und Spiel in einem Lauf, weiter ins Spiel testen. Offene Punkte: `docs/runtime.md` §7, `docs/timer.md` §6.
+    Spiel im selben Prozess neu wie bei `SUE.BAT` (`docs/runtime.md` §8); `--intro-only` spielt nur das Intro.
+  - Nächste Schritte: Klang gegen DOSBox-X prüfen, weiter ins Spiel testen. Offene Punkte: `docs/runtime.md` §7, `docs/timer.md` §6.
 - **Neu entdeckt:** `INTRO/DEMO.EXE` ist eine **andere** EXE (504 335 statt 519 547 Byte). Die Haupt-EXE
   spielt das Intro mit den Intro-Daten vollständig ab **[B]**; ob sich die Intro-EXE anders verhält, ist offen **[V]**.
 - DOSBox-X mit Debugger: `~/src/dosbox-x/src/dosbox-x` (aus einem Terminal starten), siehe `docs/toolchain.md` §6.3.
