@@ -50,10 +50,14 @@ Lies zuerst PLAN.md (Datei heißt `PLAN.MD`), dort stehen Ziel, Phasen und Arbei
     und Sprache laufen über den eigenen Mixer (`docs/sound.md`). Der Engine-Timer liefert jetzt die Spielzeit.
   - **Musik als OPL3-FM** (2026-11-08): ymfm (Submodul `external/ymfm`, Commit 81aec25, BSD-3), `.op3`-Bänke,
     MIDI-Treiber nach der Bibliothek (`docs/sound.md` §6). Noch nicht mit dem Original verglichen.
-  - Speichern/Laden geht (DOS-Tastatur über int 21h). Nächste Schritte: Klang gegen DOSBox-X prüfen,
-    weiter ins Spiel testen (Raumwechsel, FLC-Sequenzen), Intro (`INTRO/`). Offene Punkte: `docs/runtime.md` §7, `docs/timer.md` §6.
-- **Neu entdeckt:** `INTRO/DEMO.EXE` ist eine **andere** EXE (504 335 statt 519 547 Byte). Sie braucht
-  eigene Steuerdateien (Meilenstein „Intro“).
+  - Speichern/Laden geht (DOS-Tastatur über int 21h). Zufallsklick-Läufe (3 × 3 min) ohne Absturz,
+    Raumwechsel Straße ↔ Radiosender ↔ Diner geprüft.
+  - **Intro** (`--intro`, 2026-11-08): dieselbe EXE mit `INTRO\SUE.CFG` nach dem Installer spielt `SUE.FLC`
+    mit CD-Audio und WAVs **[B]**; ein Mausklick beendet es (Tasten fragt es nicht ab). Danach startet das
+    Spiel nicht von selbst (`SUE.BAT` ruft zweimal `demo` auf).
+  - Nächste Schritte: Klang gegen DOSBox-X prüfen, Intro und Spiel in einem Lauf, weiter ins Spiel testen. Offene Punkte: `docs/runtime.md` §7, `docs/timer.md` §6.
+- **Neu entdeckt:** `INTRO/DEMO.EXE` ist eine **andere** EXE (504 335 statt 519 547 Byte). Die Haupt-EXE
+  spielt das Intro mit den Intro-Daten vollständig ab **[B]**; ob sich die Intro-EXE anders verhält, ist offen **[V]**.
 - DOSBox-X mit Debugger: `~/src/dosbox-x/src/dosbox-x` (aus einem Terminal starten), siehe `docs/toolchain.md` §6.3.
 
 # Wichtige Fakten (Details und Belege in docs/inventory.md)

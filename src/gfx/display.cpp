@@ -125,6 +125,7 @@ void pump() {
 }
 
 void present_if_due() {
+    if (vga::retrace_polled_recently()) return;  // die Engine synchronisiert selbst
     if (SDL_GetTicksNS() - g_last_present >= 1'000'000'000ull / 60) present();
 }
 

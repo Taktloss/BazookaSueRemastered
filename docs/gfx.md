@@ -43,7 +43,8 @@ VGA-Ports (über die Runtime-Helfer `inp` 0x56583 / `outp` 0x5658B) **[B]**:
   Ende um.
 - **Bildtakt:** Im Spielbetrieb fragt die Engine den Rücklauf nicht ab. Darum gibt der Timer
   (`timer.cpp`) zusätzlich höchstens 60 Bilder pro Sekunde aus, wie ein Monitor, der laufend ausliest.
-  Dabei kann Tearing entstehen, wie auf echter Hardware ohne Synchronisation.
+  Dabei kann Tearing entstehen, wie auf echter Hardware ohne Synchronisation. Hat die Engine in den
+  letzten 100 ms den Rücklauf abgefragt (FLC-Wiedergabe, Intro), gibt nur der Rücklauf Bilder aus.
 - **Maus und Tastatur:** siehe `docs/input.md`.
 
 ## 3. Testen ohne Fenster

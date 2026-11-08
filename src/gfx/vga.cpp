@@ -16,9 +16,11 @@ int g_write_comp = 0, g_read_comp = 0;
 constexpr uint64_t kFrameNs = 1'000'000'000ull / 60;
 constexpr uint64_t kRetraceNs = kFrameNs * 45 / 525;
 uint64_t g_last_frame = ~0ull;
+uint64_t g_last_poll = 0;
 
 uint8_t status() {
     const uint64_t now = SDL_GetTicksNS();
+    g_last_poll = now;
     const uint64_t frame = now / kFrameNs;
     const uint64_t phase = now % kFrameNs;
     if (phase < kRetraceNs) {
@@ -38,6 +40,8 @@ uint8_t status() {
 }  // namespace
 
 const Palette &palette() { return g_pal; }
+
+bool retrace_polled_recently() { return SDL_GetTicksNS() - g_last_poll < 100'000'000ull; }
 
 bool handles_port(uint16_t port) { return (port >= 0x3C6 && port <= 0x3C9) || port == 0x3DA; }
 
