@@ -10,6 +10,7 @@
 //   --intro: erst das Intro, dann das Spiel (wie SUE.BAT der CD: cd intro, demo, cd .., demo).
 //            Das Intro ist dieselbe Engine mit INTRO\SUE.CFG. --intro-only: nur das Intro.
 //   --einrichten <Abbild>: Spieldaten aus dem CD-Abbild einrichten, ohne Startmenü, dann Ende.
+//   --vollbild: im Vollbild starten (wie die Option im Startmenü).
 //   --keys: Zeichen, die das Spiel zuerst als Tasten bekommt (zum Testen; sonst SDL-Eingabe).
 // Umgebung: BS_TRACE=int,dos,dpmi,port,mem|all; BS_SHOTS=<Verzeichnis> (Bildschirmfotos),
 //           BS_SHOT_EVERY=<n> (jedes n-te Bild, Standard 60)
@@ -52,6 +53,7 @@ int main(int argc, char **argv) {
     std::filesystem::path game_dir, save_dir, cd_source;
     game::StartParams params;
     bool intro = false, game = true;
+    bool fullscreen = false;
     for (int i = 1; i < argc; ++i) {
         if (std::strcmp(argv[i], "--save") == 0 && i + 1 < argc) {
             save_dir = argv[++i];
@@ -72,6 +74,8 @@ int main(int argc, char **argv) {
             if (p.failed) return std::printf("Fehler: %s\n", p.error.c_str()), 1;
             std::printf("Eingerichtet: %s (%.0f MB)\n", log::u8(setup::install_dir()).c_str(), double(p.done) / 1e6);
             return 0;
+        } else if (std::strcmp(argv[i], "--vollbild") == 0) {
+            fullscreen = true;
         } else if (std::strcmp(argv[i], "--keys") == 0 && i + 1 < argc) {
             input::queue_keys(argv[++i]);
         } else if (std::strcmp(argv[i], "--") == 0) {
@@ -85,7 +89,6 @@ int main(int argc, char **argv) {
             return usage();
         }
     }
-    bool fullscreen = false;
     if (game_dir.empty()) {
         const auto choice = launcher::run();
         if (!choice) return 0;

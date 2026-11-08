@@ -12,6 +12,8 @@ erscheint das Startmenü (`src/launcher/`, Dear ImGui, docs/decisions.md 14).
 2. **CD-Musik:** Bei einem Rohabbild (2352 Byte/Sektor) kommt sie aus dem Abbild selbst. Sonst
    optional ein Rohabbild oder ein Ordner mit `trackNN.wav`; ohne bleibt nur die CD-Musik stumm.
 3. **Optionen:** Intro abspielen (wie `SUE.BAT`), im Vollbild starten (Alt+Enter schaltet im Spiel um).
+   **Bild:** Filter, ganzzahlige Skalierung, Röhreneffekt (`anzeige.cfg`, docs/gfx.md §5); im Spiel auch
+   über F11.
 4. **Spielen:** Ein Abbild wird beim ersten Mal ausgelesen (siehe unten), danach startet das Spiel.
 
 Die Auswahl steht in `launcher.cfg` im Spielstand-Ordner (`quelle=`, `cd=`, `intro=`, `vollbild=`,

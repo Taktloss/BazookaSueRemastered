@@ -60,7 +60,27 @@ Die erste Szene (Straße mit Hotel, Subway-Schild, Rathaus) erscheint in 640×48
 Figuren bewegen sich (Bildschirmfotos nach 10 s und 26 s). Das Spiel startet direkt in diese Szene,
 das Intro ist eine eigene EXE (`INTRO/DEMO.EXE`).
 
-## 5. Offene Punkte
+## 5. Bildausgabe und Einstellungen (Port, nicht im Original)
+
+Einstellbar im Startmenü und im Spiel über **F11** (Overlay, `src/ui/overlay.*`), gespeichert in
+`anzeige.cfg` im Benutzerordner (`filter=pixel|scharf|xbrz`, `ganzzahlig=0|1`, `roehre=0|1`).
+
+| Filter | Umsetzung |
+|---|---|
+| Pixelig | Nearest auf die Fenstergröße (bis 2026-11-08 der einzige Modus) |
+| Scharf-Weich (Standard) | Nearest auf das größte ganzzahlige Vielfache k (Render-Target k·640×k·480), dann linear auf die Endgröße. Bei k < 2 nur linear, bei ganzzahligem Faktor nur Nearest |
+| xBRZ | `external/xbrz` (1.9, GPL-3.0) auf der CPU, Faktor 2–4 nach Fenstergröße, Streifen auf bis zu 8 Threads, nur bei geändertem Bild; dann linear. Gemessen 3,1 ms je Bild bei 3× (8 Kerne) **[B]** |
+
+- **Ganzzahlig:** `SDL_LOGICAL_PRESENTATION_INTEGER_SCALE` statt Letterbox.
+- **Röhreneffekt:** Maske 1×1920 (4 Zeilen je Bildzeile: 255, 255, 225, 150), linear gestreckt und
+  multiplikativ (`SDL_BLENDMODE_MOD`) über das Bild gelegt; erst ab Faktor 1,5.
+- Das Overlay wird ohne logische Darstellung in Fensterpixeln gezeichnet. Solange es offen ist,
+  bekommt das Spiel weder Maus noch Tastatur; Esc oder F11 schließt es.
+- Test: `BS_SHOTS_FENSTER=1` speichert bei `shot` zusätzlich das fertige Fensterbild; `XDG_DATA_HOME`
+  auf ein Testverzeichnis setzen, damit `anzeige.cfg` des Nutzers unberührt bleibt. Geprüft
+  2026-11-08 bei 1024×768 und 1440×1080 (Faktor 1,6 und 2,25) **[B]**.
+
+## 6. Offene Punkte
 
 - Echte Bildsynchronisation statt fester 60 Hz (Tearing beim Scrollen?).
 - Rückkehr in den Textmodus am Ende (03h) ist umgesetzt, aber noch nicht erprobt.

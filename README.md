@@ -21,6 +21,8 @@ SDL3.
 - Laden und Speichern (100 Plätze)
 - **Startmenü:** CD-Abbild oder Ordner auswählen, fertig
 - **Hotspot-Anzeige (F12):** zeigt, wo man klicken kann (siehe unten)
+- **Bildfilter:** Scharf-Weich, xBRZ (abgerundete Kanten), Röhreneffekt, ganzzahlige Skalierung
+- **Einstellungen im Spiel (F11)** als Overlay
 - Linux nativ, Windows als MinGW-Cross-Build (unter Wine getestet)
 
 **Stand:** Intro und der Anfang von Tag 1 sind durchgespielt und laufen fehlerfrei. Der Rest wird gerade
@@ -83,6 +85,7 @@ Das Menü merkt sich deine Auswahl. Mehr dazu in [docs/launcher.md](docs/launche
 | Rechtsklick auf Person/Gegenstand | Aktionssymbole (ansehen, nehmen, reden, …) |
 | Rechtsklick auf Sue | Inventar |
 | Alt+Enter | Vollbild an/aus |
+| F11 | Einstellungen (Bildfilter, Röhreneffekt, Vollbild, Hotspots) |
 | F12 | Hotspot-Anzeige: alles → nur Objekte → nur Bereiche → aus |
 
 Die Hotspot-Anzeige ist eine Ergänzung des Ports. Sie umrandet Figuren und Gegenstände pixelgenau
@@ -92,7 +95,7 @@ und färbt Türen und Ausgänge ein. Angezeigt wird nur, worauf das Spielskript 
 ### Kommandozeile
 
 ```sh
-bazookasue [<Spielverzeichnis>] [--cd <Abbild oder Ordner mit trackNN.wav>] [--intro]
+bazookasue [<Spielverzeichnis>] [--cd <Abbild oder Ordner mit trackNN.wav>] [--intro] [--vollbild]
            [--save <Verzeichnis>] [--einrichten <Abbild>]
 ```
 
@@ -131,13 +134,14 @@ eigener C++-Code: DOS, DPMI, VESA, Sound, MIDI, CD-Audio, Eingabe ────�
 - [SR](https://github.com/M-HT/SR) von Roman Pauer (M-HT): statische Rekompilierung
 - [SDL3](https://libsdl.org/): Fenster, Eingabe, Audio
 - [ymfm](https://github.com/aaronsgiles/ymfm) von Aaron Giles: OPL3-Emulation (BSD-3)
-- [Dear ImGui](https://github.com/ocornut/imgui) von Omar Cornut: Startmenü (MIT)
+- [Dear ImGui](https://github.com/ocornut/imgui) von Omar Cornut: Startmenü und Overlay (MIT)
+- [xBRZ](https://sourceforge.net/projects/xbrz/) von Zenju: Bildfilter (GPL-3.0)
 
 ## Lizenz
 
 Der Code dieses Projekts steht unter der **GNU General Public License v3.0** ([LICENSE](LICENSE)).
 Die eingebundenen Fremdprojekte behalten ihre eigenen Lizenzen: SR (MIT), Dear ImGui (MIT),
-ymfm (BSD-3), SDL3 (zlib).
+ymfm (BSD-3), xBRZ (GPL-3.0), SDL3 (zlib).
 
 Die Lizenz gilt nicht für das Spiel selbst. Der beim Bauen aus deiner `DEMO.EXE` erzeugte Code und
 die Spieldaten bleiben Eigentum der Rechteinhaber und dürfen nicht weitergegeben werden.

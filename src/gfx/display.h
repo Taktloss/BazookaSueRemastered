@@ -3,6 +3,8 @@
 
 #include <cstdint>
 
+#include "gfx/settings.h"
+
 namespace bs::gfx::display {
 
 // fullscreen: gleich im Vollbild starten (Startmenü), sonst Fenster.
@@ -19,5 +21,7 @@ void present_if_due();
 void pump();
 // Aktuelles Bild als BMP speichern (Eingabe-Script „shot“), Name ohne Endung unter BS_SHOTS.
 void save_shot(const char *name);
+// Bildeinstellungen sofort anwenden (Overlay)
+void set_video(const settings::Video &v);
 
 }  // namespace bs::gfx::display

@@ -59,6 +59,9 @@ Lies zuerst PLAN.md (Datei heißt `PLAN.MD`), dort stehen Ziel, Phasen und Arbei
 - **Neu entdeckt:** `INTRO/DEMO.EXE` ist eine **andere** EXE (504 335 statt 519 547 Byte). Die Haupt-EXE
   spielt das Intro mit den Intro-Daten vollständig ab **[B]**; ob sich die Intro-EXE anders verhält, ist offen **[V]**. Sie ist ein älterer
   Beta-Build derselben Engine (Text „Testen der BETA Version“, ohne Inventar); für das Intro unnötig.
+- **Bildfilter und Overlay** (2026-11-08, docs/gfx.md §5): F11 öffnet Einstellungen im Spiel (ImGui);
+  Pixelig/Scharf-Weich/xBRZ (external/xbrz 1.9), Röhreneffekt, ganzzahlig; `anzeige.cfg`. Geprüft per
+  Fensterbild (`BS_SHOTS_FENSTER`), im echten Fenster vom Nutzer noch nicht.
 - **Hotspot-Anzeige auf F12** (2026-11-08, docs/hotspots.md): Stufen alles/Objekte/Bereiche/aus,
   Objekte pixelgenau umrissen (Treffertest nachgebaut), Lauffläche ausgeblendet, nur vom Skript
   abgefragte Nummern (Befehl 4/5, Stufe 2 erledigt);

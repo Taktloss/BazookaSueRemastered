@@ -11,7 +11,9 @@
 #include "imgui.h"
 #include "imgui_impl_sdl3.h"
 #include "imgui_impl_sdlrenderer3.h"
+#include "gfx/settings.h"
 #include "launcher/setup.h"
+#include "ui/style.h"
 #include "platform/log.h"
 
 namespace bs::launcher {
@@ -97,35 +99,6 @@ void pick_folder(SDL_Window *w, Target t, const fs::path &start) {
 // --- Darstellung ---
 
 const ImVec4 kOk{0.45f, 0.85f, 0.45f, 1}, kBad{1.0f, 0.45f, 0.45f, 1}, kDim{0.65f, 0.65f, 0.7f, 1};
-const ImVec4 kAccent{0.85f, 0.20f, 0.45f, 1};
-
-void style() {
-    ImGui::StyleColorsDark();
-    ImGuiStyle &s = ImGui::GetStyle();
-    s.WindowRounding = 0;
-    s.FrameRounding = 6;
-    s.GrabRounding = 6;
-    s.FramePadding = {10, 6};
-    s.ItemSpacing = {10, 10};
-    s.Colors[ImGuiCol_WindowBg] = {0.09f, 0.07f, 0.12f, 1};
-    s.Colors[ImGuiCol_Button] = {0.55f, 0.13f, 0.32f, 1};
-    s.Colors[ImGuiCol_ButtonHovered] = kAccent;
-    s.Colors[ImGuiCol_ButtonActive] = {0.95f, 0.30f, 0.55f, 1};
-    s.Colors[ImGuiCol_CheckMark] = {1.0f, 0.55f, 0.75f, 1};
-    s.Colors[ImGuiCol_FrameBg] = {0.18f, 0.14f, 0.22f, 1};
-    s.Colors[ImGuiCol_FrameBgHovered] = {0.26f, 0.19f, 0.31f, 1};
-    s.Colors[ImGuiCol_PlotHistogram] = kAccent;
-    s.Colors[ImGuiCol_Separator] = {0.35f, 0.25f, 0.40f, 1};
-}
-
-void heading(const char *text) {
-    ImGui::Spacing();
-    ImGui::PushStyleColor(ImGuiCol_Text, ImVec4{1.0f, 0.65f, 0.80f, 1});
-    ImGui::TextUnformatted(text);
-    ImGui::PopStyleColor();
-    ImGui::Separator();
-}
-
 void path_line(const fs::path &p, const char *empty) {
     if (p.empty()) ImGui::TextColored(kDim, "%s", empty);
     else ImGui::TextWrapped("%s", u8(p).c_str());
@@ -147,7 +120,7 @@ std::optional<Choice> run() {
     if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_EVENTS)) log::fatal("SDL_Init: %s", SDL_GetError());
     SDL_Window *win = nullptr;
     SDL_Renderer *ren = nullptr;
-    if (!SDL_CreateWindowAndRenderer("Bazooka Sue Remastered", 820, 680, SDL_WINDOW_RESIZABLE |
+    if (!SDL_CreateWindowAndRenderer("Bazooka Sue Remastered", 820, 760, SDL_WINDOW_RESIZABLE |
                                      SDL_WINDOW_HIGH_PIXEL_DENSITY, &win, &ren))
         log::fatal("Fenster: %s", SDL_GetError());
     SDL_SetRenderVSync(ren, 1);
@@ -156,14 +129,13 @@ std::optional<Choice> run() {
     ImGui::CreateContext();
     ImGuiIO &io = ImGui::GetIO();
     io.IniFilename = nullptr;  // keine imgui.ini anlegen
-    io.Fonts->AddFontDefaultVector();
-    style();
-    ImGui::GetStyle().FontSizeBase = 19.0f;
-    ImGui::GetStyle().FontScaleDpi = SDL_GetWindowDisplayScale(win);
+    ui::apply_style();
+    ui::setup_fonts(win, 19.0f);
     ImGui_ImplSDL3_InitForSDLRenderer(win, ren);
     ImGui_ImplSDLRenderer3_Init(ren);
 
     Settings st = load();
+    gfx::settings::Video video = gfx::settings::load();
     setup::Check src = setup::check_source(st.source);
     setup::Progress prog;
     std::thread worker;
@@ -212,21 +184,21 @@ std::optional<Choice> run() {
                      ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings);
 
         ImGui::PushFont(nullptr, ImGui::GetStyle().FontSizeBase * 1.8f);
-        ImGui::TextColored(kAccent, "Bazooka Sue");
+        ImGui::TextColored(ImVec4{0.85f, 0.20f, 0.45f, 1}, "Bazooka Sue");
         ImGui::PopFont();
         ImGui::SameLine();
         ImGui::TextColored(kDim, "Remastered - native Portierung");
         ImGui::TextColored(kDim, "Benötigt die Original-CD (als Abbild oder kopierten Ordner).");
 
         ImGui::BeginDisabled(installing);
-        heading("Spieldaten");
+        ui::heading("Spieldaten");
         path_line(st.source, "Noch nichts gewählt.");
         if (ImGui::Button("CD-Abbild wählen...")) pick_image(win, Target::Source, st.source);
         ImGui::SameLine();
         if (ImGui::Button("Ordner wählen...")) pick_folder(win, Target::Source, st.source);
         ImGui::TextColored(src.ok ? kOk : (st.source.empty() ? kDim : kBad), "%s", src.message.c_str());
 
-        heading("CD-Musik");
+        ui::heading("CD-Musik");
         const bool from_image = src.ok && src.kind == setup::Kind::Image && src.has_cd_audio;
         if (from_image) {
             ImGui::TextColored(kOk, "Kommt aus dem CD-Abbild.");
@@ -241,13 +213,24 @@ std::optional<Choice> run() {
             }
         }
 
-        heading("Optionen");
+        ui::heading("Optionen");
         if (ImGui::Checkbox("Intro abspielen", &st.intro)) save(st);
         if (ImGui::Checkbox("Im Vollbild starten (umschalten im Spiel: Alt+Enter)", &st.fullscreen)) save(st);
-        ImGui::TextDisabled("Im Spiel: F12 zeigt Hotspots (alles / nur Objekte / nur Bereiche / aus).");
+
+        ui::heading("Bild");
+        {
+            int f = int(video.filter);
+            ImGui::SetNextItemWidth(260);
+            if (ImGui::Combo("Filter", &f, "Pixelig\0Scharf-Weich\0xBRZ (Kanten gerundet)\0"))
+                video.filter = gfx::settings::Filter(f), gfx::settings::save(video);
+            if (ImGui::Checkbox("Ganzzahlig skalieren", &video.integer)) gfx::settings::save(video);
+            ImGui::SameLine();
+            if (ImGui::Checkbox("Röhreneffekt (Scanlines)", &video.crt)) gfx::settings::save(video);
+        }
+        ImGui::TextDisabled("Im Spiel: F11 Einstellungen, F12 Hotspots, Alt+Enter Vollbild.");
         ImGui::EndDisabled();
 
-        heading("Spielstände");
+        ui::heading("Spielstände");
         {
             char *pref = SDL_GetPrefPath("BazookaSueRemastered", "BazookaSue");
             ImGui::TextColored(kDim, "%s", pref ? pref : "?");

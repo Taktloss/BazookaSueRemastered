@@ -76,6 +76,9 @@ add_executable(bazookasue
     src/gfx/vesa.cpp
     src/gfx/display.cpp
     src/gfx/hotspots.cpp
+    src/gfx/settings.cpp
+    src/ui/overlay.cpp
+    src/ui/style.cpp
     src/input/keyboard.cpp
     src/input/mouse.cpp
     src/input/script.cpp
@@ -104,6 +107,11 @@ set_target_properties(ymfm PROPERTIES POSITION_INDEPENDENT_CODE OFF)
 target_link_libraries(bazookasue PRIVATE ymfm)
 
 # Startmenü (docs/decisions.md 14): Dear ImGui, MIT, Submodul external/imgui (v1.93.0).
+# xBRZ 1.9 (GPL-3.0, external/xbrz/HERKUNFT.md): Bildfilter
+add_library(xbrz STATIC external/xbrz/xbrz.cpp)
+target_include_directories(xbrz SYSTEM PUBLIC external/xbrz)
+target_compile_options(xbrz PRIVATE -w -O2)
+
 add_library(imgui STATIC
     external/imgui/imgui.cpp
     external/imgui/imgui_draw.cpp
@@ -115,6 +123,7 @@ target_include_directories(imgui SYSTEM PUBLIC external/imgui external/imgui/bac
 target_compile_options(imgui PRIVATE -w)  # Fremdcode, unverändert
 target_link_libraries(imgui PUBLIC SDL3::SDL3)
 target_link_libraries(bazookasue PRIVATE imgui)
+target_link_libraries(bazookasue PRIVATE xbrz)
 # Größe der DEMO.EXE, aus der gebaut wurde: Das Startmenü prüft damit die gewählten Spieldaten.
 file(SIZE "${BS_DEMO_EXE}" BS_DEMO_EXE_SIZE)
 target_compile_definitions(bazookasue PRIVATE BS_DEMO_EXE_SIZE=${BS_DEMO_EXE_SIZE})
