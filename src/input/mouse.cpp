@@ -24,11 +24,21 @@ void clamp() {
     g_y = std::clamp(g_y, g_min_y, g_max_y);
 }
 
-// Pixel -> Treiberkoordinaten über den eingestellten Bereich. Die Engine setzt Breite·8 bzw.
-// Höhe·8 und teilt die Werte aus 03h durch 8 [B] (0x28D30, 0x28E80).
+// Pixel -> Treiberkoordinaten. Die Engine setzt den Bereich in Achteln (Breite·8) und teilt die
+// Werte aus 03h durch 8 [B] (0x28D30, 0x28E80). Der Faktor kommt aus der Breite; senkrecht wird
+// nur begrenzt, nicht gestreckt: im Spiel setzt die Engine 0–5112 × 0–2872, also Zeile 0–359 [B]
+// (int 33h 07h/08h, Lauf vom 2026-11-08). So begrenzt auch der
+// DOS-Treiber.
 void remap() {
-    g_x = g_min_x + g_last_px * (g_max_x - g_min_x + 1) / std::max(1, g_screen_w);
-    g_y = g_min_y + g_last_py * (g_max_y - g_min_y + 1) / std::max(1, g_screen_h);
+    const int w = std::max(1, g_screen_w);
+    const int k = std::max(1, (g_max_x - g_min_x + 1 + w / 2) / w);  // 0..5112 bei 640 -> 8
+    // Ist der Bereich niedriger als der Bildschirm, liegt er mittig: das Spielfeld hat 360 Zeilen ab
+    // Zeile 60, und die Engine zeichnet den Zeiger um diese 60 Zeilen versetzt [V] (passt zu den
+    // Messungen vom 2026-11-08: ohne Versatz lag der Zeiger 60 Zeilen zu tief).
+    const int range_h = (g_max_y - g_min_y + 1 + k / 2) / k;
+    const int off_y = std::max(0, (g_screen_h - range_h) / 2);
+    g_x = g_last_px * k;
+    g_y = (g_last_py - off_y) * k;
     clamp();
 }
 

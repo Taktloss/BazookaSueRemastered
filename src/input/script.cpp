@@ -2,10 +2,13 @@
 
 #include <SDL3/SDL.h>
 
+#include <algorithm>
 #include <cstdlib>
 #include <fstream>
 #include <sstream>
+#include <mutex>
 #include <string>
+#include <thread>
 #include <vector>
 
 #include "gfx/display.h"
@@ -25,6 +28,8 @@ struct Entry {
 };
 std::vector<Entry> g_entries;
 size_t g_next = 0;
+std::mutex g_live_mutex;
+std::vector<Entry> g_live;  // aus BS_CONTROL, nach Zeit sortiert eingefügt
 int g_x = 0, g_y = 0;
 uint32_t g_buttons = 0;
 
@@ -72,9 +77,46 @@ void run(const Entry &e) {
     }
 }
 
+// Zeile "<Befehl> <Argumente>" zum Zeitpunkt ms als Einträge anhängen (click zerlegt).
+void add(std::vector<Entry> &out, uint64_t ms, const std::string &cmd, std::vector<std::string> args) {
+    if (cmd == "click") {  // click x y [l|r]: bewegen, drücken, nach 100 ms loslassen
+        const std::string b = args.size() > 2 ? args[2] : "l";
+        out.push_back({ms, "move", {args.at(0), args.at(1)}});
+        out.push_back({ms, "down", {b}});
+        out.push_back({ms + 100, "up", {b}});
+    } else {
+        out.push_back({ms, cmd, std::move(args)});
+    }
+}
+
+void control_thread(std::string path) {
+    for (;;) {
+        std::ifstream in(path);  // blockiert, bis ein Schreiber öffnet
+        if (!in) {
+            log::warn("BS_CONTROL: %s nicht lesbar", path.c_str());
+            return;
+        }
+        for (std::string line; std::getline(in, line);) {
+            std::istringstream ss(line);
+            std::string cmd;
+            if (!(ss >> cmd) || cmd[0] == '#') continue;
+            std::vector<std::string> args;
+            for (std::string a; ss >> a;) args.push_back(a);
+            std::lock_guard lock(g_live_mutex);
+            add(g_live, SDL_GetTicks(), cmd, std::move(args));
+            std::stable_sort(g_live.begin(), g_live.end(),
+                             [](const Entry &a, const Entry &b) { return a.ms < b.ms; });
+        }
+    }
+}
+
 }  // namespace
 
 void init() {
+    if (const char *ctl = std::getenv("BS_CONTROL")) {
+        std::thread(control_thread, std::string(ctl)).detach();
+        log::info("Live-Steuerung über %s", ctl);
+    }
     const char *path = std::getenv("BS_INPUT");
     if (!path) return;
     std::ifstream in(path);
@@ -86,14 +128,7 @@ void init() {
         Entry e;
         if (!(ss >> e.ms >> e.cmd)) continue;
         for (std::string a; ss >> a;) e.args.push_back(a);
-        if (e.cmd == "click") {  // click x y [l|r]: bewegen, drücken, nach 100 ms loslassen
-            const std::string b = e.args.size() > 2 ? e.args[2] : "l";
-            g_entries.push_back({e.ms, "move", {e.args.at(0), e.args.at(1)}});
-            g_entries.push_back({e.ms, "down", {b}});
-            g_entries.push_back({e.ms + 100, "up", {b}});
-        } else {
-            g_entries.push_back(e);
-        }
+        add(g_entries, e.ms, e.cmd, e.args);
     }
     log::info("Eingabe-Script %s: %zu Einträge", path, g_entries.size());
 }
@@ -101,6 +136,15 @@ void init() {
 void poll() {
     const uint64_t now = SDL_GetTicks();
     while (g_next < g_entries.size() && g_entries[g_next].ms <= now) run(g_entries[g_next++]);
+    std::vector<Entry> due;
+    {
+        std::lock_guard lock(g_live_mutex);
+        size_t n = 0;
+        while (n < g_live.size() && g_live[n].ms <= now) ++n;
+        due.assign(g_live.begin(), g_live.begin() + n);
+        g_live.erase(g_live.begin(), g_live.begin() + n);
+    }
+    for (const auto &e : due) run(e);
 }
 
 }  // namespace bs::input::script

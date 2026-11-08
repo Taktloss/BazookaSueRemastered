@@ -68,4 +68,26 @@ dem Script.
 ## 4. Offene Punkte
 
 - F1, F2, F4 und Esc noch nicht einzeln geprüft (Wirkung in der Spielszene nicht sichtbar).
-- Inventar und Verben über die rechte Maustaste: noch nicht geprüft.
+
+## Live-Steuerung (BS_CONTROL)
+
+`BS_CONTROL=<FIFO>` startet einen Lesethread. Jede Zeile ist ein Befehl wie im Eingabe-Script, nur ohne
+Zeitangabe (`click x y [l|r]`, `move`, `down`/`up`, `key`, `text`, `shot`, `quit`). Ausgeführt wird
+beim Eingang, im Spiel-Thread aus `display::pump`. Damit lässt sich das Spiel von außen Schritt für
+Schritt spielen, z. B. beim Durchspielen nach Lösung.
+
+## Mauskoordinaten **[B]** (2026-11-08)
+
+Im Spiel setzt die Engine den Bereich X 0–5112, Y 0–2872 (int 33h 07h/08h), in Achteln, also 640 × 360.
+Die 360 Zeilen sind das Spielfeld, das ab Bildschirmzeile 60 liegt; die Engine zeichnet den Zeiger um
+diese 60 Zeilen versetzt. Ein DOS-Treiber arbeitet relativ und begrenzt nur. Der Port bildet die
+absolute Fensterposition so ab: Faktor 8 aus der Breite (gerundet), Y um die Hälfte des
+Höhenunterschieds verschoben **[V]**, dann begrenzt. Vorher wurde gestreckt, und Klicks landeten bis zu
+60 Zeilen daneben (Rechtsklick auf Personen zeigte keine Aktionen).
+
+## Bedienung im Spiel **[B]**
+
+- Rechtsklick auf ein Objekt: Aktionssymbole daneben (z. B. Sprechblase), Linksklick auf ein Symbol
+  führt die Aktion aus. Rechtsklick auf Sue: Symbol fürs Inventar.
+- Gespräche sind reine Sprachausgabe ohne Untertitel; die Sprachdateien heißen nach Sprecher und
+  Nummer (`S…` Sue, `F…` Friseur …, `WAV\001\`).
