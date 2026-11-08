@@ -98,6 +98,8 @@ Siehe auch `docs/runtime.md` §7.
 4. Datei-I/O, FLC: erledigt (Intro-FLC vollständig); Zwischensequenzen im Spiel noch nicht gezielt gesehen.
 5. Sprache/Effekte: erledigt. 6. Musik/CD-Audio: erledigt, Klang **nicht** gegen DOSBox-X verglichen.
 7. Laden/Speichern: erledigt (Wiederherstellung nicht im Detail geprüft).
-8. Durchspielbar inkl. Intro: Intro + Spielstart erledigt; Durchspielen offen.
+8. Durchspielbar inkl. Intro: Intro + Spielstart erledigt. Durchspielen nach Lösung (xeen.de, kerstins-spieleloesungen.de)
+   über `BS_CONTROL` begonnen (2026-11-08): Tag 1 bis „mit dem Wagen wegfahren“ ohne Fehler (Friseur, Kofferraum,
+   Hotel mit Zwischenszene, Speichern, Gespräche). Gefunden und behoben: Mauskoordinaten (`docs/input.md`).
 - Windows-Build: offen. Plattformabhängig sind `mmap(MAP_32BIT)` in `runtime/memory.cpp`, POSIX-I/O in
   `dos/int21.cpp`, `vesa.cpp` (memfd o. ä.), der Link ohne PIE und das ELF-Format von NASM; kein MinGW installiert.
