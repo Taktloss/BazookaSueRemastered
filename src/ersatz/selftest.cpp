@@ -360,12 +360,13 @@ void run_script_selftest() {
         {0x0D, 0x14D20}, {0x0E, 0x14DA0}, {0x18, 0x15720}, {0x29, 0x16E50}, {0x2B, 0x16EF0}, {0x2C, 0x16F20},
         {0x33, 0x17C10}, {0x34, 0x17CA0}, {0x35, 0x17D00}, {0x36, 0x17D50}, {0x3B, 0x186C0},
         {0x1C, 0x15D30}, {0x24, 0x168B0}, {0x26, 0x16A60}, {0x4D, 0x16AD0}, {0x45, 0x18720}, {0x46, 0x18750},
-        {0x49, 0x18AF0}, {0x4A, 0x18B20}, {0x2E, 0x17310}, {0x2F, 0x17350}, {0x58, 0x17C60}};
+        {0x49, 0x18AF0}, {0x4A, 0x18B20}, {0x2E, 0x17310}, {0x2F, 0x17350}, {0x58, 0x17C60}, {0x1B, 0x15CC0}};
     // Sprite-Datensätze (0xA7310 + 0x46·S) und rand()-Startwert werden verändert und zurückgesetzt
     constexpr uint32_t kSpr = 0xA7310, kSprSize = 0x46, kSprCount = 100;
     std::vector<uint8_t> saved_spr(&mem::obj3<uint8_t>(kSpr), &mem::obj3<uint8_t>(kSpr) + kSprSize * kSprCount);
     const uint32_t saved_seed = mem::obj3<uint32_t>(0x90F14), saved_ticks = mem::obj3<uint32_t>(0x8774C);
-    const uint32_t pic = mem::alloc_block(16);
+    const uint32_t pic = mem::alloc_block(16), nb = mem::alloc_block(16);  // nb: Nachbarn für DEL_SPRITE
+    const uint32_t saved_cur = mem::obj3<uint32_t>(0xA6F6C), saved_force = mem::obj3<uint32_t>(0xA6870);
     constexpr int kNumVars = 64;
     uint8_t saved_vm[0x3C];
     std::memcpy(saved_vm, &mem::obj3<uint8_t>(0xA6830), sizeof saved_vm);
@@ -397,6 +398,19 @@ void run_script_selftest() {
         std::memcpy(mem::ptr(spr), &used, 4);
         mem::obj3<uint32_t>(0x90F14) = any(), mem::obj3<uint32_t>(0x8774C) = any();
         switch (op[0]) {
+            case 0x1B: {
+                // Nachbarn in eigenem Block, Bereich klein und auf dem Feld (die Ausgabe läuft echt)
+                pc[1] = sn;
+                const uint32_t prev = nb, next = nb + 8;
+                for (int i = 0; i < 16; ++i) static_cast<uint8_t *>(mem::ptr(nb))[i] = uint8_t(any());
+                if (used) std::memcpy(mem::ptr(spr), &prev, 4);
+                std::memcpy(mem::ptr(spr + 4), &next, 4);
+                const int32_t area[4] = {rnd(0, 600), rnd(60, 400), rnd(0, 40), rnd(0, 20)};
+                std::memcpy(mem::ptr(spr + 0x1E), &area[0], 4), std::memcpy(mem::ptr(spr + 0x22), &area[1], 4);
+                std::memcpy(mem::ptr(spr + 0x2E), &area[2], 4), std::memcpy(mem::ptr(spr + 0x32), &area[3], 4);
+                mem::obj3<uint32_t>(0xA6F6C) = any();
+                break;
+            }
             case 0x1C: case 0x26: case 0x45: case 0x46: case 0x49: case 0x4A: case 0x24: pc[1] = sn; break;
             case 0x2E: put32(1, int32_t(any())); break;
             case 0x2F: put32(1, rnd(0, 1) ? rnd(0, 3000) : int32_t(any())), put32(5, rnd(0, 1) ? rnd(0, 3000) : int32_t(any())); break;
@@ -417,7 +431,7 @@ void run_script_selftest() {
         mem::obj3<uint32_t>(0xA6860) = any();
         mem::obj3<uint32_t>(0xA6868) = proc;
         mem::obj3<uint32_t>(0xA6864) = rnd(0, 7) ? spr : any();
-        if (op[0] == 0x24 || op[0] == 0x4D) mem::obj3<uint32_t>(0xA6864) = spr;
+        if (op[0] == 0x24 || op[0] == 0x4D || (op[0] == 0x1B && rnd(0, 1))) mem::obj3<uint32_t>(0xA6864) = spr;
         if (!script_covers(op[1])) {
             ++skipped;
             continue;
@@ -425,7 +439,8 @@ void run_script_selftest() {
         ++cases;
         if (!check_call(op[1], Regs{any(), any(), any(), any(), any(), any(), any()}, {})) ++bad;
     }
-    mem::free_block(code), mem::free_block(vars), mem::free_block(proc), mem::free_block(pic);
+    mem::free_block(code), mem::free_block(vars), mem::free_block(proc), mem::free_block(pic), mem::free_block(nb);
+    mem::obj3<uint32_t>(0xA6F6C) = saved_cur, mem::obj3<uint32_t>(0xA6870) = saved_force;
     std::memcpy(&mem::obj3<uint8_t>(kSpr), saved_spr.data(), saved_spr.size());
     mem::obj3<uint32_t>(0x90F14) = saved_seed, mem::obj3<uint32_t>(0x8774C) = saved_ticks;
     std::memcpy(&mem::obj3<uint8_t>(0xA6830), saved_vm, sizeof saved_vm);

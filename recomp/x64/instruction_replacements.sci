@@ -137,3 +137,6 @@ loc_18B20,1,call bs_hook_18B20|cmp byte [bs_hook_skip], 0|je loc_18B20_orig|RET|
 loc_17310,1,call bs_hook_17310|cmp byte [bs_hook_skip], 0|je loc_17310_orig|RET|loc_17310_orig:|PUSH32 ebx ; Port: Ersatz Skriptbefehl WAIT
 loc_17350,1,call bs_hook_17350|cmp byte [bs_hook_skip], 0|je loc_17350_orig|RET|loc_17350_orig:|PUSH32 ebx ; Port: Ersatz Skriptbefehl WAIT_RANDOM
 loc_17C60,1,call bs_hook_17C60|cmp byte [bs_hook_skip], 0|je loc_17C60_orig|RET|loc_17C60_orig:|PUSH32 ebx ; Port: Ersatz Skriptbefehl RANDOM
+loc_28E80,1,call bs_hook_28E80|cmp byte [bs_hook_skip], 0|je loc_28E80_orig|RET|loc_28E80_orig:|PUSH32 ebx ; Port: Ersatz Maus lesen
+loc_1BFA0,1,call bs_hook_1BFA0|cmp byte [bs_hook_skip], 0|je loc_1BFA0_orig|RET|loc_1BFA0_orig:|PUSH32 ebx ; Port: Ersatz Skriptbefehl POINT_FROM_MOUSE
+loc_15CC0,1,call bs_hook_15CC0|cmp byte [bs_hook_skip], 0|je loc_15CC0_orig|RET|loc_15CC0_orig:|PUSH32 ecx ; Port: Ersatz Skriptbefehl DEL_SPRITE

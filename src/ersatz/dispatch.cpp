@@ -18,7 +18,7 @@ void bs_call_guest_regs(uint32_t *esp_slot, uint32_t address, bs::ersatz::Regs *
 extern bs::ersatz::Regs bs_call_guest_result;  // Register nach dem Aufruf (bridge.asm)
 extern uint32_t bs_timer_pending;
 void bs_run_timer();
-extern uint8_t bs_orig_13170[], bs_orig_1DF30[], bs_orig_28EE0[], bs_orig_27710[], bs_orig_27AA0[], bs_orig_284A0[], bs_orig_27310[], bs_orig_26660[], bs_orig_202E0[], bs_orig_224C0[], bs_orig_22820[], bs_orig_23A40[], bs_orig_23CF0[], bs_orig_27540[], bs_orig_269F0[], bs_orig_21C30[], bs_orig_136E0[], bs_orig_13720[], bs_orig_13840[], bs_orig_14BD0[], bs_orig_14C50[], bs_orig_14C80[], bs_orig_14D20[], bs_orig_14DA0[], bs_orig_15720[], bs_orig_16E50[], bs_orig_16EF0[], bs_orig_16F20[], bs_orig_17C10[], bs_orig_17CA0[], bs_orig_17D00[], bs_orig_17D50[], bs_orig_186C0[], bs_orig_13760[], bs_orig_137D0[], bs_orig_15D30[], bs_orig_168B0[], bs_orig_16A60[], bs_orig_16AD0[], bs_orig_18720[], bs_orig_18750[], bs_orig_18AF0[], bs_orig_18B20[], bs_orig_17310[], bs_orig_17350[], bs_orig_17C60[];
+extern uint8_t bs_orig_13170[], bs_orig_1DF30[], bs_orig_28EE0[], bs_orig_27710[], bs_orig_27AA0[], bs_orig_284A0[], bs_orig_27310[], bs_orig_26660[], bs_orig_202E0[], bs_orig_224C0[], bs_orig_22820[], bs_orig_23A40[], bs_orig_23CF0[], bs_orig_27540[], bs_orig_269F0[], bs_orig_21C30[], bs_orig_136E0[], bs_orig_13720[], bs_orig_13840[], bs_orig_14BD0[], bs_orig_14C50[], bs_orig_14C80[], bs_orig_14D20[], bs_orig_14DA0[], bs_orig_15720[], bs_orig_16E50[], bs_orig_16EF0[], bs_orig_16F20[], bs_orig_17C10[], bs_orig_17CA0[], bs_orig_17D00[], bs_orig_17D50[], bs_orig_186C0[], bs_orig_13760[], bs_orig_137D0[], bs_orig_15D30[], bs_orig_168B0[], bs_orig_16A60[], bs_orig_16AD0[], bs_orig_18720[], bs_orig_18750[], bs_orig_18AF0[], bs_orig_18B20[], bs_orig_17310[], bs_orig_17350[], bs_orig_17C60[], bs_orig_28E80[], bs_orig_1BFA0[], bs_orig_15CC0[];
 }
 
 namespace bs::ersatz {
@@ -179,6 +179,10 @@ std::vector<Entry> &table() {
         {0x17310, "WAIT", op_wait, bs_orig_17310, {{0xA6830, 0x3C}, {0xABC52, 1}}, false, 0, script_out<0x17310>, nullptr, script_covers},
         {0x17350, "WAIT_RANDOM", op_wait_random, bs_orig_17350, {{0xA6830, 0x3C}, {0xABC52, 1}, {0x90F14, 4}}, false, 0, script_out<0x17350>, nullptr, script_covers},
         {0x17C60, "RANDOM", op_random, bs_orig_17C60, {{0xA6830, 0x3C}, {0xABC52, 1}, {0x90F14, 4}}, false, 0, script_out<0x17C60>, nullptr, script_covers},
+        // 0x28E80: Maus lesen. EAX wird verglichen (endet mit y/8), die übrigen Register auch [B]
+        {0x28E80, "Maus lesen", mouse_read, bs_orig_28E80, {{0x86944, 12}}, true},
+        {0x1BFA0, "POINT_FROM_MOUSE", op_point_from_mouse, bs_orig_1BFA0, {{0xA6830, 0x3C}, {0xABC52, 1}, {0x86944, 12}}, false, 0, script_out<0x1BFA0>, nullptr, script_covers},
+        {0x15CC0, "DEL_SPRITE", op_del_sprite, bs_orig_15CC0, {{0xA6830, 0x3C}, {0xABC52, 1}, {0xA6870, 4}}, false, 0, script_out<0x15CC0>, nullptr, script_covers},
         // 0x21C30: einziger Aufrufer 0x21B20 sichert alle Register selbst [B]
         {0x21C30, "Füllen", screen_fill, bs_orig_21C30, {}, false, 1, nullptr, screen_fill_range},
         {0x269F0, "Bildschirmausgabe", screen_output, bs_orig_269F0, {}, false, 0, nullptr, screen_output_range},

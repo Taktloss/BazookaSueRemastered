@@ -65,3 +65,6 @@ extern bs_hook_18B20
 extern bs_hook_17310
 extern bs_hook_17350
 extern bs_hook_17C60
+extern bs_hook_28E80
+extern bs_hook_1BFA0
+extern bs_hook_15CC0

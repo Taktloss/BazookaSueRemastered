@@ -42,6 +42,10 @@ Wird ein Name in `recomp/x64/global_aliases.sci` übernommen, steht das in der S
 | 0x5658B / 0x56583 | `outp` / `inp` | | **[B]** | `(Port = EAX, Wert = DL)` bzw. `(Port = EAX)` |
 | 0x269F0 | `screen_output` | ✓ | **[B]** | `(Bild = EAX, x = EDX, y = EBX)` → Bildspeicher über Fenster A, `docs/ersatz.md` |
 | 0x27540 | `blit_opaque_clipped` | ✓ | **[B]** | zuschneiden, dann 0x27710 |
+| 0x28E80 | `mouse_read` | ✓ | **[B]** | int 33h 03h → [0x86944] Tasten, [0x86948]/[0x8694C] x/8, y/8 |
+| 0x23980 | Sprite aus Liste, Bereich ausgeben | | **[B]** | `(Sprite = EAX)`, ruft 0x26660 |
+| 0x130C0 | Prozesswechsel | | **[B]** | nächster Prozess mit abgelaufener Wartezeit, sonst Wartefunktion +0x124 |
+| 0x13140 | Zufall(n) | | **[B]** | `rand() % n`, 0 bei n = 0 |
 | 0x21C30 | `screen_fill` | ✓ | **[B]** | `(x = EAX, y = EDX, w = EBX, h = ECX, Farbe)` RET 4, `docs/ersatz.md` |
 
 ## 2. Skriptbefehle **[B]**

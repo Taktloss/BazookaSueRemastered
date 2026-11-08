@@ -8,6 +8,7 @@
 #include <cstring>
 
 #include "ersatz/ersatz.h"
+#include "input/mouse.h"
 #include "runtime/memory.h"
 
 namespace bs::ersatz {
@@ -223,6 +224,44 @@ void op_random(Regs &) {
     wr<int32_t>(var_addr(take<uint16_t>()), r);
 }
 
+// 0x28E80: Maus lesen (int 33h 03h). Tasten & 7 → [0x86944], x/8 → [0x86948], y/8 → [0x8694C];
+// EAX endet mit y/8, EBX/EDX gesichert [B].
+void mouse_read(Regs &r) {
+    uint32_t buttons;
+    int x, y;
+    input::mouse::state(buttons, x, y);
+    mem::obj3<uint32_t>(0x86944) = buttons & 7;
+    mem::obj3<uint32_t>(0x86948) = uint32_t(uint16_t(x)) >> 3;
+    mem::obj3<uint32_t>(0x8694C) = uint32_t(uint16_t(y)) >> 3;
+    r.eax = uint32_t(uint16_t(y)) >> 3;
+}
+// 0x40 POINT_FROM_MOUSE: Punkt = Maus + Scroll
+void op_point_from_mouse(Regs &) {
+    Regs m{};
+    mouse_read(m);
+    point_x() = mem::obj3<int32_t>(0x86948) + mem::obj3<int32_t>(0xABCA8);
+    point_y() = mem::obj3<int32_t>(0x8694C) + mem::obj3<int32_t>(0xABCA0);
+}
+// 0x1B DEL_SPRITE S: belegtes Sprite aus der Liste nehmen (+0 vorheriges, +4 nächstes), alten
+// Bereich (+0x1E/+0x22, Größe +0x2E/+0x32) ausgeben (0x23980), Bild, Flags und Bit 6 von +0x0D
+// löschen; war es das aktuelle, wird [0xA6F6C] aktuell. Im Prüfmodus hat das Original die
+// Ausgabe schon erledigt.
+void op_del_sprite(Regs &) {
+    const uint32_t s = sprite(take<uint8_t>());
+    if (rd<uint32_t>(s) == 0) return;
+    g(0xA6870) = 1;
+    const uint32_t prev = rd<uint32_t>(s), next = rd<uint32_t>(s + 4);
+    wr<uint32_t>(prev + 4, next);
+    wr<uint32_t>(next, prev);
+    if (!checking())
+        update_area(rd<int32_t>(s + 0x1E), rd<int32_t>(s + 0x22), rd<int32_t>(s + 0x2E), rd<int32_t>(s + 0x32), false);
+    wr<uint32_t>(s, 0);
+    wr<uint32_t>(s + 0x38, 0);
+    wr<uint16_t>(s + 0x42, 0);
+    wr<uint8_t>(s + 0x0D, rd<uint8_t>(s + 0x0D) & 0xBF);
+    if (s == cur_sprite()) g(kCurSprite) = g(0xA6F6C);
+}
+
 // Fälle, die das Original übernimmt: Fehlerpfade und RETURN ohne GOSUB (Prozess endet).
 bool script_covers(uint32_t id) {
     switch (id) {
@@ -250,6 +289,12 @@ void script_ranges(uint32_t id, std::vector<std::pair<uint32_t, uint32_t>> &out)
             out.push_back({sprite(rd<uint8_t>(pc)), kSpriteSize});
             break;
         case 0x168B0: case 0x16AD0: out.push_back({cur_sprite(), kSpriteSize}); break;
+        case 0x15CC0: {
+            const uint32_t s = sprite(rd<uint8_t>(pc));
+            out.push_back({s, kSpriteSize});
+            if (const uint32_t prev = rd<uint32_t>(s)) out.push_back({prev + 4, 4}), out.push_back({rd<uint32_t>(s + 4), 4});
+            break;
+        }
         default: break;
     }
 }

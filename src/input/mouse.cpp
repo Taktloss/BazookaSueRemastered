@@ -117,6 +117,12 @@ void int33(CpuRegs &r) {
     }
 }
 
+void state(uint32_t &buttons, int &x, int &y) {
+    buttons = g_buttons;
+    x = g_x;
+    y = g_y;
+}
+
 void reset() {
     g_min_x = 0, g_max_x = 639, g_min_y = 0, g_max_y = 199;
     g_buttons = 0;
