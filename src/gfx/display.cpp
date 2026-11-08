@@ -8,6 +8,7 @@
 #include <string>
 #include <vector>
 
+#include "gfx/hotspots.h"
 #include "gfx/vesa.h"
 #include "gfx/vga.h"
 #include "input/keyboard.h"
@@ -109,6 +110,11 @@ void pump() {
                         SDL_SetWindowFullscreen(g_window, !(SDL_GetWindowFlags(g_window) & SDL_WINDOW_FULLSCREEN));
                     break;
                 }
+                // F12: Hotspot-Anzeige (Port, docs/hotspots.md); geht nicht ans Spiel
+                if (e.key.scancode == SDL_SCANCODE_F12) {
+                    if (!e.key.repeat) hotspots::toggle();
+                    break;
+                }
                 input::key_down(e.key.scancode, e.key.mod);
                 break;
             case SDL_EVENT_MOUSE_MOTION: mouse_event(e.motion.x, e.motion.y); break;
@@ -157,6 +163,7 @@ void present() {
             if (++off == v.mem_size) off = 0;
         }
     }
+    hotspots::draw(g_pixels.data(), v.width, v.height);
     SDL_UpdateTexture(g_texture, nullptr, g_pixels.data(), v.width * 4);
     SDL_RenderClear(g_renderer);
     SDL_RenderTexture(g_renderer, g_texture, nullptr, nullptr);

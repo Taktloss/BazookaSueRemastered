@@ -75,6 +75,7 @@ add_executable(bazookasue
     src/gfx/vga.cpp
     src/gfx/vesa.cpp
     src/gfx/display.cpp
+    src/gfx/hotspots.cpp
     src/input/keyboard.cpp
     src/input/mouse.cpp
     src/input/script.cpp
