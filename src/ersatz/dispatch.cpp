@@ -19,7 +19,7 @@ void bs_call_guest_regs(uint32_t *esp_slot, uint32_t address, bs::ersatz::Regs *
 extern bs::ersatz::Regs bs_call_guest_result;  // Register nach dem Aufruf (bridge.asm)
 extern uint32_t bs_timer_pending;
 void bs_run_timer();
-extern uint8_t bs_orig_13170[], bs_orig_1DF30[], bs_orig_28EE0[], bs_orig_27710[], bs_orig_27AA0[], bs_orig_284A0[], bs_orig_27310[], bs_orig_26660[], bs_orig_202E0[], bs_orig_224C0[], bs_orig_22820[], bs_orig_23A40[], bs_orig_23CF0[], bs_orig_27540[], bs_orig_269F0[], bs_orig_21C30[], bs_orig_136E0[], bs_orig_13720[], bs_orig_13840[], bs_orig_14BD0[], bs_orig_14C50[], bs_orig_14C80[], bs_orig_14D20[], bs_orig_14DA0[], bs_orig_15720[], bs_orig_16E50[], bs_orig_16EF0[], bs_orig_16F20[], bs_orig_17C10[], bs_orig_17CA0[], bs_orig_17D00[], bs_orig_17D50[], bs_orig_186C0[], bs_orig_13760[], bs_orig_137D0[], bs_orig_15D30[], bs_orig_168B0[], bs_orig_16A60[], bs_orig_16AD0[], bs_orig_18720[], bs_orig_18750[], bs_orig_18AF0[], bs_orig_18B20[], bs_orig_17310[], bs_orig_17350[], bs_orig_17C60[], bs_orig_28E80[], bs_orig_1BFA0[], bs_orig_15CC0[], bs_orig_135F0[], bs_orig_14DC0[], bs_orig_271B0[], bs_orig_166F0[], bs_orig_16920[], bs_orig_173B0[], bs_orig_16CD0[], bs_orig_158F0[], bs_orig_154E0[], bs_orig_163D0[], bs_orig_16C10[], bs_orig_15FF0[], bs_orig_138A0[], bs_orig_18B50[], bs_orig_1BC20[];
+extern uint8_t bs_orig_13170[], bs_orig_1DF30[], bs_orig_28EE0[], bs_orig_27710[], bs_orig_27AA0[], bs_orig_284A0[], bs_orig_27310[], bs_orig_26660[], bs_orig_202E0[], bs_orig_224C0[], bs_orig_22820[], bs_orig_23A40[], bs_orig_23CF0[], bs_orig_27540[], bs_orig_269F0[], bs_orig_21C30[], bs_orig_136E0[], bs_orig_13720[], bs_orig_13840[], bs_orig_14BD0[], bs_orig_14C50[], bs_orig_14C80[], bs_orig_14D20[], bs_orig_14DA0[], bs_orig_15720[], bs_orig_16E50[], bs_orig_16EF0[], bs_orig_16F20[], bs_orig_17C10[], bs_orig_17CA0[], bs_orig_17D00[], bs_orig_17D50[], bs_orig_186C0[], bs_orig_13760[], bs_orig_137D0[], bs_orig_15D30[], bs_orig_168B0[], bs_orig_16A60[], bs_orig_16AD0[], bs_orig_18720[], bs_orig_18750[], bs_orig_18AF0[], bs_orig_18B20[], bs_orig_17310[], bs_orig_17350[], bs_orig_17C60[], bs_orig_28E80[], bs_orig_1BFA0[], bs_orig_15CC0[], bs_orig_135F0[], bs_orig_14DC0[], bs_orig_271B0[], bs_orig_166F0[], bs_orig_16920[], bs_orig_173B0[], bs_orig_16CD0[], bs_orig_158F0[], bs_orig_154E0[], bs_orig_163D0[], bs_orig_16C10[], bs_orig_15FF0[], bs_orig_138A0[], bs_orig_18B50[], bs_orig_1BC20[], bs_orig_15180[], bs_orig_15130[];
 }
 
 namespace bs::ersatz {
@@ -132,6 +132,19 @@ void sprite_list_out(const Regs &r, std::vector<Range> &out) {
     for (auto [a, n] : v) out.push_back({a, n});
 }
 
+// Register des Aufrufs, für den gerade covers gefragt wird (Funktionen mit Registerargumenten)
+const Regs *g_covers_regs = nullptr;
+template <bool (*F)(const Regs &)>
+bool regs_covers(uint32_t) {
+    return !g_covers_regs || F(*g_covers_regs);
+}
+template <void (*F)(const Regs &, std::vector<std::pair<uint32_t, uint32_t>> &)>
+void pair_out(const Regs &r, std::vector<Range> &out) {
+    std::vector<std::pair<uint32_t, uint32_t>> v;
+    F(r, v);
+    for (auto [a, n] : v) out.push_back({a, n});
+}
+
 std::vector<Entry> &table() {
     static std::vector<Entry> t = {
         // 0x13170: Aufrufer (0x13760, 0x137D0, 0x17240) lesen nur kHitKind/kHitId, nicht EAX/EDX [B]
@@ -208,6 +221,8 @@ std::vector<Entry> &table() {
         {0x138A0, "COPY_PAL", op_copy_pal, bs_orig_138A0, {{0xA6830, 0x3C}, {0x94A44, 0x300}}, false, 0, nullptr, nullptr, script_covers},
         {0x18B50, "SUE_ANIM_STEP", op_sue_anim_step, bs_orig_18B50, {{0xA6830, 0x3C}}, false, 0, script_out<0x18B50>, nullptr, script_covers},
         {0x1BC20, "MAKE_MASK", op_make_mask, bs_orig_1BC20, {{0xA6830, 0x3C}}, false, 0, script_out<0x1BC20>, nullptr, script_covers},
+        {0x15180, "Sprites im Block austragen", free_sprites_in, bs_orig_15180, {}, true, 0, pair_out<free_sprites_ranges>, nullptr, regs_covers<free_sprites_covers>},
+        {0x15130, "Handles im Block löschen", free_handles_in, bs_orig_15130, {}, true, 0, pair_out<free_handles_ranges>},
         // 0x21C30: einziger Aufrufer 0x21B20 sichert alle Register selbst [B]
         {0x21C30, "Füllen", screen_fill, bs_orig_21C30, {}, false, 1, nullptr, screen_fill_range},
         {0x269F0, "Bildschirmausgabe", screen_output, bs_orig_269F0, {}, false, 0, nullptr, screen_output_range},
@@ -466,6 +481,7 @@ extern "C" uint32_t bs_hook_dispatch(uint32_t id, bs::ersatz::Regs *r) {
     if (selftest && !set_text_done && !g_in_original) set_text_done = run_set_text_selftest();
     for (Entry &e : table()) {
         if (e.id != id) continue;
+        g_covers_regs = r;
         if (disabled(id) || (e.covers && !e.covers(id))) return 0;
         if (m == Mode::Check) check(e, *r);
         else e.impl(*r);

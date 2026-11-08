@@ -155,3 +155,5 @@ loc_15FF0,1,call bs_hook_15FF0|cmp byte [bs_hook_skip], 0|je loc_15FF0_orig|RET|
 loc_138A0,1,call bs_hook_138A0|cmp byte [bs_hook_skip], 0|je loc_138A0_orig|RET|loc_138A0_orig:|PUSH32 ebx ; Port: Ersatz Skriptbefehl COPY_PAL
 loc_18B50,1,call bs_hook_18B50|cmp byte [bs_hook_skip], 0|je loc_18B50_orig|RET|loc_18B50_orig:|PUSH32 ebx ; Port: Ersatz Skriptbefehl SUE_ANIM_STEP
 loc_1BC20,1,call bs_hook_1BC20|cmp byte [bs_hook_skip], 0|je loc_1BC20_orig|RET|loc_1BC20_orig:|PUSH32 ebx ; Port: Ersatz Skriptbefehl MAKE_MASK
+loc_15180,1,call bs_hook_15180|cmp byte [bs_hook_skip], 0|je loc_15180_orig|RET|loc_15180_orig:|PUSH32 ebx ; Port: Ersatz Sprites im Block austragen
+loc_15130,1,call bs_hook_15130|cmp byte [bs_hook_skip], 0|je loc_15130_orig|RET|loc_15130_orig:|PUSH32 ebx ; Port: Ersatz Handles im Block löschen

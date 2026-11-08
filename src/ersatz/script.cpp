@@ -443,6 +443,70 @@ static bool set_text_fits() {
     return int32_t(t.eax) <= int32_t(g(0x86950)) + 1;
 }
 
+static uint32_t engine_block_size(uint32_t p) {  // 0x28A60
+    if (p == 0) return 0;
+    const uint32_t e = p - 0x14;
+    for (uint32_t n = g(0x86940); n; n = rd<uint32_t>(n + 4))
+        if (n == e) return rd<uint32_t>(e + 0x0C);
+    return rd<uint32_t>(p - 8);
+}
+
+// Hilfen von FREE und LOADRAW vor dem Freigeben eines Blocks p (Größe wie 0x28A60):
+// 0x15180: jedes der 256 Sprites, dessen Bild +0x38 in [p, p + Größe) liegt, aus der Liste nehmen,
+// Bereich ausgeben (0x23980) und leeren (+0x38, +0x42, +0x0D Bit 6). EAX danach wie im Original:
+// Größe, wenn keins passt, sonst (neues +0x0D) << 8 des letzten. Ein passendes Sprite, das nicht in
+// der Liste hängt, ließe das Original an Adresse 4 schreiben; das übernimmt es selbst.
+constexpr uint32_t kSpriteTab = 0xA7310, kSpriteSlots = 256;
+void free_sprites_in(Regs &r) {
+    const uint32_t p = r.eax, size = engine_block_size(p);
+    r.eax = size;
+    if (size == 0) return;
+    for (uint32_t i = 0; i < kSpriteSlots; ++i) {
+        const uint32_t s = mem::obj3_lin(kSpriteTab) + kSpriteSize * i, pic = rd<uint32_t>(s + 0x38);
+        if (p > pic || p + size <= pic) continue;
+        g(0xA6870) = 1;
+        const uint32_t prev = rd<uint32_t>(s), next = rd<uint32_t>(s + 4);
+        wr<uint32_t>(prev + 4, next);
+        wr<uint32_t>(next, prev);
+        update_area(rd<int32_t>(s + 0x1E), rd<int32_t>(s + 0x22), rd<int32_t>(s + 0x2E), rd<int32_t>(s + 0x32), false);
+        wr<uint32_t>(s, 0);
+        wr<uint32_t>(s + 0x38, 0);
+        wr<uint16_t>(s + 0x42, 0);
+        wr<uint8_t>(s + 0x0D, rd<uint8_t>(s + 0x0D) & 0xBF);
+        r.eax = uint32_t(rd<uint8_t>(s + 0x0D)) << 8;
+    }
+}
+bool free_sprites_covers(const Regs &r) {
+    const uint32_t p = r.eax, size = engine_block_size(p);
+    for (uint32_t i = 0; size && i < kSpriteSlots; ++i) {
+        const uint32_t s = mem::obj3_lin(kSpriteTab) + kSpriteSize * i, pic = rd<uint32_t>(s + 0x38);
+        if (p <= pic && pic < p + size && rd<uint32_t>(s) == 0) return false;
+    }
+    return true;
+}
+void free_sprites_ranges(const Regs &r, std::vector<std::pair<uint32_t, uint32_t>> &out) {
+    out.push_back({mem::obj3_lin(kSpriteTab), kSpriteSize * kSpriteSlots});
+    out.push_back({mem::obj3_lin(0xA6870), 4});
+    Regs t{};
+    t.eax = mem::obj3_lin(0x8682C);
+    sprite_list_ranges(t, out);
+    (void)r;
+}
+
+// 0x15130: Handles 0..[0x92512]−1, die echt innerhalb (p, p + Größe) liegen, auf 0 setzen. Der
+// Anfang p selbst bleibt (den löscht FREE). EAX danach −4.
+void free_handles_in(Regs &r) {
+    const uint32_t p = r.eax, end = p + engine_block_size(p), table = g(0xA6838);
+    for (uint32_t i = mem::obj3<uint16_t>(0x92512); i-- > 0;) {
+        const uint32_t h = rd<uint32_t>(table + 4 * i);
+        if (p < h && h < end) wr<uint32_t>(table + 4 * i, 0);
+    }
+    r.eax = 0xFFFFFFFC;
+}
+void free_handles_ranges(const Regs &, std::vector<std::pair<uint32_t, uint32_t>> &out) {
+    out.push_back({g(0xA6838), 4u * mem::obj3<uint16_t>(0x92512)});
+}
+
 // 0x16 MOV_SPRITE h b: aktuelles Sprite bekommt Bild h und Priorität b, an den Punkt; wie SET_SPRITE
 // ohne Sprite-Nummer
 void op_mov_sprite(Regs &) {
@@ -670,13 +734,6 @@ struct Remap {
     uint8_t delta = 0;
     bool keep_zero = true;
 };
-static uint32_t engine_block_size(uint32_t p) {  // 0x28A60
-    if (p == 0) return 0;
-    const uint32_t e = p - 0x14;
-    for (uint32_t n = g(0x86940); n; n = rd<uint32_t>(n + 4))
-        if (n == e) return rd<uint32_t>(e + 0x0C);
-    return rd<uint32_t>(p - 8);
-}
 static bool remap_plan(uint32_t pc, Remap &m) {
     const uint32_t p = rd<uint32_t>(g(0xA6838) + 4u * rd<uint16_t>(pc));
     if (p == 0) return false;

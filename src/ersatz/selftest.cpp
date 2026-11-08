@@ -21,6 +21,7 @@ void run_remap_selftest();
 void run_table_selftest();
 void run_sue_step_selftest();
 void run_make_mask_selftest();
+void run_free_helpers_selftest();
 namespace {
 
 constexpr uint32_t kTarget = 0x868BC, kDirtyList = 0x868C0;
@@ -309,6 +310,7 @@ void run_selftest() {
     run_table_selftest();
     run_sue_step_selftest();
     run_make_mask_selftest();
+    run_free_helpers_selftest();
 }
 
 // Textausgabe mit den beiden Schriften der Engine (0x867E0 Systemschrift, 0xA102C) [B: Aufrufer
@@ -1006,6 +1008,80 @@ void run_make_mask_selftest() {
     mem::obj3<uint8_t>(0xA6F94) = saved_dbg;
     std::memcpy(&mem::obj3<uint8_t>(0xA6830), saved_vm, sizeof saved_vm);
     log::info("Selbsttest MAKE_MASK: %d Fälle, %d Abweichungen (%d dem Original überlassen)", cases, bad, skipped);
+}
+
+// 0x15180/0x15130 (Hilfen von FREE): eigener Block p mit Größe in [p-8], Sprite-Bilder und Handles
+// am Anfang, am Ende, knapp davor/dahinter, innen und außen. Sprites in eigener Liste (oder nicht
+// eingehängt → Original). Ausgaben des Originals werden nur aufgezeichnet.
+void run_free_helpers_selftest() {
+    std::mt19937 rng(1996);
+    auto rnd = [&](int lo, int hi) { return std::uniform_int_distribution<int>(lo, hi)(rng); };
+    auto w32 = [](uint32_t a, uint32_t v) { std::memcpy(mem::ptr(a), &v, 4); };
+    auto w16 = [](uint32_t a, int v) { const uint16_t x = uint16_t(v); std::memcpy(mem::ptr(a), &x, 2); };
+    constexpr uint32_t kRec = 0x46;
+    const uint32_t tab = mem::obj3_lin(0xA7310), head = mem::obj3_lin(0x8682C), end = mem::obj3_lin(0x86874);
+    struct Save { uint32_t addr, size; std::vector<uint8_t> data; };
+    std::vector<Save> saved = {{0xA6830, 0x3C, {}}, {0xA7310, kRec * 256, {}}, {0x8682C, kRec, {}}, {0x86874, kRec, {}},
+                               {0xA6870, 4, {}}, {0x868C0, 4, {}}, {0xABF02, 1, {}}, {0x92512, 2, {}}};
+    for (Save &v : saved) v.data.assign(&mem::obj3<uint8_t>(v.addr), &mem::obj3<uint8_t>(v.addr) + v.size);
+    mem::obj3<uint32_t>(0x868C0) = 1, mem::obj3<uint8_t>(0xABF02) = 1;
+    set_trace_only(true);
+    const uint32_t blk = mem::alloc_block(0x400), handles = mem::alloc_block(4 * 40), p = blk + 0x20;
+    int cases = 0, bad = 0, skipped = 0;
+    for (int n = 0; n < 4000; ++n) {
+        const uint32_t size = uint32_t(rnd(0, 9) ? rnd(1, 0x300) : 0);
+        w32(p - 8, size);
+        auto where = [&]() -> uint32_t {
+            switch (rnd(0, 7)) {
+                case 0: return p;
+                case 1: return p - 1;
+                case 2: return p + size;
+                case 3: return p + size - 1;
+                case 4: return p + uint32_t(rnd(0, int(size)));
+                case 5: return 0;
+                default: return uint32_t(rng());
+            }
+        };
+        const bool sprites = n % 2 == 0;
+        uint32_t id = 0x15130;
+        if (sprites) {
+            id = 0x15180;
+            std::memcpy(mem::ptr(tab), saved[1].data.data(), kRec * 256);  // Reste früherer Fälle entfernen
+            w16(head + 0x36, 0xFFFF), w16(end + 0x36, 0), w32(head, 0);
+            std::vector<uint32_t> chain;
+            for (int k = 0, cnt = rnd(0, 8); k < cnt; ++k) {
+                const uint32_t sp = tab + kRec * uint32_t(rnd(0, 255));
+                if (std::find(chain.begin(), chain.end(), sp) != chain.end()) continue;
+                for (uint32_t i = 0; i < kRec; ++i) static_cast<uint8_t *>(mem::ptr(sp))[i] = uint8_t(rng());
+                for (uint32_t off : {0x1Eu, 0x22u}) w32(sp + off, uint32_t(rnd(0, 300)));
+                for (uint32_t off : {0x2Eu, 0x32u}) w32(sp + off, uint32_t(rnd(0, 60)));
+                w32(sp + 0x38, where());
+                chain.push_back(sp);
+            }
+            uint32_t last = head;
+            for (uint32_t c : chain) {
+                if (rnd(0, 29) == 0) { w32(c, 0); continue; }  // nicht eingehängt
+                w32(c, last), w32(last + 4, c), last = c;
+            }
+            w32(last + 4, end), w32(end, last);
+        } else {
+            for (uint32_t i = 0; i < 40; ++i) w32(handles + 4 * i, where());
+            mem::obj3<uint16_t>(0x92512) = uint16_t(rnd(0, 40));
+            mem::obj3<uint32_t>(0xA6838) = handles;
+        }
+        Regs r{p, 2, 3, 4, 5, 6, 7};
+        bs::ersatz::Regs probe = r;
+        if (sprites && !free_sprites_covers(probe)) {
+            ++skipped;
+            continue;
+        }
+        ++cases;
+        if (!check_call(id, r, {})) ++bad;
+    }
+    mem::free_block(handles), mem::free_block(blk);
+    set_trace_only(false);
+    for (const Save &v : saved) std::memcpy(&mem::obj3<uint8_t>(v.addr), v.data.data(), v.size);
+    log::info("Selbsttest FREE-Hilfen: %d Fälle, %d Abweichungen (%d dem Original überlassen)", cases, bad, skipped);
 }
 
 // IF_AREA/IF_OBJECT (0x13760/0x137D0) mit dem echten Treffertest: Punkt zufällig im geladenen Raum.

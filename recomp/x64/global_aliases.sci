@@ -70,3 +70,5 @@ loc_15FF0,bs_orig_15FF0
 loc_138A0,bs_orig_138A0
 loc_18B50,bs_orig_18B50
 loc_1BC20,bs_orig_1BC20
+loc_15180,bs_orig_15180
+loc_15130,bs_orig_15130
