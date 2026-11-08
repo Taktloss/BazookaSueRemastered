@@ -68,3 +68,9 @@
     SDL_Renderer3, ohne Warnungen (Fremdcode).
 15. **Spieldaten direkt aus dem CD-Abbild** (Freigabe des Nutzers): eigener ISO-9660-Leser, Datenspur
     wird einmalig in den Benutzerordner ausgelesen (docs/launcher.md). Ordner gehen weiterhin.
+
+## 2026-11-08 – Lizenz
+
+16. **GPL-3.0** für den eigenen Code (Wahl des Nutzers), Text in `LICENSE` (von GitHub,
+    `gh api licenses/gpl-3.0`). Verträglich mit SR (MIT), Dear ImGui (MIT), ymfm (BSD-3) und SDL3 (zlib).
+    Gilt nicht für das Rekompilat aus der Nutzer-EXE und nicht für Spieldaten.

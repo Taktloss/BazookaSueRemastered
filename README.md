@@ -133,6 +133,15 @@ eigener C++-Code: DOS, DPMI, VESA, Sound, MIDI, CD-Audio, Eingabe ────�
 - [ymfm](https://github.com/aaronsgiles/ymfm) von Aaron Giles: OPL3-Emulation (BSD-3)
 - [Dear ImGui](https://github.com/ocornut/imgui) von Omar Cornut: Startmenü (MIT)
 
+## Lizenz
+
+Der Code dieses Projekts steht unter der **GNU General Public License v3.0** ([LICENSE](LICENSE)).
+Die eingebundenen Fremdprojekte behalten ihre eigenen Lizenzen: SR (MIT), Dear ImGui (MIT),
+ymfm (BSD-3), SDL3 (zlib).
+
+Die Lizenz gilt nicht für das Spiel selbst. Der beim Bauen aus deiner `DEMO.EXE` erzeugte Code und
+die Spieldaten bleiben Eigentum der Rechteinhaber und dürfen nicht weitergegeben werden.
+
 ## Rechtliches
 
 Bazooka Sue ist © 1996 Starbyte Software. Dieses Projekt ist eine inoffizielle Fan-Portierung und
