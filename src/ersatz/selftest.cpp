@@ -24,6 +24,7 @@ void run_make_mask_selftest();
 void run_free_helpers_selftest();
 void run_sound_selftest();
 void run_pcx_selftest();
+void run_walk_selftest();
 namespace {
 
 constexpr uint32_t kTarget = 0x868BC, kDirtyList = 0x868C0;
@@ -315,6 +316,7 @@ void run_selftest() {
     run_free_helpers_selftest();
     run_sound_selftest();
     run_pcx_selftest();
+    run_walk_selftest();
 }
 
 // Textausgabe mit den beiden Schriften der Engine (0x867E0 Systemschrift, 0xA102C) [B: Aufrufer
@@ -1210,6 +1212,97 @@ void run_pcx_selftest() {
     mem::free_block(code), mem::free_block(handles), mem::free_block(rows), mem::free_block(pcx);
     for (const Save &v : saved) std::memcpy(&mem::obj3<uint8_t>(v.addr), v.data.data(), v.size);
     log::info("Selbsttest Raumkarten: %d Fälle, %d Abweichungen (%d dem Original überlassen)", cases, bad, skipped);
+}
+
+// Laufwege (0x1BFD0), SET_WALKPOINTS, SET_SIZE: eigener Raum mit Größenkarte (Werte 1–9, Lücken mit
+// 0, manchmal ganz leer) roh und als PCX, Laufpunkte innen und außen, 0–21 Stück.
+void run_walk_selftest() {
+    std::mt19937 rng(1996);
+    auto rnd = [&](int lo, int hi) { return std::uniform_int_distribution<int>(lo, hi)(rng); };
+    auto w16 = [](uint32_t a, int v) { const uint16_t x = uint16_t(v); std::memcpy(mem::ptr(a), &x, 2); };
+    auto w8 = [](uint32_t a, int v) { *static_cast<uint8_t *>(mem::ptr(a)) = uint8_t(v); };
+    struct Save { uint32_t addr, size; std::vector<uint8_t> data; };
+    std::vector<Save> saved = {{0xA6830, 0x3C, {}}, {0xA6874, 0xA730E - 0xA6874, {}}, {0xA682C, 4, {}}, {0xABA24, 4, {}},
+                               {0xA347C, 0x1000, {}}, {0xABC5B, 7, {}}, {0xA6870, 4, {}}};
+    for (Save &v : saved) v.data.assign(&mem::obj3<uint8_t>(v.addr), &mem::obj3<uint8_t>(v.addr) + v.size);
+    const uint32_t raw = mem::alloc_block(0x10 + 64 * 48), pcx = mem::alloc_block(0x80 + 2 * 64 * 48), tab = mem::alloc_block(0x100);
+    const uint32_t handles = mem::alloc_block(8), code = mem::alloc_block(8);
+    int cases = 0, bad = 0, skipped = 0;
+    for (int n = 0; n < 3000; ++n) {
+        const int W = rnd(8, 64), H = rnd(8, 48);
+        w16(raw, 0), w16(raw + 4, W), w16(raw + 6, H);
+        const bool empty = rnd(0, 19) == 0;
+        for (int i = 0; i < W * H; ++i) w8(raw + 0x10 + uint32_t(i), empty ? 0 : rnd(1, 9));
+        for (int k = 0, holes = empty ? 0 : rnd(0, 4); k < holes; ++k) {  // Lücken
+            const int x0 = rnd(0, W - 1), y0 = rnd(0, H - 1), x1 = std::min(W, x0 + rnd(1, 20)), y1 = std::min(H, y0 + rnd(1, 20));
+            for (int y = y0; y < y1; ++y)
+                for (int x = x0; x < x1; ++x) w8(raw + 0x10 + uint32_t(y * W + x), 0);
+        }
+        // dieselbe Karte als PCX (Läufe innerhalb der Zeilen)
+        for (uint32_t i = 0; i < 0x80; ++i) w8(pcx + i, 0);
+        w8(pcx, 0x0A), w8(pcx + 1, 5), w8(pcx + 2, 1), w8(pcx + 3, 8), w8(pcx + 0x41, 1);
+        w16(pcx + 8, W - 1), w16(pcx + 0x0A, H - 1), w16(pcx + 0x42, W);
+        uint32_t q = pcx + 0x80;
+        for (int y = 0; y < H; ++y)
+            for (int x = 0; x < W;) {
+                const uint8_t v = *static_cast<uint8_t *>(mem::ptr(raw + 0x10 + uint32_t(y * W + x)));
+                int k = 1;
+                while (x + k < W && k < 63 && *static_cast<uint8_t *>(mem::ptr(raw + 0x10 + uint32_t(y * W + x + k))) == v) ++k;
+                if (k == 1 && rnd(0, 1)) w8(q++, v);
+                else w8(q++, 0xC0 | k), w8(q++, v);
+                x += k;
+            }
+        // Laufpunkte
+        const int cnt = rnd(0, 9) ? rnd(0, 20) : 21;
+        w16(tab, cnt);
+        for (int i = 0; i < cnt; ++i) w16(tab + 2 + 4 * uint32_t(i), rnd(-3, W + 3)), w16(tab + 4 + 4 * uint32_t(i), rnd(-3, H + 3));
+        const bool as_pcx = rnd(0, 1);
+        const int mode = n % 3;
+        uint32_t id;
+        mem::obj3<uint16_t>(0xABA26) = uint16_t(W), mem::obj3<uint16_t>(0xABA24) = uint16_t(H);
+        if (mode < 2) {
+            mem::obj3<uint32_t>(0xA6F5C) = rnd(0, 19) ? (as_pcx ? pcx : raw) : 0;
+            mem::obj3<uint8_t>(0xABC5D) = uint8_t(rnd(0, 29) == 0 ? 2 : as_pcx ? 1 : 0);
+            if (as_pcx) {
+                Regs t{};
+                t.eax = pcx, t.edx = mem::obj3_lin(0xA347C);
+                pcx_rows(t);
+            }
+        }
+        if (mode == 0) {
+            mem::obj3<uint32_t>(0xA682C) = rnd(0, 19) ? tab : 0;
+            id = 0x1BFD0;
+            if (!walk_build_covers(id)) {
+                ++skipped;
+                continue;
+            }
+        } else {
+            if (mode == 1) {
+                id = 0x16E80;
+                mem::obj3<uint32_t>(0xA6860) = tab - 0x40;
+                const uint32_t j = 0x40;
+                std::memcpy(mem::ptr(code), &j, 4);
+            } else {
+                id = 0x16400;
+                mem::obj3<uint32_t>(0xA682C) = tab;
+                if (rnd(0, 1)) mem::obj3<uint16_t>(0xABA26) = 0, mem::obj3<uint16_t>(0xABA24) = 0;
+                const uint32_t hp[2] = {as_pcx ? pcx : raw, 0};
+                std::memcpy(mem::ptr(handles), hp, 8);
+                w16(code, rnd(0, 9) ? 0 : 1);
+                mem::obj3<uint32_t>(0xA6838) = handles;
+            }
+            mem::obj3<uint32_t>(0xA6848) = code;
+            if (!script_covers(id)) {
+                ++skipped;
+                continue;
+            }
+        }
+        ++cases;
+        if (!check_call(id, Regs{1, 2, 3, 4, 5, 6, 7}, {})) ++bad;
+    }
+    mem::free_block(code), mem::free_block(handles), mem::free_block(tab), mem::free_block(pcx), mem::free_block(raw);
+    for (const Save &v : saved) std::memcpy(&mem::obj3<uint8_t>(v.addr), v.data.data(), v.size);
+    log::info("Selbsttest Laufwege: %d Fälle, %d Abweichungen (%d dem Original überlassen)", cases, bad, skipped);
 }
 
 // IF_AREA/IF_OBJECT (0x13760/0x137D0) mit dem echten Treffertest: Punkt zufällig im geladenen Raum.

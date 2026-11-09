@@ -6,6 +6,7 @@
 // Fehlerpfade (Stapelüberlauf, NEXT ohne FOR) und das Prozessende bei RETURN ohne GOSUB
 // übernimmt das Original (`script_covers`).
 #include <algorithm>
+#include <cmath>
 #include <cstring>
 
 #include "ersatz/ersatz.h"
@@ -537,20 +538,16 @@ void op_set_maus_area(Regs &) { set_map(kMausArea); }
 // 0x1DE10: Größenkarte [0xA6F5C] (Format [0xABC5D]: 0 roh Raumbreite × Raumhöhe ab +0x10, 1 PCX-RLE)
 // durchsuchen: [0xABC61] = kleinster Wert ≠ 0, [0xABC5B] = größter − kleinster + 1. Kein Wert ≠ 0:
 // EAX 0 ([0xABC61] = 0xFF, [0xABC5B] = 0), sonst 1. Format ≥ 2: wie leer.
-void size_range(Regs &r) {
-    uint8_t &lo = mem::obj3<uint8_t>(0xABC61), &hi = mem::obj3<uint8_t>(0xABC5B);
+static void size_scan(uint32_t d, uint8_t fmt, uint32_t w, uint32_t h, uint8_t &lo, uint8_t &hi) {
     lo = 0xFF, hi = 0;
     auto see = [&](uint8_t v) {
         if (!v) return;
         if (v < lo) lo = v;
         if (v > hi) hi = v;
     };
-    const uint32_t d = g(0xA6F5C);
-    const uint8_t fmt = mem::obj3<uint8_t>(0xABC5D);
     if (fmt == 0) {
-        const uint32_t n = uint32_t(mem::obj3<uint16_t>(0xABA26)) * mem::obj3<uint16_t>(0xABA24);
         const auto *q = static_cast<const uint8_t *>(mem::ptr(d + 0x10));
-        for (uint32_t i = 0; i < n; ++i) see(q[i]);
+        for (uint32_t i = 0, n = w * h; i < n; ++i) see(q[i]);
     } else if (fmt == 1) {
         uint32_t left = (uint32_t(rd<uint16_t>(d + 0x0A)) - rd<uint16_t>(d + 6) + 1) * rd<uint16_t>(d + 0x42);
         uint32_t q = d + 0x80;
@@ -565,9 +562,155 @@ void size_range(Regs &r) {
             }
         }
     }
-    if (hi == 0) return void(r.eax = 0);
-    hi = uint8_t(hi - lo + 1);
-    r.eax = 1;
+}
+void size_range(Regs &r) {
+    uint8_t lo, hi;
+    size_scan(g(0xA6F5C), mem::obj3<uint8_t>(0xABC5D), mem::obj3<uint16_t>(0xABA26), mem::obj3<uint16_t>(0xABA24), lo, hi);
+    mem::obj3<uint8_t>(0xABC61) = lo;
+    mem::obj3<uint8_t>(0xABC5B) = hi ? uint8_t(hi - lo + 1) : 0;
+    r.eax = hi ? 1 : 0;
+}
+
+// Laufpunkte (Tabelle [0xA682C]: u16 Anzahl, dann je u16 x, u16 y; Punkt j (ab 1) bei +4j−2):
+// Abstandsmatrix D (u32, 21 × 21 ab 0xA6874, Zeile 0x54) und Zwischenpunkte N (u16, ab 0xA6F9C,
+// Zeile 0x2A), Index ab 1.
+constexpr uint32_t kWalkD = 0xA6874, kWalkN = 0xA6F9C;
+static uint8_t size_at(uint32_t map, uint32_t x, uint32_t y) {
+    if (mem::obj3<uint8_t>(0xABC5D) == 0) return rd<uint8_t>(map + x + y * mem::obj3<uint16_t>(0xABA26) + 0x10);
+    Regs m{};
+    m.eax = map, m.edx = mem::obj3_lin(0xA347C), m.ebx = x, m.ecx = y;
+    mask_row_value(m);
+    return uint8_t(m.eax);
+}
+// 0x1C380: Linie von (x0, y0) nach (x1, y1) (auf den Raum begrenzt) mit Bresenham über die
+// Größenkarte. Bis zum ersten Feld ≠ 0 sind 7 Felder mit 0 erlaubt, danach keins: dann −1. Sonst
+// die Länge trunc(sqrt(dx² + dy²)). Ohne Karte 0.
+static uint32_t walk_line(uint16_t x0, uint16_t y0, uint16_t x1, uint16_t y1) {
+    const uint32_t map = g(0xA6F5C);
+    if (map == 0) return 0;
+    const uint16_t w = mem::obj3<uint16_t>(0xABA26), h = mem::obj3<uint16_t>(0xABA24);
+    if (x0 >= w) x0 = uint16_t(w - 1);
+    if (x1 >= w) x1 = uint16_t(w - 1);
+    if (y0 >= h) y0 = uint16_t(h - 1);
+    if (y1 >= h) y1 = uint16_t(h - 1);
+    const int32_t adx = std::abs(int32_t(x1) - x0), ady = std::abs(int32_t(y1) - y0);
+    int32_t steps, e1, e2, err, sx1, sy1, sx2 = 1, sy2 = 1;
+    if (adx >= ady) steps = adx + 1, e1 = 2 * ady, e2 = 2 * (ady - adx), err = 2 * ady - adx, sx1 = 1, sy1 = 0;
+    else steps = ady + 1, e1 = 2 * adx, e2 = 2 * (adx - ady), err = 2 * adx - ady, sx1 = 0, sy1 = 1;
+    if (x0 > x1) sx1 = -sx1, sx2 = -sx2;
+    if (y0 > y1) sy1 = -sy1, sy2 = -sy2;
+    const uint8_t fmt = mem::obj3<uint8_t>(0xABC5D);
+    uint32_t x = x0, y = y0, ptr = map + 0x10 + x0 + uint32_t(w) * y0;
+    const uint32_t d1 = uint32_t(sy1 * int32_t(w) + sx1), d2 = uint32_t(sy2 * int32_t(w) + sx2);
+    uint8_t tol = 6;
+    for (int32_t k = 0; k < steps; ++k) {
+        uint8_t v;
+        if (fmt == 0) v = rd<uint8_t>(ptr);
+        else {
+            Regs m{};
+            m.eax = map, m.edx = mem::obj3_lin(0xA347C), m.ebx = x, m.ecx = y;
+            mask_row_value(m);
+            v = uint8_t(m.eax);
+        }
+        if (v == 0) {
+            if (--tol == 0xFF) return 0xFFFFFFFF;
+        } else {
+            tol = 0;
+        }
+        if (err < 0) err += e1, x += uint32_t(sx1), y += uint32_t(sy1), ptr += d1;
+        else err += e2, x += uint32_t(sx2), y += uint32_t(sy2), ptr += d2;
+    }
+    return uint32_t(int64_t(std::trunc(std::sqrt(double(adx * adx + ady * ady)))));
+}
+// 0x1BFD0: Laufpunkte außerhalb des Raums oder auf Größe 0 entfernen (nach dem Entfernen wird der
+// nachgerückte Punkt wie im Original übersprungen), Abstände aller Paare (0x1C380) eintragen,
+// kürzeste Wege nach Floyd-Warshall. Ohne Größenkarte oder Tabelle nichts. D[n][n] des letzten
+// Punkts bleibt wie im Original unberührt.
+void walk_build(Regs &) {
+    const uint32_t map = g(0xA6F5C), t = g(0xA682C);
+    if (map == 0 || t == 0) return;
+    const uint16_t w = mem::obj3<uint16_t>(0xABA26), h = mem::obj3<uint16_t>(0xABA24);
+    for (uint32_t i = 0; int32_t(rd<uint16_t>(t)) > int32_t(i); ++i) {
+        const uint32_t pt = t + 2 + 4 * i;
+        const uint16_t x = rd<uint16_t>(pt), y = rd<uint16_t>(pt + 2);
+        if (w > x && h > y && size_at(map, x, y) != 0) continue;
+        std::memmove(mem::ptr(pt), mem::ptr(pt + 4), 4 * (uint32_t(rd<uint16_t>(t)) - i - 1));
+        wr<uint16_t>(t, uint16_t(rd<uint16_t>(t) - 1));
+    }
+    auto D = [](uint32_t i, uint32_t j) { return mem::obj3_lin(kWalkD) + 0x54 * i + 4 * j; };
+    auto N = [](uint32_t i, uint32_t j) { return mem::obj3_lin(kWalkN) + 0x2A * i + 2 * j; };
+    const uint32_t n = rd<uint16_t>(t);
+    for (uint32_t i = 1; n > i; ++i)
+        for (uint32_t j = i; j <= n; ++j) {
+            wr<uint16_t>(N(i, j), 0), wr<uint16_t>(N(j, i), 0);
+            if (j == i) {
+                wr<uint32_t>(D(i, i), 0);
+                continue;
+            }
+            const uint32_t d = walk_line(rd<uint16_t>(t + 4 * i - 2), rd<uint16_t>(t + 4 * i), rd<uint16_t>(t + 4 * j - 2),
+                                         rd<uint16_t>(t + 4 * j));
+            wr<uint32_t>(D(i, j), d), wr<uint32_t>(D(j, i), d);
+        }
+    for (uint32_t k = 1; k <= n; ++k)
+        for (uint32_t i = 1; i <= n; ++i)
+            for (uint32_t j = 1; j <= n; ++j) {
+                const uint32_t ik = rd<uint32_t>(D(i, k)), kj = rd<uint32_t>(D(k, j));
+                if (ik == 0xFFFFFFFF || kj == 0xFFFFFFFF) continue;
+                if (ik + kj < rd<uint32_t>(D(i, j))) wr<uint32_t>(D(i, j), ik + kj), wr<uint16_t>(N(i, j), uint16_t(k));
+            }
+}
+// Fälle fürs Original: Kartenformat ≥ 2 (die Engine läse ein zufälliges Byte), über 20 Punkte
+static bool walk_ok(uint32_t t) {
+    if (g(0xA6F5C) == 0 || t == 0) return true;
+    return rd<uint16_t>(t) <= 20 && (rd<uint16_t>(t) == 0 || mem::obj3<uint8_t>(0xABC5D) <= 1);
+}
+bool walk_build_covers(uint32_t) { return walk_ok(g(0xA682C)); }
+static void walk_ranges(uint32_t t, std::vector<std::pair<uint32_t, uint32_t>> &out) {
+    out.push_back({mem::obj3_lin(kWalkD), 0x54 * 21}), out.push_back({mem::obj3_lin(kWalkN), 0x2A * 21});
+    if (t) out.push_back({t, 2 + 4u * rd<uint16_t>(t)});
+}
+void walk_build_ranges(const Regs &, std::vector<std::pair<uint32_t, uint32_t>> &out) { walk_ranges(g(0xA682C), out); }
+
+// 0x2A SET_WALKPOINTS j: Laufpunkt-Tabelle bei Basis + j, Wege berechnen. Über 20 Punkte (Fehler)
+// übernimmt das Original.
+void op_set_walkpoints(Regs &r) {
+    g(0xA682C) = take<uint32_t>() + g(kBase);
+    walk_build(r);
+}
+static uint32_t walkpoints_target() { return rd<uint32_t>(g(kPc)) + g(kBase); }
+
+// 0x22 SET_SIZE h: Größenkarte setzen wie SET_EBENE (Tabelle 0xA347C, [0xA6F5C], [0xABC5D]), nur
+// ohne [0xA6870] im PCX-Fall; dann Wege berechnen (0x1BFD0) und Spanne (0x1DE10). Leere Karte,
+// Fehler von 0x1DC70 und falsche Größe übernimmt das Original.
+void op_set_size(Regs &r) {
+    const uint32_t p = rd<uint32_t>(g(0xA6838) + 4u * take<uint16_t>());
+    Regs t{};
+    t.eax = p, t.edx = mem::obj3_lin(0xA347C);
+    pcx_rows(t);
+    if (t.eax == 0) mem::obj3<uint16_t>(0xABA26) = rd<uint16_t>(p + 4), mem::obj3<uint16_t>(0xABA24) = rd<uint16_t>(p + 6);
+    g(0xA6F5C) = p;
+    mem::obj3<uint8_t>(0xABC5D) = t.eax == 1 ? 1 : 0;
+    walk_build(r);
+    size_range(r);
+}
+static bool set_size_ok() {
+    const uint32_t p = rd<uint32_t>(g(0xA6838) + 4u * rd<uint16_t>(g(kPc)));
+    if (p == 0) return false;
+    const uint32_t res = pcx_probe(p, mem::obj3_lin(0xA347C));
+    uint32_t w, h;
+    if (res == 1) {
+        w = uint32_t(rd<uint16_t>(p + 8)) - rd<uint16_t>(p + 4) + 1, h = uint32_t(rd<uint16_t>(p + 0x0A)) - rd<uint16_t>(p + 6) + 1;
+    } else {
+        if (res != 0 || rd<uint16_t>(p) != 0) return false;
+        const uint16_t rw = mem::obj3<uint16_t>(0xABA26), rh = mem::obj3<uint16_t>(0xABA24);
+        w = rd<uint16_t>(p + 4), h = rd<uint16_t>(p + 6);
+        if (!((w == rw && h == rh) || (rw == 0 && rh == 0))) return false;
+    }
+    const uint32_t t = g(0xA682C);
+    if (t && (rd<uint16_t>(t) > 20)) return false;
+    uint8_t lo, hi;
+    size_scan(p, res == 1 ? 1 : 0, w, h, lo, hi);
+    return hi != 0;
 }
 
 // Hilfen von FREE und LOADRAW vor dem Freigeben eines Blocks p (Größe wie 0x28A60):
@@ -994,6 +1137,8 @@ bool script_covers(uint32_t id) {
         case 0x1BC20: return make_mask_ok();
         case 0x15DA0: return set_map_ok(kEbene);
         case 0x16180: return set_map_ok(kMausArea);
+        case 0x16400: return set_size_ok();
+        case 0x16E80: return rd<uint16_t>(walkpoints_target()) <= 20 && walk_ok(walkpoints_target());
         case 0x18B50: return sue_step_ok();
         case 0x15FF0: return mem::obj3<uint16_t>(0xABA28) < 4;
         case 0x158F0: { Remap m; return remap_plan(g(kPc), m); }
@@ -1026,6 +1171,12 @@ void script_ranges(uint32_t id, std::vector<std::pair<uint32_t, uint32_t>> &out)
         case 0x1BC20: make_mask_ranges(pc, out); break;
         case 0x15DA0: set_map_ranges(kEbene, out); break;
         case 0x16180: set_map_ranges(kMausArea, out); break;
+        case 0x16400:
+            out.push_back({mem::obj3_lin(0xABA24), 4}), out.push_back({mem::obj3_lin(0xA347C), 4 * 0x400});
+            out.push_back({mem::obj3_lin(0xA6F5C), 4}), out.push_back({mem::obj3_lin(0xABC5B), 7});
+            walk_ranges(g(0xA682C), out);
+            break;
+        case 0x16E80: out.push_back({mem::obj3_lin(0xA682C), 4}), walk_ranges(walkpoints_target(), out); break;
         case 0x17EF0: case 0x17FC0: case 0x183E0: case 0x18090: case 0x18180: case 0x184B0: case 0x18680:
             out.push_back({sample_slot(rd<uint16_t>(pc)), kSlotSize});
             break;

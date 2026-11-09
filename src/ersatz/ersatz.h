@@ -145,6 +145,11 @@ void pcx_rows_ranges(const Regs &r, std::vector<std::pair<uint32_t, uint32_t>> &
 void op_set_ebene(Regs &r);
 void op_set_maus_area(Regs &r);
 void size_range(Regs &r);
+void walk_build(Regs &r);
+bool walk_build_covers(uint32_t id);
+void walk_build_ranges(const Regs &r, std::vector<std::pair<uint32_t, uint32_t>> &out);
+void op_set_walkpoints(Regs &r);
+void op_set_size(Regs &r);
 using GlueFn = uint32_t (*)(uint32_t, uint32_t, uint32_t, uint32_t);
 // Für glue.cpp: Aufruf ausführen, im Prüfmodus (Lauf des Originals) dabei aufzeichnen
 uint32_t glue_call(uint32_t id, GlueFn impl, uint32_t a, uint32_t d, uint32_t b, uint32_t c);

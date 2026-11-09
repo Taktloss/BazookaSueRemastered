@@ -168,3 +168,6 @@ loc_1DC70,1,call bs_hook_1DC70|cmp byte [bs_hook_skip], 0|je loc_1DC70_orig|RET|
 loc_15DA0,1,call bs_hook_15DA0|cmp byte [bs_hook_skip], 0|je loc_15DA0_orig|RET|loc_15DA0_orig:|PUSH32 ebx ; Port: Ersatz SET_EBENE
 loc_16180,1,call bs_hook_16180|cmp byte [bs_hook_skip], 0|je loc_16180_orig|RET|loc_16180_orig:|PUSH32 ebx ; Port: Ersatz SET_MAUS_AREA
 loc_1DE10,1,call bs_hook_1DE10|cmp byte [bs_hook_skip], 0|je loc_1DE10_orig|RET|loc_1DE10_orig:|PUSH32 ebx ; Port: Ersatz Größenspanne
+loc_1BFD0,1,call bs_hook_1BFD0|cmp byte [bs_hook_skip], 0|je loc_1BFD0_orig|RET|loc_1BFD0_orig:|PUSH32 ebx ; Port: Ersatz Laufwege
+loc_16400,1,call bs_hook_16400|cmp byte [bs_hook_skip], 0|je loc_16400_orig|RET|loc_16400_orig:|PUSH32 ebx ; Port: Ersatz SET_SIZE
+loc_16E80,1,call bs_hook_16E80|cmp byte [bs_hook_skip], 0|je loc_16E80_orig|RET|loc_16E80_orig:|PUSH32 ebx ; Port: Ersatz SET_WALKPOINTS
