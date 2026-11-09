@@ -125,6 +125,8 @@ global bs_hook_18B50
 global bs_hook_1BC20
 global bs_hook_15180
 global bs_hook_15130
+global bs_hook_1DC70
+global bs_hook_15DA0
 global bs_hook_17EF0
 global bs_hook_17FC0
 global bs_hook_183E0
@@ -394,6 +396,8 @@ HOOK bs_hook_18B50, 0x18B50
 HOOK bs_hook_1BC20, 0x1BC20
 HOOK bs_hook_15180, 0x15180
 HOOK bs_hook_15130, 0x15130
+HOOK bs_hook_1DC70, 0x1DC70
+HOOK bs_hook_15DA0, 0x15DA0
 HOOK bs_hook_17EF0, 0x17EF0
 HOOK bs_hook_17FC0, 0x17FC0
 HOOK bs_hook_183E0, 0x183E0

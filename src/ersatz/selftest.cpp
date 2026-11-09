@@ -23,6 +23,7 @@ void run_sue_step_selftest();
 void run_make_mask_selftest();
 void run_free_helpers_selftest();
 void run_sound_selftest();
+void run_pcx_selftest();
 namespace {
 
 constexpr uint32_t kTarget = 0x868BC, kDirtyList = 0x868C0;
@@ -313,6 +314,7 @@ void run_selftest() {
     run_make_mask_selftest();
     run_free_helpers_selftest();
     run_sound_selftest();
+    run_pcx_selftest();
 }
 
 // Textausgabe mit den beiden Schriften der Engine (0x867E0 Systemschrift, 0xA102C) [B: Aufrufer
@@ -1118,6 +1120,84 @@ void run_sound_selftest() {
     set_trace_only(false);
     for (const Save &v : saved) std::memcpy(&mem::obj3<uint8_t>(v.addr), v.data.data(), v.size);
     log::info("Selbsttest Sound-Befehle: %d Fälle, %d Abweichungen", cases, bad);
+}
+
+// 0x1DC70 (PCX-Zeilen) und SET_EBENE: erfundene PCX-Dateien (Kopffelder gültig/ungültig, Läufe an
+// Zeilengrenzen oder quer darüber, Summe immer genau Breite · Höhe, auch über 0x3FF Zeilen),
+// Rohdaten und andere Typen; Raumgröße 0, passend oder falsch.
+void run_pcx_selftest() {
+    std::mt19937 rng(1996);
+    auto rnd = [&](int lo, int hi) { return std::uniform_int_distribution<int>(lo, hi)(rng); };
+    auto w16 = [](uint32_t a, int v) { const uint16_t x = uint16_t(v); std::memcpy(mem::ptr(a), &x, 2); };
+    auto w8 = [](uint32_t a, int v) { *static_cast<uint8_t *>(mem::ptr(a)) = uint8_t(v); };
+    struct Save { uint32_t addr, size; std::vector<uint8_t> data; };
+    std::vector<Save> saved = {{0xA6830, 0x3C, {}}, {0xABA24, 4, {}}, {0xA117C, 0x1000, {}}, {0xA686C, 8, {}}, {0xABC60, 1, {}}};
+    for (Save &v : saved) v.data.assign(&mem::obj3<uint8_t>(v.addr), &mem::obj3<uint8_t>(v.addr) + v.size);
+    constexpr uint32_t kBlk = 0x4000;
+    const uint32_t pcx = mem::alloc_block(kBlk), rows = mem::alloc_block(0x1000), handles = mem::alloc_block(8), code = mem::alloc_block(8);
+    int cases = 0, bad = 0, skipped = 0;
+    for (int n = 0; n < 4000; ++n) {
+        for (uint32_t i = 0; i < kBlk; ++i) w8(pcx + i, int(rng()));
+        for (uint32_t i = 0; i < 0x1000; ++i) w8(rows + i, int(rng()));
+        const int kind = rnd(0, 9);
+        int bw = 0, bh = 0;
+        if (kind < 7) {  // PCX
+            w8(pcx, rnd(0, 19) ? 0x0A : 0x0B), w8(pcx + 1, rnd(0, 9) ? 5 : rnd(0, 4));
+            w8(pcx + 2, rnd(0, 14) ? 1 : 0), w8(pcx + 3, rnd(0, 14) ? 8 : 4), w8(pcx + 0x41, rnd(0, 14) ? 1 : 3);
+            const bool tall = rnd(0, 14) == 0;
+            const int line = tall ? 1 : rnd(1, 40), h = tall ? rnd(0x3F0, 0x420) : rnd(1, 30);
+            const int x0 = rnd(0, 20), y0 = rnd(0, 20);
+            bw = line, bh = h;
+            w16(pcx + 4, x0), w16(pcx + 6, y0), w16(pcx + 8, x0 + line - 1), w16(pcx + 0x0A, y0 + h - 1);
+            w16(pcx + 0x42, line);
+            const bool aligned = rnd(0, 2) != 0;
+            uint32_t q = pcx + 0x80;
+            int total = line * h, col = line;
+            while (total > 0) {
+                int k = aligned ? rnd(1, std::min(63, col)) : rnd(1, 63);
+                k = std::min(k, total);
+                if (k == 1 && rnd(0, 1)) w8(q++, rnd(0, 0xBF));
+                else w8(q++, 0xC0 | k), w8(q++, int(rng()));
+                total -= k, col -= k;
+                if (col <= 0) col += line;
+            }
+        } else if (kind < 9) {  // Rohdaten
+            w16(pcx, 0), bw = rnd(1, 300), bh = rnd(1, 200);
+            w16(pcx + 4, bw), w16(pcx + 6, bh);
+        } else {
+            w16(pcx, 0x5753);
+        }
+        // Raumgröße: 0/0, fremd, passend, und Grenzfälle: nur eine Seite 0, nur eine Seite passend
+        uint16_t rw = uint16_t(bw), rh = uint16_t(bh);
+        switch (rnd(0, 7)) {
+            case 0: rw = 0, rh = 0; break;
+            case 1: rw = uint16_t(rnd(1, 300)), rh = uint16_t(rnd(1, 200)); break;
+            case 2: rw = 0; break;
+            case 3: rh = 0; break;
+            case 4: rh = uint16_t(bh + rnd(1, 5)); break;
+            case 5: rw = uint16_t(bw + rnd(1, 5)); break;
+            default: break;
+        }
+        mem::obj3<uint16_t>(0xABA26) = rw, mem::obj3<uint16_t>(0xABA24) = rh;
+        if (n % 2 == 0) {
+            ++cases;
+            if (!check_call(0x1DC70, Regs{pcx, 2, 3, rows, 5, 6, 7}, {})) ++bad;
+            continue;
+        }
+        const uint32_t hp[2] = {rnd(0, 19) ? pcx : 0, pcx};
+        std::memcpy(mem::ptr(handles), hp, 8);
+        w16(code, rnd(0, 1));
+        mem::obj3<uint32_t>(0xA6838) = handles, mem::obj3<uint32_t>(0xA6848) = code;
+        if (!script_covers(0x15DA0)) {
+            ++skipped;
+            continue;
+        }
+        ++cases;
+        if (!check_call(0x15DA0, Regs{1, 2, 3, 4, 5, 6, 7}, {})) ++bad;
+    }
+    mem::free_block(code), mem::free_block(handles), mem::free_block(rows), mem::free_block(pcx);
+    for (const Save &v : saved) std::memcpy(&mem::obj3<uint8_t>(v.addr), v.data.data(), v.size);
+    log::info("Selbsttest PCX/SET_EBENE: %d Fälle, %d Abweichungen (%d dem Original überlassen)", cases, bad, skipped);
 }
 
 // IF_AREA/IF_OBJECT (0x13760/0x137D0) mit dem echten Treffertest: Punkt zufällig im geladenen Raum.

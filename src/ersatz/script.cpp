@@ -451,6 +451,79 @@ static uint32_t engine_block_size(uint32_t p) {  // 0x28A60
     return rd<uint32_t>(p - 8);
 }
 
+// 0x1DC70: Raumkarte als PCX erkennen (0x0A, Version ≥ 5, 8 Bit, 1 Ebene) und Zeilenzeiger auf die
+// RLE-Daten (ab +0x80) in die Tabelle EDX schreiben. Größe aus dem Fenster (+4..+0xA) muss zur
+// Raumgröße [0xABA26/24] passen oder diese 0 sein; dann wird sie übernommen. Rückgabe EAX:
+// 0 kein PCX, 1 gut, −1 mehr als 0x3FF Zeilen, −2 Größe passt nicht, −3 nicht RLE. EDX danach:
+// Zeilenzahl (bzw. 0, 1, 0x3FF wie im Original). Mit write = false nur rechnen (für covers).
+static void pcx_rows_impl(Regs &r, bool write) {
+    const uint32_t p = r.eax, rows = r.edx;
+    r.edx = 0;
+    if (rd<uint8_t>(p) != 0x0A || rd<uint8_t>(p + 1) < 5 || rd<uint8_t>(p + 3) != 8 || rd<uint8_t>(p + 0x41) != 1)
+        return void(r.eax = 0);
+    const uint32_t w = uint32_t(rd<uint16_t>(p + 8)) - rd<uint16_t>(p + 4) + 1;
+    const uint32_t h = uint32_t(rd<uint16_t>(p + 0x0A)) - rd<uint16_t>(p + 6) + 1;
+    const uint16_t rw = mem::obj3<uint16_t>(0xABA26), rh = mem::obj3<uint16_t>(0xABA24);
+    if ((rw != w || rh != h) && (rw != 0 || rh != 0)) return void(r.eax = 0xFFFFFFFE);
+    if (write) mem::obj3<uint16_t>(0xABA26) = uint16_t(w), mem::obj3<uint16_t>(0xABA24) = uint16_t(h);
+    const uint32_t line = rd<uint16_t>(p + 0x42);
+    uint32_t left = line * h, src = p + 0x80, n = 0;
+    if (write) wr<uint32_t>(rows, src);
+    n = 1;
+    if (rd<uint8_t>(p + 2) != 1) return void((r.eax = 0xFFFFFFFD, r.edx = n));
+    uint32_t col = line;
+    while (left != 0) {
+        const uint8_t c = rd<uint8_t>(src++);
+        if ((c & 0xC0) == 0xC0) {
+            ++src;
+            left -= c & 0x3Fu, col -= c & 0x3Fu;
+        } else {
+            --left, --col;
+        }
+        if (col != 0) continue;
+        if (n == 0x3FF) return void((r.eax = 0xFFFFFFFF, r.edx = n));
+        if (write) wr<uint32_t>(rows + 4 * n, src);
+        ++n, col = line;
+    }
+    r.eax = 1, r.edx = n;
+}
+void pcx_rows(Regs &r) { pcx_rows_impl(r, true); }
+void pcx_rows_ranges(const Regs &r, std::vector<std::pair<uint32_t, uint32_t>> &out) {
+    out.push_back({mem::obj3_lin(0xABA24), 4});
+    out.push_back({r.edx, 4 * 0x400});
+}
+static uint32_t pcx_probe(uint32_t p, uint32_t rows) {
+    Regs t{};
+    t.eax = p, t.edx = rows;
+    pcx_rows_impl(t, false);
+    return t.eax;
+}
+
+// 0x1D SET_EBENE h: Ebenen-Datei setzen. PCX (Ergebnis 1) → Format 1; sonst Rohdaten (u16 0, Breite
+// +4, Höhe +6, die zur Raumgröße passen oder sie festlegen) → Format 0. [0xA686C] = Daten,
+// [0xA6870] = 1. Fehler (PCX −1/−2/−3, kein Rohformat, falsche Größe, leeres Handle) übernimmt das
+// Original.
+void op_set_ebene(Regs &) {
+    const uint32_t p = rd<uint32_t>(g(0xA6838) + 4u * take<uint16_t>());
+    Regs t{};
+    t.eax = p, t.edx = mem::obj3_lin(0xA117C);
+    pcx_rows(t);
+    if (t.eax == 0) {
+        mem::obj3<uint16_t>(0xABA26) = rd<uint16_t>(p + 4), mem::obj3<uint16_t>(0xABA24) = rd<uint16_t>(p + 6);
+    }
+    g(0xA686C) = p, g(0xA6870) = 1;
+    mem::obj3<uint8_t>(0xABC60) = t.eax == 1 ? 1 : 0;
+}
+static bool set_ebene_ok() {
+    const uint32_t p = rd<uint32_t>(g(0xA6838) + 4u * rd<uint16_t>(g(kPc)));
+    if (p == 0) return false;
+    const uint32_t res = pcx_probe(p, mem::obj3_lin(0xA117C));
+    if (res == 1) return true;
+    if (res != 0 || rd<uint16_t>(p) != 0) return false;
+    const uint16_t rw = mem::obj3<uint16_t>(0xABA26), rh = mem::obj3<uint16_t>(0xABA24);
+    return (rd<uint16_t>(p + 4) == rw && rd<uint16_t>(p + 6) == rh) || (rw == 0 && rh == 0);
+}
+
 // Hilfen von FREE und LOADRAW vor dem Freigeben eines Blocks p (Größe wie 0x28A60):
 // 0x15180: jedes der 256 Sprites, dessen Bild +0x38 in [p, p + Größe) liegt, aus der Liste nehmen,
 // Bereich ausgeben (0x23980) und leeren (+0x38, +0x42, +0x0D Bit 6). EAX danach wie im Original:
@@ -873,6 +946,7 @@ bool script_covers(uint32_t id) {
         case 0x16C10: return int32_t(g(0xA6F58)) < 20;
         case 0x138A0: return copy_pal_ok();
         case 0x1BC20: return make_mask_ok();
+        case 0x15DA0: return set_ebene_ok();
         case 0x18B50: return sue_step_ok();
         case 0x15FF0: return mem::obj3<uint16_t>(0xABA28) < 4;
         case 0x158F0: { Remap m; return remap_plan(g(kPc), m); }
@@ -903,6 +977,9 @@ void script_ranges(uint32_t id, std::vector<std::pair<uint32_t, uint32_t>> &out)
             break;
         }
         case 0x1BC20: make_mask_ranges(pc, out); break;
+        case 0x15DA0: out.push_back({mem::obj3_lin(0xABA24), 4}), out.push_back({mem::obj3_lin(0xA117C), 4 * 0x400});
+            out.push_back({mem::obj3_lin(0xA686C), 8}), out.push_back({mem::obj3_lin(0xABC60), 1});
+            break;
         case 0x17EF0: case 0x17FC0: case 0x183E0: case 0x18090: case 0x18180: case 0x184B0: case 0x18680:
             out.push_back({sample_slot(rd<uint16_t>(pc)), kSlotSize});
             break;

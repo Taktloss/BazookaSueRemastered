@@ -164,3 +164,5 @@ loc_18090,1,call bs_hook_18090|cmp byte [bs_hook_skip], 0|je loc_18090_orig|RET|
 loc_18180,1,call bs_hook_18180|cmp byte [bs_hook_skip], 0|je loc_18180_orig|RET|loc_18180_orig:|PUSH32 ebx ; Port: Ersatz/Aufzeichnung 0x18180
 loc_184B0,1,call bs_hook_184B0|cmp byte [bs_hook_skip], 0|je loc_184B0_orig|RET|loc_184B0_orig:|PUSH32 edx ; Port: Ersatz/Aufzeichnung 0x184B0
 loc_18680,1,call bs_hook_18680|cmp byte [bs_hook_skip], 0|je loc_18680_orig|RET|loc_18680_orig:|PUSH32 edx ; Port: Ersatz/Aufzeichnung 0x18680
+loc_1DC70,1,call bs_hook_1DC70|cmp byte [bs_hook_skip], 0|je loc_1DC70_orig|RET|loc_1DC70_orig:|PUSH32 ebx ; Port: Ersatz PCX-Zeilen
+loc_15DA0,1,call bs_hook_15DA0|cmp byte [bs_hook_skip], 0|je loc_15DA0_orig|RET|loc_15DA0_orig:|PUSH32 ebx ; Port: Ersatz SET_EBENE
