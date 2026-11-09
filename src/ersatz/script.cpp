@@ -499,29 +499,75 @@ static uint32_t pcx_probe(uint32_t p, uint32_t rows) {
     return t.eax;
 }
 
-// 0x1D SET_EBENE h: Ebenen-Datei setzen. PCX (Ergebnis 1) → Format 1; sonst Rohdaten (u16 0, Breite
-// +4, Höhe +6, die zur Raumgröße passen oder sie festlegen) → Format 0. [0xA686C] = Daten,
-// [0xA6870] = 1. Fehler (PCX −1/−2/−3, kein Rohformat, falsche Größe, leeres Handle) übernimmt das
-// Original.
-void op_set_ebene(Regs &) {
+// Raumkarte aus Handle h setzen (SET_EBENE, SET_MAUS_AREA): PCX (0x1DC70 ergibt 1, Zeilen in die
+// Tabelle rows) → Format 1; sonst Rohdaten (u16 0, Breite +4, Höhe +6, die zur Raumgröße passen
+// oder sie festlegen) → Format 0. [data] = Daten, [0xA6870] = 1, [fmt] = Format. Fehler (PCX
+// −1/−2/−3, kein Rohformat, falsche Größe, leeres Handle) übernimmt das Original.
+struct MapVars {
+    uint32_t rows, data, fmt;
+};
+constexpr MapVars kEbene{0xA117C, 0xA686C, 0xABC60}, kMausArea{0xA237C, 0xA6F60, 0xABC5C};
+static void set_map(const MapVars &v) {
     const uint32_t p = rd<uint32_t>(g(0xA6838) + 4u * take<uint16_t>());
     Regs t{};
-    t.eax = p, t.edx = mem::obj3_lin(0xA117C);
+    t.eax = p, t.edx = mem::obj3_lin(v.rows);
     pcx_rows(t);
-    if (t.eax == 0) {
-        mem::obj3<uint16_t>(0xABA26) = rd<uint16_t>(p + 4), mem::obj3<uint16_t>(0xABA24) = rd<uint16_t>(p + 6);
-    }
-    g(0xA686C) = p, g(0xA6870) = 1;
-    mem::obj3<uint8_t>(0xABC60) = t.eax == 1 ? 1 : 0;
+    if (t.eax == 0) mem::obj3<uint16_t>(0xABA26) = rd<uint16_t>(p + 4), mem::obj3<uint16_t>(0xABA24) = rd<uint16_t>(p + 6);
+    g(v.data) = p, g(0xA6870) = 1;
+    mem::obj3<uint8_t>(v.fmt) = t.eax == 1 ? 1 : 0;
 }
-static bool set_ebene_ok() {
+static bool set_map_ok(const MapVars &v) {
     const uint32_t p = rd<uint32_t>(g(0xA6838) + 4u * rd<uint16_t>(g(kPc)));
     if (p == 0) return false;
-    const uint32_t res = pcx_probe(p, mem::obj3_lin(0xA117C));
+    const uint32_t res = pcx_probe(p, mem::obj3_lin(v.rows));
     if (res == 1) return true;
     if (res != 0 || rd<uint16_t>(p) != 0) return false;
     const uint16_t rw = mem::obj3<uint16_t>(0xABA26), rh = mem::obj3<uint16_t>(0xABA24);
     return (rd<uint16_t>(p + 4) == rw && rd<uint16_t>(p + 6) == rh) || (rw == 0 && rh == 0);
+}
+static void set_map_ranges(const MapVars &v, std::vector<std::pair<uint32_t, uint32_t>> &out) {
+    out.push_back({mem::obj3_lin(0xABA24), 4}), out.push_back({mem::obj3_lin(v.rows), 4 * 0x400});
+    out.push_back({mem::obj3_lin(v.data), 4}), out.push_back({mem::obj3_lin(0xA6870), 4});
+    out.push_back({mem::obj3_lin(v.fmt), 1});
+}
+// 0x1D SET_EBENE h, 0x20 SET_MAUS_AREA h
+void op_set_ebene(Regs &) { set_map(kEbene); }
+void op_set_maus_area(Regs &) { set_map(kMausArea); }
+
+// 0x1DE10: Größenkarte [0xA6F5C] (Format [0xABC5D]: 0 roh Raumbreite × Raumhöhe ab +0x10, 1 PCX-RLE)
+// durchsuchen: [0xABC61] = kleinster Wert ≠ 0, [0xABC5B] = größter − kleinster + 1. Kein Wert ≠ 0:
+// EAX 0 ([0xABC61] = 0xFF, [0xABC5B] = 0), sonst 1. Format ≥ 2: wie leer.
+void size_range(Regs &r) {
+    uint8_t &lo = mem::obj3<uint8_t>(0xABC61), &hi = mem::obj3<uint8_t>(0xABC5B);
+    lo = 0xFF, hi = 0;
+    auto see = [&](uint8_t v) {
+        if (!v) return;
+        if (v < lo) lo = v;
+        if (v > hi) hi = v;
+    };
+    const uint32_t d = g(0xA6F5C);
+    const uint8_t fmt = mem::obj3<uint8_t>(0xABC5D);
+    if (fmt == 0) {
+        const uint32_t n = uint32_t(mem::obj3<uint16_t>(0xABA26)) * mem::obj3<uint16_t>(0xABA24);
+        const auto *q = static_cast<const uint8_t *>(mem::ptr(d + 0x10));
+        for (uint32_t i = 0; i < n; ++i) see(q[i]);
+    } else if (fmt == 1) {
+        uint32_t left = (uint32_t(rd<uint16_t>(d + 0x0A)) - rd<uint16_t>(d + 6) + 1) * rd<uint16_t>(d + 0x42);
+        uint32_t q = d + 0x80;
+        while (left != 0) {
+            const uint8_t c = rd<uint8_t>(q++);
+            if ((c & 0xC0) == 0xC0) {
+                see(rd<uint8_t>(q++));
+                left -= c & 0x3Fu;
+            } else {
+                --left;
+                see(c);
+            }
+        }
+    }
+    if (hi == 0) return void(r.eax = 0);
+    hi = uint8_t(hi - lo + 1);
+    r.eax = 1;
 }
 
 // Hilfen von FREE und LOADRAW vor dem Freigeben eines Blocks p (Größe wie 0x28A60):
@@ -946,7 +992,8 @@ bool script_covers(uint32_t id) {
         case 0x16C10: return int32_t(g(0xA6F58)) < 20;
         case 0x138A0: return copy_pal_ok();
         case 0x1BC20: return make_mask_ok();
-        case 0x15DA0: return set_ebene_ok();
+        case 0x15DA0: return set_map_ok(kEbene);
+        case 0x16180: return set_map_ok(kMausArea);
         case 0x18B50: return sue_step_ok();
         case 0x15FF0: return mem::obj3<uint16_t>(0xABA28) < 4;
         case 0x158F0: { Remap m; return remap_plan(g(kPc), m); }
@@ -977,9 +1024,8 @@ void script_ranges(uint32_t id, std::vector<std::pair<uint32_t, uint32_t>> &out)
             break;
         }
         case 0x1BC20: make_mask_ranges(pc, out); break;
-        case 0x15DA0: out.push_back({mem::obj3_lin(0xABA24), 4}), out.push_back({mem::obj3_lin(0xA117C), 4 * 0x400});
-            out.push_back({mem::obj3_lin(0xA686C), 8}), out.push_back({mem::obj3_lin(0xABC60), 1});
-            break;
+        case 0x15DA0: set_map_ranges(kEbene, out); break;
+        case 0x16180: set_map_ranges(kMausArea, out); break;
         case 0x17EF0: case 0x17FC0: case 0x183E0: case 0x18090: case 0x18180: case 0x184B0: case 0x18680:
             out.push_back({sample_slot(rd<uint16_t>(pc)), kSlotSize});
             break;

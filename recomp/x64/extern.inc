@@ -94,3 +94,5 @@ extern bs_hook_184B0
 extern bs_hook_18680
 extern bs_hook_1DC70
 extern bs_hook_15DA0
+extern bs_hook_16180
+extern bs_hook_1DE10

@@ -1131,7 +1131,8 @@ void run_pcx_selftest() {
     auto w16 = [](uint32_t a, int v) { const uint16_t x = uint16_t(v); std::memcpy(mem::ptr(a), &x, 2); };
     auto w8 = [](uint32_t a, int v) { *static_cast<uint8_t *>(mem::ptr(a)) = uint8_t(v); };
     struct Save { uint32_t addr, size; std::vector<uint8_t> data; };
-    std::vector<Save> saved = {{0xA6830, 0x3C, {}}, {0xABA24, 4, {}}, {0xA117C, 0x1000, {}}, {0xA686C, 8, {}}, {0xABC60, 1, {}}};
+    std::vector<Save> saved = {{0xA6830, 0x3C, {}}, {0xABA24, 4, {}}, {0xA117C, 0x1000, {}}, {0xA686C, 8, {}}, {0xABC5B, 7, {}},
+                               {0xA237C, 0x1000, {}}, {0xA6F5C, 8, {}}};
     for (Save &v : saved) v.data.assign(&mem::obj3<uint8_t>(v.addr), &mem::obj3<uint8_t>(v.addr) + v.size);
     constexpr uint32_t kBlk = 0x4000;
     const uint32_t pcx = mem::alloc_block(kBlk), rows = mem::alloc_block(0x1000), handles = mem::alloc_block(8), code = mem::alloc_block(8);
@@ -1162,7 +1163,8 @@ void run_pcx_selftest() {
                 if (col <= 0) col += line;
             }
         } else if (kind < 9) {  // Rohdaten
-            w16(pcx, 0), bw = rnd(1, 300), bh = rnd(1, 200);
+            w16(pcx, 0), bw = rnd(1, 100), bh = rnd(1, 100);
+            if (rnd(0, 9) == 0) std::memset(mem::ptr(pcx + 0x10), 0, uint32_t(bw * bh));  // leere Karte
             w16(pcx + 4, bw), w16(pcx + 6, bh);
         } else {
             w16(pcx, 0x5753);
@@ -1179,25 +1181,35 @@ void run_pcx_selftest() {
             default: break;
         }
         mem::obj3<uint16_t>(0xABA26) = rw, mem::obj3<uint16_t>(0xABA24) = rh;
-        if (n % 2 == 0) {
+        if (n % 3 == 0) {
             ++cases;
             if (!check_call(0x1DC70, Regs{pcx, 2, 3, rows, 5, 6, 7}, {})) ++bad;
             continue;
         }
+        if (n % 3 == 2) {  // 0x1DE10 auf dieser Karte, roh mit Raumgröße = Bildgröße
+            if (kind == 9) continue;
+            mem::obj3<uint32_t>(0xA6F5C) = pcx;
+            mem::obj3<uint8_t>(0xABC5D) = uint8_t(rnd(0, 19) == 0 ? 2 : kind < 7 ? 1 : 0);
+            mem::obj3<uint16_t>(0xABA26) = uint16_t(bw), mem::obj3<uint16_t>(0xABA24) = uint16_t(bh);
+            ++cases;
+            if (!check_call(0x1DE10, Regs{1, 2, 3, 4, 5, 6, 7}, {})) ++bad;
+            continue;
+        }
+        const uint32_t cmd = rnd(0, 1) ? 0x15DA0 : 0x16180;
         const uint32_t hp[2] = {rnd(0, 19) ? pcx : 0, pcx};
         std::memcpy(mem::ptr(handles), hp, 8);
         w16(code, rnd(0, 1));
         mem::obj3<uint32_t>(0xA6838) = handles, mem::obj3<uint32_t>(0xA6848) = code;
-        if (!script_covers(0x15DA0)) {
+        if (!script_covers(cmd)) {
             ++skipped;
             continue;
         }
         ++cases;
-        if (!check_call(0x15DA0, Regs{1, 2, 3, 4, 5, 6, 7}, {})) ++bad;
+        if (!check_call(cmd, Regs{1, 2, 3, 4, 5, 6, 7}, {})) ++bad;
     }
     mem::free_block(code), mem::free_block(handles), mem::free_block(rows), mem::free_block(pcx);
     for (const Save &v : saved) std::memcpy(&mem::obj3<uint8_t>(v.addr), v.data.data(), v.size);
-    log::info("Selbsttest PCX/SET_EBENE: %d Fälle, %d Abweichungen (%d dem Original überlassen)", cases, bad, skipped);
+    log::info("Selbsttest Raumkarten: %d Fälle, %d Abweichungen (%d dem Original überlassen)", cases, bad, skipped);
 }
 
 // IF_AREA/IF_OBJECT (0x13760/0x137D0) mit dem echten Treffertest: Punkt zufällig im geladenen Raum.

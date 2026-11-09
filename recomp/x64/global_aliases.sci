@@ -81,3 +81,5 @@ loc_184B0,bs_orig_184B0
 loc_18680,bs_orig_18680
 loc_1DC70,bs_orig_1DC70
 loc_15DA0,bs_orig_15DA0
+loc_16180,bs_orig_16180
+loc_1DE10,bs_orig_1DE10
