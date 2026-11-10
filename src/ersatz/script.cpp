@@ -7,6 +7,7 @@
 // übernimmt das Original (`script_covers`).
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 #include <cstring>
 
 #include "ersatz/ersatz.h"
@@ -713,6 +714,49 @@ static bool set_size_ok() {
     return hi != 0;
 }
 
+// 0x1F COPY_VIRTUAL h: Hintergrundbild setzen. Rohdaten (u16 0, Breite +4, Höhe +6) werden zum
+// Bild mit Kopf ab +0xA umgeschrieben (+0 = 0xA, +2/+4 = alte +8/+0xA, +0xA/+0xC = Breite/Höhe, +0xE
+// = 0); Typ 0xA/0xB hat ihn schon. Größe muss zum Raum passen oder ihn festlegen. Scroll-Lage
+// [0xABA30], [0xABA32], [0xABC57], [0xABC5F] auf 0, dann Ansicht einrichten (0x24310, bleibt
+// Original). Fehler (anderer Typ, falsche Größe) übernimmt das Original.
+extern "C" uint8_t bs_orig_24310[];
+static bool copy_virtual_fits(uint32_t p) {
+    if (p == 0) return false;
+    const uint16_t t = rd<uint16_t>(p);
+    uint16_t w, h;
+    if (t == 0) w = rd<uint16_t>(p + 4), h = rd<uint16_t>(p + 6);
+    else if (t == 0xA || t == 0xB) w = rd<uint16_t>(p + 0xA), h = rd<uint16_t>(p + 0xC);
+    else return false;
+    const uint16_t rw = mem::obj3<uint16_t>(0xABA26), rh = mem::obj3<uint16_t>(0xABA24);
+    return (w == rw && h == rh) || (rw == 0 && rh == 0);
+}
+static uint32_t copy_virtual_pic() { return rd<uint32_t>(g(0xA6838) + 4u * rd<uint16_t>(g(kPc))); }
+void op_copy_virtual(Regs &r) {
+    const uint32_t p = rd<uint32_t>(g(0xA6838) + 4u * take<uint16_t>());
+    if (rd<uint16_t>(p) == 0) {
+        const uint16_t w = rd<uint16_t>(p + 4), h = rd<uint16_t>(p + 6), a = rd<uint16_t>(p + 8), b = rd<uint16_t>(p + 0xA);
+        wr<uint16_t>(p, 0xA), wr<uint16_t>(p + 2, a), wr<uint16_t>(p + 4, b), wr<uint16_t>(p + 0xE, 0);
+        wr<uint16_t>(p + 0xA, w), wr<uint16_t>(p + 0xC, h);
+    }
+    mem::obj3<uint16_t>(0xABA26) = rd<uint16_t>(p + 0xA), mem::obj3<uint16_t>(0xABA24) = rd<uint16_t>(p + 0xC);
+    mem::obj3<uint16_t>(0xABA30) = 0, mem::obj3<uint16_t>(0xABA32) = 0;
+    mem::obj3<uint8_t>(0xABC57) = 0, mem::obj3<uint8_t>(0xABC5F) = 0;
+    Regs v{};
+    v.eax = p + 0xA;
+    call_guest(uint32_t(reinterpret_cast<uintptr_t>(bs_orig_24310)), v);
+    r.eax = v.eax;  // EAX bleibt aus 0x24310 stehen
+}
+static void copy_virtual_ranges(std::vector<std::pair<uint32_t, uint32_t>> &out) {
+    const uint32_t p = copy_virtual_pic();
+    out.push_back({p, 0x10}), out.push_back({mem::obj3_lin(0xABA24), 0x10});
+    out.push_back({mem::obj3_lin(0xABC57), 1}), out.push_back({mem::obj3_lin(0xABC5F), 1});
+    // Zustand der Ansicht (0x24310 und was es aufruft)
+    out.push_back({mem::obj3_lin(0x868BC), 8}), out.push_back({mem::obj3_lin(0x86918), 4});
+    out.push_back({mem::obj3_lin(0x86948), 0x10}), out.push_back({mem::obj3_lin(0xABC6C), 0xC});
+    out.push_back({mem::obj3_lin(0xABC7C), 0x6C});  // ohne 0xABC78: VESA-Bank, setzt die Ausgabe 0x26660
+    out.push_back({mem::obj3_lin(0xABEF6), 0xD});
+}
+
 // Hilfen von FREE und LOADRAW vor dem Freigeben eines Blocks p (Größe wie 0x28A60):
 // 0x15180: jedes der 256 Sprites, dessen Bild +0x38 in [p, p + Größe) liegt, aus der Liste nehmen,
 // Bereich ausgeben (0x23980) und leeren (+0x38, +0x42, +0x0D Bit 6). EAX danach wie im Original:
@@ -1138,6 +1182,7 @@ bool script_covers(uint32_t id) {
         case 0x15DA0: return set_map_ok(kEbene);
         case 0x16180: return set_map_ok(kMausArea);
         case 0x16400: return set_size_ok();
+        case 0x139A0: return copy_virtual_fits(copy_virtual_pic());
         case 0x16E80: return rd<uint16_t>(walkpoints_target()) <= 20 && walk_ok(walkpoints_target());
         case 0x18B50: return sue_step_ok();
         case 0x15FF0: return mem::obj3<uint16_t>(0xABA28) < 4;
@@ -1176,6 +1221,7 @@ void script_ranges(uint32_t id, std::vector<std::pair<uint32_t, uint32_t>> &out)
             out.push_back({mem::obj3_lin(0xA6F5C), 4}), out.push_back({mem::obj3_lin(0xABC5B), 7});
             walk_ranges(g(0xA682C), out);
             break;
+        case 0x139A0: copy_virtual_ranges(out); break;
         case 0x16E80: out.push_back({mem::obj3_lin(0xA682C), 4}), walk_ranges(walkpoints_target(), out); break;
         case 0x17EF0: case 0x17FC0: case 0x183E0: case 0x18090: case 0x18180: case 0x184B0: case 0x18680:
             out.push_back({sample_slot(rd<uint16_t>(pc)), kSlotSize});

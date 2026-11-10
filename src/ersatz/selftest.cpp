@@ -25,6 +25,7 @@ void run_free_helpers_selftest();
 void run_sound_selftest();
 void run_pcx_selftest();
 void run_walk_selftest();
+void run_copy_virtual_selftest();
 namespace {
 
 constexpr uint32_t kTarget = 0x868BC, kDirtyList = 0x868C0;
@@ -317,6 +318,7 @@ void run_selftest() {
     run_sound_selftest();
     run_pcx_selftest();
     run_walk_selftest();
+    run_copy_virtual_selftest();
 }
 
 // Textausgabe mit den beiden Schriften der Engine (0x867E0 Systemschrift, 0xA102C) [B: Aufrufer
@@ -1303,6 +1305,51 @@ void run_walk_selftest() {
     mem::free_block(code), mem::free_block(handles), mem::free_block(tab), mem::free_block(pcx), mem::free_block(raw);
     for (const Save &v : saved) std::memcpy(&mem::obj3<uint8_t>(v.addr), v.data.data(), v.size);
     log::info("Selbsttest Laufwege: %d Fälle, %d Abweichungen (%d dem Original überlassen)", cases, bad, skipped);
+}
+
+// COPY_VIRTUAL (0x139A0): eigene Bilder roh oder mit Kopf (0xA/0xB), auch fremde Typen und Größen,
+// die nicht zum Raum passen; die Ansicht (0x24310) läuft in beiden Läufen als Original.
+void run_copy_virtual_selftest() {
+    std::mt19937 rng(1996);
+    auto rnd = [&](int lo, int hi) { return std::uniform_int_distribution<int>(lo, hi)(rng); };
+    auto w16 = [](uint32_t a, int v) { const uint16_t x = uint16_t(v); std::memcpy(mem::ptr(a), &x, 2); };
+    struct Save { uint32_t addr, size; std::vector<uint8_t> data; };
+    std::vector<Save> saved = {{0xA6830, 0x3C, {}}, {0xABA24, 0x10, {}}, {0xABC57, 1, {}}, {0xABC5F, 1, {}}, {0x868BC, 8, {}},
+                               {0x86918, 4, {}}, {0x86948, 0x10, {}}, {0xABC6C, 0x7C, {}}, {0xABEF6, 0xD, {}}};
+    for (Save &v : saved) v.data.assign(&mem::obj3<uint8_t>(v.addr), &mem::obj3<uint8_t>(v.addr) + v.size);
+    constexpr int kMaxW = 1300, kMaxH = 500;
+    const uint32_t pic = mem::alloc_block(0x10 + kMaxW * kMaxH), handles = mem::alloc_block(8), code = mem::alloc_block(8);
+    int cases = 0, bad = 0, skipped = 0;
+    set_trace_only(true);
+    for (int n = 0; n < 300; ++n) {
+        const int W = rnd(0, 3) ? rnd(320, kMaxW) : rnd(1, 319), H = rnd(0, 3) ? rnd(200, kMaxH) : rnd(1, 199);
+        const int kind = rnd(0, 9);
+        const int type = kind < 5 ? 0 : kind < 7 ? 0xA : kind < 9 ? 0xB : rnd(1, 20);
+        for (int i = 0; i < 8; ++i) w16(pic + 2 * uint32_t(i), rnd(0, 0xFFFF));
+        w16(pic, type);
+        if (type == 0) w16(pic + 4, W), w16(pic + 6, H);
+        else w16(pic + 0xA, W), w16(pic + 0xC, H);
+        for (int i = 0; i < W * H; i += 97) *static_cast<uint8_t *>(mem::ptr(pic + 0x10 + uint32_t(i))) = uint8_t(rnd(0, 255));
+        const int room = rnd(0, 3);  // 0: 0/0, 1: passend, 2: fremd, 3: eine Seite 0
+        mem::obj3<uint16_t>(0xABA26) = uint16_t(room == 0 ? 0 : room == 1 ? W : room == 2 ? rnd(1, 999) : 0);
+        mem::obj3<uint16_t>(0xABA24) = uint16_t(room == 0 ? 0 : room == 1 ? H : room == 2 ? rnd(1, 999) : H);
+        const uint32_t hp[2] = {pic, 0};
+        std::memcpy(mem::ptr(handles), hp, 8);
+        w16(code, 0);
+        mem::obj3<uint32_t>(0xA6838) = handles, mem::obj3<uint32_t>(0xA6848) = code;
+        mem::obj3<uint16_t>(0xABA30) = uint16_t(rnd(0, 999)), mem::obj3<uint16_t>(0xABA32) = uint16_t(rnd(0, 999));
+        mem::obj3<uint8_t>(0xABC57) = uint8_t(rnd(0, 255)), mem::obj3<uint8_t>(0xABC5F) = uint8_t(rnd(0, 255));
+        if (!script_covers(0x139A0)) {
+            ++skipped;
+            continue;
+        }
+        ++cases;
+        if (!check_call(0x139A0, Regs{1, 2, 3, 4, 5, 6, 7}, {})) ++bad;
+    }
+    set_trace_only(false);
+    mem::free_block(code), mem::free_block(handles), mem::free_block(pic);
+    for (const Save &v : saved) std::memcpy(&mem::obj3<uint8_t>(v.addr), v.data.data(), v.size);
+    log::info("Selbsttest COPY_VIRTUAL: %d Fälle, %d Abweichungen (%d dem Original überlassen)", cases, bad, skipped);
 }
 
 // IF_AREA/IF_OBJECT (0x13760/0x137D0) mit dem echten Treffertest: Punkt zufällig im geladenen Raum.

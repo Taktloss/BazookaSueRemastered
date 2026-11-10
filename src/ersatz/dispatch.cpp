@@ -22,7 +22,7 @@ void bs_run_timer();
 uint32_t bs_sound_sample_play(uint32_t, uint32_t, uint32_t, uint32_t);
 uint32_t bs_sound_sample_stop(uint32_t, uint32_t, uint32_t, uint32_t);
 uint32_t bs_sound_sample_free(uint32_t, uint32_t, uint32_t, uint32_t);
-extern uint8_t bs_orig_13170[], bs_orig_1DF30[], bs_orig_28EE0[], bs_orig_27710[], bs_orig_27AA0[], bs_orig_284A0[], bs_orig_27310[], bs_orig_26660[], bs_orig_202E0[], bs_orig_224C0[], bs_orig_22820[], bs_orig_23A40[], bs_orig_23CF0[], bs_orig_27540[], bs_orig_269F0[], bs_orig_21C30[], bs_orig_136E0[], bs_orig_13720[], bs_orig_13840[], bs_orig_14BD0[], bs_orig_14C50[], bs_orig_14C80[], bs_orig_14D20[], bs_orig_14DA0[], bs_orig_15720[], bs_orig_16E50[], bs_orig_16EF0[], bs_orig_16F20[], bs_orig_17C10[], bs_orig_17CA0[], bs_orig_17D00[], bs_orig_17D50[], bs_orig_186C0[], bs_orig_13760[], bs_orig_137D0[], bs_orig_15D30[], bs_orig_168B0[], bs_orig_16A60[], bs_orig_16AD0[], bs_orig_18720[], bs_orig_18750[], bs_orig_18AF0[], bs_orig_18B20[], bs_orig_17310[], bs_orig_17350[], bs_orig_17C60[], bs_orig_28E80[], bs_orig_1BFA0[], bs_orig_15CC0[], bs_orig_135F0[], bs_orig_14DC0[], bs_orig_271B0[], bs_orig_166F0[], bs_orig_16920[], bs_orig_173B0[], bs_orig_16CD0[], bs_orig_158F0[], bs_orig_154E0[], bs_orig_163D0[], bs_orig_16C10[], bs_orig_15FF0[], bs_orig_138A0[], bs_orig_18B50[], bs_orig_1BC20[], bs_orig_15180[], bs_orig_15130[], bs_orig_1DC70[], bs_orig_15DA0[], bs_orig_16180[], bs_orig_1DE10[], bs_orig_1BFD0[], bs_orig_16400[], bs_orig_16E80[], bs_orig_17EF0[], bs_orig_17FC0[], bs_orig_183E0[], bs_orig_18090[], bs_orig_18180[], bs_orig_184B0[], bs_orig_18680[];
+extern uint8_t bs_orig_13170[], bs_orig_1DF30[], bs_orig_28EE0[], bs_orig_27710[], bs_orig_27AA0[], bs_orig_284A0[], bs_orig_27310[], bs_orig_26660[], bs_orig_202E0[], bs_orig_224C0[], bs_orig_22820[], bs_orig_23A40[], bs_orig_23CF0[], bs_orig_27540[], bs_orig_269F0[], bs_orig_21C30[], bs_orig_136E0[], bs_orig_13720[], bs_orig_13840[], bs_orig_14BD0[], bs_orig_14C50[], bs_orig_14C80[], bs_orig_14D20[], bs_orig_14DA0[], bs_orig_15720[], bs_orig_16E50[], bs_orig_16EF0[], bs_orig_16F20[], bs_orig_17C10[], bs_orig_17CA0[], bs_orig_17D00[], bs_orig_17D50[], bs_orig_186C0[], bs_orig_13760[], bs_orig_137D0[], bs_orig_15D30[], bs_orig_168B0[], bs_orig_16A60[], bs_orig_16AD0[], bs_orig_18720[], bs_orig_18750[], bs_orig_18AF0[], bs_orig_18B20[], bs_orig_17310[], bs_orig_17350[], bs_orig_17C60[], bs_orig_28E80[], bs_orig_1BFA0[], bs_orig_15CC0[], bs_orig_135F0[], bs_orig_14DC0[], bs_orig_271B0[], bs_orig_166F0[], bs_orig_16920[], bs_orig_173B0[], bs_orig_16CD0[], bs_orig_158F0[], bs_orig_154E0[], bs_orig_163D0[], bs_orig_16C10[], bs_orig_15FF0[], bs_orig_138A0[], bs_orig_18B50[], bs_orig_1BC20[], bs_orig_15180[], bs_orig_15130[], bs_orig_1DC70[], bs_orig_15DA0[], bs_orig_16180[], bs_orig_1DE10[], bs_orig_1BFD0[], bs_orig_16400[], bs_orig_16E80[], bs_orig_139A0[], bs_orig_17EF0[], bs_orig_17FC0[], bs_orig_183E0[], bs_orig_18090[], bs_orig_18180[], bs_orig_184B0[], bs_orig_18680[];
 }
 
 namespace bs::ersatz {
@@ -270,6 +270,7 @@ std::vector<Entry> &table() {
         {0x1BFD0, "Laufwege", walk_build, bs_orig_1BFD0, {}, false, 0, pair_out<walk_build_ranges>, nullptr, walk_build_covers},
         {0x16400, "SET_SIZE", op_set_size, bs_orig_16400, {{0xA6830, 0x3C}}, false, 0, script_out<0x16400>, nullptr, script_covers},
         {0x16E80, "SET_WALKPOINTS", op_set_walkpoints, bs_orig_16E80, {{0xA6830, 0x3C}}, false, 0, script_out<0x16E80>, nullptr, script_covers},
+        {0x139A0, "COPY_VIRTUAL", op_copy_virtual, bs_orig_139A0, {{0xA6830, 0x3C}}, false, 0, script_out<0x139A0>, nullptr, script_covers},
         // 0x21C30: einziger Aufrufer 0x21B20 sichert alle Register selbst [B]
         {0x21C30, "Füllen", screen_fill, bs_orig_21C30, {}, false, 1, nullptr, screen_fill_range},
         {0x269F0, "Bildschirmausgabe", screen_output, bs_orig_269F0, {}, false, 0, nullptr, screen_output_range},
@@ -555,6 +556,14 @@ extern "C" uint32_t bs_hook_dispatch(uint32_t id, bs::ersatz::Regs *r) {
             if (g_trace_only) return 1;  // Register bleiben, RET 4 räumt das Argument ab
         }
         return 0;
+    }
+    // Ersatz ruft im Prüfmodus Originalcode auf (z. B. COPY_VIRTUAL → 0x24310): innere Haken laufen
+    // als Original (gleicher Zustand wie im Originallauf), die Ausgabe 0x26660 hat das Original
+    // schon gemacht und wird nur für den Vergleich aufgezeichnet.
+    if (g_checking) {
+        if (id != 0x26660) return 0;
+        record_area({int32_t(r->eax), int32_t(r->edx), int32_t(r->ebx), int32_t(r->ecx), (stack_arg(0) & 1) != 0});
+        return 1;
     }
     static const bool selftest = [] {
         const char *e = std::getenv("BS_ERSATZ");

@@ -132,6 +132,7 @@ global bs_hook_1DE10
 global bs_hook_1BFD0
 global bs_hook_16400
 global bs_hook_16E80
+global bs_hook_139A0
 global bs_hook_17EF0
 global bs_hook_17FC0
 global bs_hook_183E0
@@ -408,6 +409,7 @@ HOOK bs_hook_1DE10, 0x1DE10
 HOOK bs_hook_1BFD0, 0x1BFD0
 HOOK bs_hook_16400, 0x16400
 HOOK bs_hook_16E80, 0x16E80
+HOOK bs_hook_139A0, 0x139A0
 HOOK bs_hook_17EF0, 0x17EF0
 HOOK bs_hook_17FC0, 0x17FC0
 HOOK bs_hook_183E0, 0x183E0
