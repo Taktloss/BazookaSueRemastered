@@ -102,3 +102,5 @@ loc_23DA0,bs_orig_23DA0
 loc_1C600,bs_orig_1C600
 loc_23820,bs_orig_23820
 loc_23850,bs_orig_23850
+loc_1BAE0,bs_orig_1BAE0
+loc_1BB70,bs_orig_1BB70

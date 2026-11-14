@@ -615,7 +615,10 @@ void run_switch_selftest() {
         return now - start >= ticks;  // (läuft k + 1 über, ist die Dauer doch erreicht)
     };
     // 0x13BD0: DEBUG mit Unterbefehl 0x02 WALK_TO (Wartefunktion setzen, abgeben)
-    static constexpr uint32_t kIds[] = {0x16F60, 0x130C0, 0x14BD0, 0x14DC0, 0x15320, 0x15390, 0x15400, 0x15470, 0x16B50, 0x13BD0};
+    // 0x1BAE0/0x1BB70: SCROLL_TO/BY bei angezeigtem Text ([0xABC51]): in 50 ms wiederholen, abgeben
+    static constexpr uint32_t kIds[] = {0x16F60, 0x130C0, 0x14BD0, 0x14DC0, 0x15320, 0x15390, 0x15400, 0x15470, 0x16B50, 0x13BD0,
+                                        0x1BAE0, 0x1BB70};
+    const uint8_t saved_text = mem::obj3<uint8_t>(0xABC51);
     constexpr int kNumIds = int(sizeof kIds / sizeof kIds[0]);
     int cases = 0, bad = 0, skipped = 0, cover_bad = 0;
     for (int n = 0; n < 2000 * kNumIds; ++n) {
@@ -671,6 +674,14 @@ void run_switch_selftest() {
         bool ok = true;
         switch (id) {
             case 0x16F60: ok = fast(cur + 1, ring, -1); break;
+            case 0x1BAE0: case 0x1BB70: {  // der laufende Prozess wartet danach 50 ms
+                mem::obj3<uint8_t>(0xABC51) = uint8_t(rnd(1, 255));
+                const char own = ready[size_t(cur)];
+                ready[size_t(cur)] = 0;
+                ok = fast(cur + 1, ring, -1);
+                ready[size_t(cur)] = own;
+                break;
+            }
             case 0x13BD0: {  // der laufende Prozess hat danach die Wartefunktion von WALK_TO
                 pc[1] = 0x02;
                 const char own = fn[size_t(cur)];
@@ -716,6 +727,7 @@ void run_switch_selftest() {
     mem::free_block(code);
     for (const Save &v : saved) std::memcpy(&mem::obj3<uint8_t>(v.at), v.data.data(), v.size);
     input::mouse::set_buttons_for_test(saved_buttons);
+    mem::obj3<uint8_t>(0xABC51) = saved_text;
     log::info("Selbsttest Prozesswechsel: %d Fälle, %d Abweichungen (%d dem Original überlassen)", cases, bad + cover_bad, skipped);
 }
 
@@ -826,7 +838,9 @@ void run_debug_selftest() {
     int cases = 0, bad = 0, skipped = 0;
     set_trace_only(true);
     static constexpr uint8_t kSubs[] = {0x00, 0x0C, 0x06, 0x06, 0x08, 0x08, 0x08, 0x1A, 0x5D, 0x5E, 0x5F, 0x60, 0x33, 0x09};
-    for (int n = 0; n < 1400; ++n) {
+    for (int n = 0; n < 1800; ++n) {
+        // ab 1400: SCROLL_TO/BY (0x1BAE0/0x1BB70) mit zufälligem Ziel, ohne angezeigten Text
+        const uint32_t id = n < 1400 ? 0x13BD0 : (n % 2 ? 0x1BAE0 : 0x1BB70);
         const uint8_t sub = kSubs[size_t(n) % sizeof kSubs];
         auto *pc = static_cast<uint8_t *>(mem::ptr(code));
         pc[0] = sub;
@@ -856,12 +870,18 @@ void run_debug_selftest() {
         w32(s + 0x2E, uint32_t(rnd(0, 300))), w32(s + 0x32, uint32_t(rnd(0, 200)));
         mem::obj3<uint32_t>(0xAB990) = rnd(0, 3) ? uint32_t(rng()) | 1 : 0;
         mem::obj3<uint32_t>(0xA6F8C) = rnd(0, 5) ? uint32_t(rng()) | 1 : 0;
-        if (!script_covers(0x13BD0)) {
+        if (id != 0x13BD0) {
+            mem::obj3<uint8_t>(0xABC51) = 0;
+            mem::obj3<int32_t>(0xABCC8) = rnd(0, 300), mem::obj3<int32_t>(0xABC84) = rnd(0, 300);  // Ansichtslage
+            const int32_t xy[2] = {rnd(-400, 1600), rnd(-300, 900)};
+            std::memcpy(pc, xy, 8);
+        }
+        if (!script_covers(id)) {
             ++skipped;
             continue;
         }
         ++cases;
-        if (!check_call(0x13BD0, Regs{1, 2, 3, 4, 5, 6, 7}, {})) ++bad;
+        if (!check_call(id, Regs{1, 2, 3, 4, 5, 6, 7}, {})) ++bad;
     }
     debug_text_show_cases(rng, cases, bad, skipped);
     set_trace_only(false);

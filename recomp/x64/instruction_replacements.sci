@@ -184,3 +184,5 @@ loc_16B50,1,call bs_hook_16B50|cmp byte [bs_hook_skip], 0|je loc_16B50_orig|RET|
 loc_13BD0,1,call bs_hook_13BD0|cmp byte [bs_hook_skip], 0|je loc_13BD0_orig|RET|loc_13BD0_orig:|PUSH32 ebx ; Port: Ersatz DEBUG
 loc_23820,1,call bs_hook_23820|cmp byte [bs_hook_skip], 0|je loc_23820_orig|RET|loc_23820_orig:|PUSH32 ebx ; Port: im Prüfmodus doppelt nicht warten
 loc_23850,1,call bs_hook_23850|cmp byte [bs_hook_skip], 0|je loc_23850_orig|RET|loc_23850_orig:|PUSH32 ebx ; Port: im Prüfmodus doppelt nicht warten
+loc_1BAE0,1,call bs_hook_1BAE0|cmp byte [bs_hook_skip], 0|je loc_1BAE0_orig|RET|loc_1BAE0_orig:|PUSH32 ebx ; Port: Ersatz SCROLL_TO
+loc_1BB70,1,call bs_hook_1BB70|cmp byte [bs_hook_skip], 0|je loc_1BB70_orig|RET|loc_1BB70_orig:|PUSH32 ebx ; Port: Ersatz SCROLL_BY

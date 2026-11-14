@@ -112,3 +112,5 @@ extern bs_hook_16B50
 extern bs_hook_13BD0
 extern bs_hook_23820
 extern bs_hook_23850
+extern bs_hook_1BAE0
+extern bs_hook_1BB70

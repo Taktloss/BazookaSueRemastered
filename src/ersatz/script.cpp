@@ -522,6 +522,47 @@ void op_debug(Regs &r) {
         mem::obj3<uint16_t>(0x949EE) = uint16_t(int32_t(g(0xA6F84)) >> 8);
     }
 }
+// 0x6A SCROLL_TO x y / 0x6B SCROLL_BY dx dy (je s32): Merker und Rest des Mitscrollens löschen,
+// an (x, y) bzw. um (dx, dy) scrollen (0x23DA0 als Original). Wird gerade Text angezeigt
+// ([0xABC51]), den Befehl in 50 ms wiederholen (Wartezeit 50 · 1193180 / 1000 Takte) und abgeben.
+constexpr uint32_t kScrollRetryTicks = 50u * 0x1234DCu / 1000u;
+static void scroll_wait_fields(uint32_t p) {
+    wr<uint32_t>(p + kWaitStart, g(kTicks));
+    wr<uint32_t>(p + kWaitTicks, kScrollRetryTicks);
+}
+static void scroll_cmd(Regs &r, bool relative) {
+    if (mem::obj3<uint8_t>(0xABC51)) {
+        g(kPc) -= 1;
+        scroll_wait_fields(proc());
+        return op_yield(r);
+    }
+    mem::obj3<uint8_t>(0xABC5F) = 0, mem::obj3<uint8_t>(0xABC57) = 0;
+    mem::obj3<uint16_t>(0xABA30) = 0, mem::obj3<uint16_t>(0xABA32) = 0;
+    const uint32_t pc = g(kPc);
+    Regs v{};
+    v.eax = rd<uint32_t>(pc) + (relative ? g(0xABCC8) : 0);
+    v.edx = rd<uint32_t>(pc + 4) + (relative ? g(0xABC84) : 0);
+    call_guest(uint32_t(reinterpret_cast<uintptr_t>(bs_orig_23DA0)), v);
+    r.eax = v.eax;
+    g(kPc) += 8;
+}
+void op_scroll_to(Regs &r) { scroll_cmd(r, false); }
+void op_scroll_by(Regs &r) { scroll_cmd(r, true); }
+static bool scroll_cmd_ok() {
+    if (mem::obj3<uint8_t>(0xABC51) == 0) return true;
+    const uint32_t p = proc(), a = rd<uint32_t>(p + kWaitStart), b = rd<uint32_t>(p + kWaitTicks);
+    scroll_wait_fields(p);
+    const bool ok = ready_process(next_process()) != 0;
+    wr<uint32_t>(p + kWaitStart, a), wr<uint32_t>(p + kWaitTicks, b);
+    return ok;
+}
+static void scroll_ranges(std::vector<std::pair<uint32_t, uint32_t>> &out) {
+    for (auto [a, n] : {std::pair<uint32_t, uint32_t>{0xABA30, 4}, {0xABC57, 1}, {0xABC5F, 1}, {0x86918, 4},
+                        {0xABC84, 0x40}, {0xABCC8, 4}, {0xABEF6, 0xC}})
+        out.push_back({mem::obj3_lin(a), n});
+    out.push_back({mem::obj3_lin(0x9273C), 30 * 0x128});
+}
+
 static bool debug_ok() {
     switch (rd<uint8_t>(g(kPc))) {
         case 0x00: case 0x0C: case 0x08: case 0x1A: return true;
@@ -1465,6 +1506,7 @@ bool script_covers(uint32_t id) {
         case 0x130C0: return ready_process(proc()) != 0;
         case 0x16F60: return ready_process(next_process()) != 0;
         case 0x13BD0: return debug_ok();
+        case 0x1BAE0: case 0x1BB70: return scroll_cmd_ok();
         case 0x15320: return wait_button_ok(1, true);
         case 0x15390: return wait_button_ok(1, false);
         case 0x15400: return wait_button_ok(2, true);
@@ -1539,6 +1581,7 @@ void script_ranges(uint32_t id, std::vector<std::pair<uint32_t, uint32_t>> &out)
             else if (m.count) out.push_back({m.start, m.count});
             break;
         }
+        case 0x1BAE0: case 0x1BB70: scroll_ranges(out); break;
         case 0x13BD0: {
             const uint8_t sub = rd<uint8_t>(pc);
             if (sub == 0x02) out.push_back({mem::obj3_lin(0x9273C), 30 * 0x128});
