@@ -47,7 +47,7 @@ Wird ein Name in `recomp/x64/global_aliases.sci` übernommen, steht das in der S
 | 0x27120 | neues Sprite einsortieren | | **[B]** | ab Kopf 0x8682C, Teil von 0x271B0 im Ersatz |
 | 0x1E970 | Tiefe aus der Ebenen-Datei | | **[B]** | Fußpunkt des Sprites → +0x36, wenn +0x42 Bit 0 |
 | 0x23980 | Sprite aus Liste, Bereich ausgeben | | **[B]** | `(Sprite = EAX)`, ruft 0x26660 |
-| 0x130C0 | Prozesswechsel | | **[B]** | nächster Prozess mit abgelaufener Wartezeit, sonst Wartefunktion +0x124 |
+| 0x130C0 | Prozesswechsel | | **[B]** | nächster Prozess mit abgelaufener Wartezeit; hat er eine Wartefunktion (+0x124), wird sie aufgerufen und weitergesucht |
 | 0x13140 | Zufall(n) | | **[B]** | `rand() % n`, 0 bei n = 0 |
 | 0x21C30 | `screen_fill` | ✓ | **[B]** | `(x = EAX, y = EDX, w = EBX, h = ECX, Farbe)` RET 4, `docs/ersatz.md` |
 

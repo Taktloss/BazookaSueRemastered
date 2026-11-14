@@ -123,6 +123,8 @@ void state(uint32_t &buttons, int &x, int &y) {
     y = g_y;
 }
 
+void set_buttons_for_test(uint32_t buttons) { g_buttons = buttons; }
+
 void reset() {
     g_min_x = 0, g_max_x = 639, g_min_y = 0, g_max_y = 199;
     g_buttons = 0;

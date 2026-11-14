@@ -90,3 +90,10 @@ loc_139A0,bs_orig_139A0
 loc_24310,bs_orig_24310
 loc_23AF0,bs_orig_23AF0
 loc_157B0,bs_orig_157B0
+loc_16F60,bs_orig_16F60
+loc_130C0,bs_orig_130C0
+loc_15320,bs_orig_15320
+loc_15390,bs_orig_15390
+loc_15400,bs_orig_15400
+loc_15470,bs_orig_15470
+loc_16B50,bs_orig_16B50

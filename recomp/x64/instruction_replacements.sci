@@ -174,3 +174,10 @@ loc_16E80,1,call bs_hook_16E80|cmp byte [bs_hook_skip], 0|je loc_16E80_orig|RET|
 loc_139A0,1,call bs_hook_139A0|cmp byte [bs_hook_skip], 0|je loc_139A0_orig|RET|loc_139A0_orig:|PUSH32 ebx ; Port: Ersatz COPY_VIRTUAL
 loc_23AF0,1,call bs_hook_23AF0|cmp byte [bs_hook_skip], 0|je loc_23AF0_orig|RET|loc_23AF0_orig:|PUSH32 esi ; Port: Ersatz Tönung
 loc_157B0,1,call bs_hook_157B0|cmp byte [bs_hook_skip], 0|je loc_157B0_orig|RET|loc_157B0_orig:|PUSH32 ebx ; Port: Ersatz FADE_PAL
+loc_16F60,1,call bs_hook_16F60|cmp byte [bs_hook_skip], 0|je loc_16F60_orig|RET|loc_16F60_orig:|PUSH32 ebx ; Port: Ersatz YIELD
+loc_130C0,1,call bs_hook_130C0|cmp byte [bs_hook_skip], 0|je loc_130C0_orig|RET|loc_130C0_orig:|PUSH32 ebx ; Port: Ersatz Prozesswechsel
+loc_15320,1,call bs_hook_15320|cmp byte [bs_hook_skip], 0|je loc_15320_orig|RET|loc_15320_orig:|PUSH32 ebx ; Port: Ersatz WAIT_LBUTTON_DOWN
+loc_15390,1,call bs_hook_15390|cmp byte [bs_hook_skip], 0|je loc_15390_orig|RET|loc_15390_orig:|PUSH32 ebx ; Port: Ersatz WAIT_LBUTTON_UP
+loc_15400,1,call bs_hook_15400|cmp byte [bs_hook_skip], 0|je loc_15400_orig|RET|loc_15400_orig:|PUSH32 ebx ; Port: Ersatz WAIT_RBUTTON_DOWN
+loc_15470,1,call bs_hook_15470|cmp byte [bs_hook_skip], 0|je loc_15470_orig|RET|loc_15470_orig:|PUSH32 ebx ; Port: Ersatz WAIT_RBUTTON_UP
+loc_16B50,1,call bs_hook_16B50|cmp byte [bs_hook_skip], 0|je loc_16B50_orig|RET|loc_16B50_orig:|PUSH32 ebx ; Port: Ersatz WAIT_SAMPLE

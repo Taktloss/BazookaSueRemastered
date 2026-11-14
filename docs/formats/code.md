@@ -84,8 +84,13 @@ Es gibt keine Namenssuche. Skripte werden über ihren **Datei-Offset in `CODE`**
 0x128 Byte ab 0x9273C in einer Ringliste. Felder: +0x08 Nummer, +0x0C/+0x10 Wartebeginn/-dauer (PIT-Takte),
 +0x14/+0x18 gesicherter Punkt, +0x1C gesicherter PC, +0x20 GOSUB-Tiefe, +0x24 GOSUB-Stapel (20),
 +0x74 FOR-Tiefe, +0x78/+0xCC FOR-Rücksprung/Zähler (20), +0x120 aktuelles Sprite, +0x124 Wartefunktion.
-`YIELD` (0x30, 0x16F60) sichert den Zustand und schaltet zum nächsten Prozess, dessen Wartezeit
-abgelaufen ist; ist eine Wartefunktion gesetzt, läuft sie statt des Bytecodes.
+`YIELD` (0x30, 0x16F60) sichert den Zustand und geht die Ringliste ab dem nächsten Prozess durch
+(eigene Schleife 0x16FD3, dieselbe wie 0x130C0, das beim laufenden Prozess beginnt). Ein Prozess ist
+bereit, wenn `Zeit − Wartebeginn ≥ Wartedauer` (vorzeichenlos, Zeit [0x8774C]). Der erste bereite
+Prozess ohne Wartefunktion läuft mit seinem Bytecode weiter. Hat ein bereiter Prozess eine
+Wartefunktion, wird sie aufgerufen, und die Suche geht beim nächsten weiter; der Bytecode dieses
+Prozesses läuft erst wieder, wenn die Wartefunktion ihren Zeiger gelöscht hat **[V]** (Löschen nicht
+einzeln belegt). Ist keiner bereit, kreist die Schleife, bis die Zeit reicht (aktives Warten).
 
 **Engine-Variablen** **[B]** (Zugriffe der Engine auf [0xA6844]):
 - var[5] (+0x14): `WAIT_SAMPLE` setzt sie bei Rechtsklick auf 1 (Satz überspringen).

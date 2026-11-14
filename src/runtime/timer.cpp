@@ -23,11 +23,13 @@ extern uint32_t X86_InterruptFlag;
 void bs_call_guest(uint32_t *esp_slot, uint32_t address);
 
 uint32_t bs_timer_pending = 0;
+// != 0: Ticks bleiben stehen (Prüfmodus des Ersatzes vergleicht zeitabhängige Funktionen)
+uint32_t bs_timer_hold = 0;
 
 void bs_run_timer() {
     using namespace bs;
     static bool in_handler = false;
-    if (in_handler || X86_InterruptFlag == 0) return;  // später erneut versuchen
+    if (in_handler || bs_timer_hold || X86_InterruptFlag == 0) return;  // später erneut versuchen
     static uint32_t bios_acc = 0;  // PIT-Takte seit dem letzten BIOS-Tick
     std::atomic_ref<uint32_t> pending(bs_timer_pending);
     in_handler = true;

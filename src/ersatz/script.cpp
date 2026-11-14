@@ -74,6 +74,64 @@ void branch(bool taken) {
     else g(kPc) += 4;
 }
 
+// Prozesswechsel [B] (0x130C0, Schleife in YIELD 0x16FD3): Vom Prozess p0 an die Ringliste entlang;
+// der erste, dessen Wartezeit abgelaufen ist (Zeit − Wartebeginn ≥ Dauer, vorzeichenlos), läuft
+// weiter. Hat er eine Wartefunktion (+0x124, Code der Engine), ruft das Original sie auf und sucht
+// weiter; ist nach einer Runde keiner bereit, wartet es aktiv. Beides bleibt beim Original:
+// Rückgabe 0. `unlinked` gilt als schon ausgehängt, `ready` als bereit (Wartezeit 0 ab jetzt).
+constexpr uint32_t kWaitStart = 0x0C, kWaitTicks = 0x10, kSavedX = 0x14, kSavedY = 0x18, kSavedPc = 0x1C;
+constexpr uint32_t kSavedSprite = 0x120, kWaitFn = 0x124;
+uint32_t ready_process(uint32_t p0, uint32_t unlinked = 0, uint32_t ready = 0) {
+    const uint32_t now = g(kTicks);
+    uint32_t p = p0;
+    for (int i = 0; i < 64; ++i) {  // höchstens 30 Prozesse
+        if (p == ready || now - rd<uint32_t>(p + kWaitStart) >= rd<uint32_t>(p + kWaitTicks))
+            return rd<uint32_t>(p + kWaitFn) ? 0 : p;
+        p = rd<uint32_t>(p + 4);
+        if (p == unlinked) p = rd<uint32_t>(p + 4);
+        if (p == p0) return 0;
+    }
+    return 0;
+}
+// Zustand des laufenden Prozesses in seinen Datensatz sichern (Anfang von YIELD)
+void suspend_process() {
+    const uint32_t p = proc();
+    wr<uint32_t>(p + kSavedSprite, cur_sprite());
+    wr<int32_t>(p + kSavedX, point_x());
+    wr<int32_t>(p + kSavedY, point_y());
+    wr<uint32_t>(p + kSavedPc, g(kPc));
+    wr<uint32_t>(p + kForReturns + 4 * pfield(kForDepth), g(kForReturn));
+    wr<uint32_t>(p + kForCounts + 4 * pfield(kForDepth), g(kForCount));
+}
+// Prozess p wird der laufende: Zustand aus dem Datensatz laden (0x130F8). EAX endet mit dem
+// FOR-Zähler.
+void resume_process(uint32_t p, Regs &r) {
+    g(kProcess) = p;
+    g(kCurSprite) = rd<uint32_t>(p + kSavedSprite);
+    point_x() = rd<int32_t>(p + kSavedX);
+    point_y() = rd<int32_t>(p + kSavedY);
+    g(kPc) = rd<uint32_t>(p + kSavedPc);
+    const uint32_t d = rd<uint32_t>(p + kForDepth);
+    g(kForReturn) = rd<uint32_t>(p + kForReturns + 4 * d);
+    r.eax = g(kForCount) = rd<uint32_t>(p + kForCounts + 4 * d);
+}
+// Laufenden Prozess aushängen und freigeben; der nächste wird der laufende (Prozessende)
+void unlink_current() {
+    const uint32_t cur = proc(), prev = rd<uint32_t>(cur), next = rd<uint32_t>(cur + 4);
+    wr<uint32_t>(prev + 4, next);
+    wr<uint32_t>(next, prev);
+    g(kProcess) = next;
+    wr<uint32_t>(cur + 4, g(0xA684C));
+    g(0xA684C) = cur;
+}
+uint32_t next_process() { return rd<uint32_t>(proc() + 4); }
+uint32_t mouse_buttons() {
+    uint32_t buttons;
+    int x, y;
+    input::mouse::state(buttons, x, y);
+    return buttons & 7;
+}
+
 }  // namespace
 
 // 0x02 ADD_VAR v d
@@ -99,8 +157,21 @@ void op_if_var_lt(Regs &) {
     const int32_t v = rd<int32_t>(var_addr(take<uint16_t>()));
     branch(v < take<int32_t>());
 }
-// 0x0A RETURN (nur mit GOSUB-Tiefe > 0)
-void op_return(Regs &) {
+// 0x0A RETURN: aus GOSUB zurück. Ohne GOSUB endet der Prozess: der einzige → Skript endet
+// (PC = Endmarke), sonst aushängen und zum nächsten bereiten wechseln (script_covers).
+void op_return(Regs &r) {
+    const uint32_t cur = proc();
+    if (pfield(kGosubDepth) == 0) {
+        if (rd<uint32_t>(cur) == cur) {
+            wr<uint32_t>(cur + 4, g(0xA684C));
+            g(0xA684C) = cur;
+            g(kPc) = mem::obj3_lin(0x86824);
+            return;
+        }
+        unlink_current();
+        resume_process(ready_process(proc()), r);
+        return;
+    }
     const uint32_t d = pfield(kGosubDepth) - 1;
     wr<uint32_t>(proc() + kGosubDepth, d);
     g(kPc) = pfield(kGosubStack + 4 * d);
@@ -290,10 +361,16 @@ void op_start_process(Regs &) {
 }
 
 // 0x0F KILL_PROCESS P: einen anderen Prozess mit Nummer P aushängen und freigeben. Der eigene ist
-// der einzige → Skript endet (PC = Endmarke); mit weiteren Prozessen wechselt das Original.
-void op_kill_process(Regs &) {
+// der einzige → Skript endet (PC = Endmarke); mit weiteren Prozessen aushängen und zum nächsten
+// bereiten wechseln (script_covers).
+void op_kill_process(Regs &r) {
     const uint32_t n = take<uint8_t>(), cur = proc();
-    if (n == pfield(0x08)) {  // nur noch dieser Prozess (script_covers)
+    if (n == pfield(0x08)) {
+        if (rd<uint32_t>(cur) != cur) {
+            unlink_current();
+            resume_process(ready_process(proc()), r);
+            return;
+        }
         wr<uint32_t>(cur + 4, g(kFreeList));
         g(kFreeList) = cur;
         g(kPc) = mem::obj3_lin(0x86824);
@@ -307,6 +384,61 @@ void op_kill_process(Regs &) {
     wr<uint32_t>(next, prev);
     wr<uint32_t>(p + 4, g(kFreeList));
     g(kFreeList) = p;
+}
+
+// 0x130C0 Prozesswechsel ab dem laufenden Prozess (nach dem Aushängen eines Prozesses)
+void process_switch(Regs &r) {
+    resume_process(ready_process(proc()), r);
+    poll_timer();
+}
+// 0x30 YIELD: Zustand sichern, ab dem nächsten Prozess weiter. EXAMINE_MENU (0x16F50) setzt vorher
+// nur die Wartefunktion 0x17020 und läuft in denselben Code.
+void op_yield(Regs &r) {
+    suspend_process();
+    resume_process(ready_process(next_process()), r);
+    poll_timer();
+}
+// Befehl später wiederholen: PC zurück auf den Opcode, Wartezeit 0 ab jetzt, abgeben
+static void retry_later(Regs &r) {
+    g(kPc) -= 1;
+    wr<uint32_t>(proc() + kWaitStart, g(kTicks));
+    wr<uint32_t>(proc() + kWaitTicks, 0);
+    op_yield(r);
+}
+// 0x12–0x15 WAIT_LBUTTON_DOWN/UP, WAIT_RBUTTON_DOWN/UP: Maus lesen; ist die Taste (Bit mask von
+// [0x86944]) nicht im gewünschten Zustand oder [0xABC50] gesetzt, den Befehl später wiederholen
+static void wait_button(Regs &r, uint32_t mask, bool down) {
+    if (mem::obj3<uint8_t>(0xABC50) == 0) {
+        mouse_read(r);
+        if (((g(0x86944) & mask) != 0) == down) return;
+    }
+    retry_later(r);
+}
+void op_wait_lbutton_down(Regs &r) { wait_button(r, 1, true); }
+void op_wait_lbutton_up(Regs &r) { wait_button(r, 1, false); }
+void op_wait_rbutton_down(Regs &r) { wait_button(r, 2, true); }
+void op_wait_rbutton_up(Regs &r) { wait_button(r, 2, false); }
+static bool wait_button_ok(uint32_t mask, bool down) {
+    if (mem::obj3<uint8_t>(0xABC50) == 0 && ((mouse_buttons() & mask) != 0) == down) return true;
+    return ready_process(next_process(), 0, proc()) != 0;
+}
+// 0x4E WAIT_SAMPLE n: ohne Maustaste (mit Taste wartet das Original auf das Loslassen) weiter, wenn
+// [0xA6F94] Bit 2 gesetzt, [0x85C89] = 0 oder die Spieldauer des Slots (+0x19 seit +0x15) um ist;
+// sonst später wiederholen
+static bool wait_sample_done(uint32_t &elapsed) {
+    if ((mem::obj3<uint8_t>(0xA6F94) & 4) || mem::obj3<uint8_t>(0x85C89) == 0) return true;
+    const uint32_t s = mem::obj3_lin(0xA447C) + 0x1Du * rd<uint16_t>(g(kPc));
+    elapsed = g(kTicks) - rd<uint32_t>(s + 0x15);
+    return elapsed >= rd<uint32_t>(s + 0x19);
+}
+void op_wait_sample(Regs &r) {
+    mouse_read(r);
+    if (wait_sample_done(r.eax)) g(kPc) += 2;
+    else retry_later(r);
+}
+static bool wait_sample_ok() {
+    uint32_t e;
+    return mouse_buttons() == 0 && (wait_sample_done(e) || ready_process(next_process(), 0, proc()) != 0);
 }
 
 // Bild aus Handle h: Zeiger auf den Kopf (u16 Typ 0x0A/0x0B/0x5753 'SW', s16 Bezugspunkt +2/+4),
@@ -1180,12 +1312,22 @@ void op_remap_pic(Regs &) {
 // Fälle, die das Original übernimmt: Fehlerpfade und RETURN ohne GOSUB (Prozess endet).
 bool script_covers(uint32_t id) {
     switch (id) {
-        case 0x14BD0: return pfield(kGosubDepth) != 0;            // RETURN
+        case 0x14BD0:  // RETURN: Prozessende neben anderen nur, wenn ein Prozess sofort bereit ist
+            return pfield(kGosubDepth) != 0 || rd<uint32_t>(proc()) == proc() || ready_process(next_process(), proc()) != 0;
         case 0x14D20: return pfield(kGosubDepth) < kStackMax;     // GOSUB
         case 0x14C80: return pfield(kForDepth) < kStackMax;       // FOR
         case 0x135F0: return g(kFreeList) != 0;                   // START_PROCESS: kein freier Datensatz
         case 0x14DC0:  // KILL_PROCESS: sich selbst neben anderen beenden wechselt den Prozess
-            return rd<uint8_t>(g(kPc)) != pfield(0x08) || rd<uint32_t>(proc()) == proc();
+            return rd<uint8_t>(g(kPc)) != pfield(0x08) || rd<uint32_t>(proc()) == proc() ||
+                   ready_process(next_process(), proc()) != 0;
+        // Prozesswechsel: nur wenn ohne Warten und ohne Wartefunktion ein Prozess bereit ist
+        case 0x130C0: return ready_process(proc()) != 0;
+        case 0x16F60: return ready_process(next_process()) != 0;
+        case 0x15320: return wait_button_ok(1, true);
+        case 0x15390: return wait_button_ok(1, false);
+        case 0x15400: return wait_button_ok(2, true);
+        case 0x15470: return wait_button_ok(2, false);
+        case 0x16B50: return wait_sample_ok();
         case 0x15720: case 0x17D00: return pfield(kForDepth) != 0;  // NEXT, BREAK
         case 0x15D30: return rd<uint32_t>(sprite(rd<uint8_t>(g(kPc))) + 0x38) != 0;  // SET_ACTUAL_SPRITE
         case 0x168B0: case 0x16AD0: return rd<uint32_t>(cur_sprite()) != 0;  // aktuelles Sprite leer

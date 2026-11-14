@@ -9,6 +9,7 @@
 
 #include "ersatz/ersatz.h"
 #include "gfx/vesa.h"
+#include "input/mouse.h"
 #include "platform/log.h"
 #include "runtime/memory.h"
 
@@ -26,6 +27,7 @@ void run_sound_selftest();
 void run_pcx_selftest();
 void run_walk_selftest();
 void run_copy_virtual_selftest();
+void run_switch_selftest();
 namespace {
 
 constexpr uint32_t kTarget = 0x868BC, kDirtyList = 0x868C0;
@@ -349,6 +351,7 @@ void run_selftest() {
     run_pcx_selftest();
     run_walk_selftest();
     run_copy_virtual_selftest();
+    run_switch_selftest();
 }
 
 // Textausgabe mit den beiden Schriften der Engine (0x867E0 Systemschrift, 0xA102C) [B: Aufrufer
@@ -432,6 +435,7 @@ void run_script_selftest() {
         const auto &op = kOps[size_t(n) % std::size(kOps)];
         auto *pp = static_cast<uint32_t *>(mem::ptr(proc));
         for (int i = 0; i < 0x128 / 4; ++i) pp[i] = any();
+        pp[0] = pp[1] = proc;  // einziger Prozess im Ring (RETURN ohne GOSUB beendet das Skript)
         pp[0x20 / 4] = uint32_t(rnd(0, 3) ? rnd(0, 19) : rnd(0, 1) ? 0 : 20);  // GOSUB-Tiefe
         pp[0x74 / 4] = uint32_t(rnd(0, 3) ? rnd(0, 19) : rnd(0, 1) ? 0 : 20);  // FOR-Tiefe
         auto *pv = static_cast<int32_t *>(mem::ptr(vars));
@@ -541,7 +545,12 @@ void run_process_selftest() {
         mem::obj3<uint32_t>(0xA6848) = code + 1;
         mem::obj3<uint32_t>(0xA6868) = rec(order[size_t(rnd(0, ring - 1))]);
         const uint32_t id = start ? 0x135F0 : 0x14DC0;
-        if (!script_covers(id)) {
+        // Sich selbst neben anderen beenden wechselt den Prozess: mit den zufälligen Wartezeiten und
+        // Wartefunktionen hier nie ausführen (das prüft run_switch_selftest mit eigenem Modell)
+        const uint32_t cur = mem::obj3<uint32_t>(0xA6868);
+        uint32_t own;
+        std::memcpy(&own, mem::ptr(cur + 8), 4);
+        if (!script_covers(id) || (!start && ring > 1 && pc[1] == own)) {
             ++skipped;
             continue;
         }
@@ -552,6 +561,150 @@ void run_process_selftest() {
     std::memcpy(&mem::obj3<uint8_t>(kProcs), saved.data(), saved.size());
     std::memcpy(&mem::obj3<uint8_t>(0xA6830), saved_vm, sizeof saved_vm);
     log::info("Selbsttest Prozessbefehle: %d Fälle, %d Abweichungen (%d dem Original überlassen)", cases, bad, skipped);
+}
+
+// Prozesswechsel (0x130C0), YIELD, Prozessende in RETURN/KILL_PROCESS, WAIT_*BUTTON_*, WAIT_SAMPLE:
+// zufällige Prozessringe mit Wartezeiten an den Grenzen (gerade abgelaufen, ein Takt fehlt, Beginn
+// in der Zukunft) und Wartefunktionen, zufällige Maustasten und Sample-Slots. Ob der Fall ohne
+// Warten und ohne Wartefunktion auskommt, sagt hier ein eigenes Modell aus dem Aufbau des Rings
+// voraus (nicht `script_covers`, damit ein Fehler dort auffällt): Nur dann laufen Original und
+// Ersatz; widerspricht `script_covers`, zählt das als Abweichung.
+void run_switch_selftest() {
+    std::mt19937 rng(1996);
+    auto rnd = [&](int lo, int hi) { return std::uniform_int_distribution<int>(lo, hi)(rng); };
+    constexpr uint32_t kProcs = 0x9273C, kSize = 0x128, kCount = 30, kSlots = 0xA447C, kSlotBytes = 0x1D * 21;
+    struct Save {
+        uint32_t at, size;
+        std::vector<uint8_t> data;
+    };
+    std::vector<Save> saved = {{kProcs, kSize * kCount, {}}, {0xA6830, 0x3C, {}}, {0x8774C, 4, {}}, {0x86944, 12, {}},
+                               {0xABC50, 1, {}},             {0xA6F94, 1, {}},    {0x85C89, 1, {}}, {kSlots, kSlotBytes, {}}};
+    for (Save &v : saved) v.data.assign(&mem::obj3<uint8_t>(v.at), &mem::obj3<uint8_t>(v.at) + v.size);
+    uint32_t saved_buttons;
+    int mx, my;
+    input::mouse::state(saved_buttons, mx, my);
+    const uint32_t base = mem::obj3_lin(kProcs), code = mem::alloc_block(16);
+    auto rec = [&](int i) { return base + kSize * uint32_t(i); };
+    auto w32 = [](uint32_t a, uint32_t v) { std::memcpy(mem::ptr(a), &v, 4); };
+    auto rd32 = [](uint32_t a) {
+        uint32_t v;
+        std::memcpy(&v, mem::ptr(a), 4);
+        return v;
+    };
+    // Wartebeginn und -dauer zur Zeit now; Rückgabe: abgelaufen?
+    auto make_wait = [&](uint32_t now, uint32_t at_start, uint32_t at_ticks, int ready_bias) {
+        const uint32_t k = rnd(0, 3) ? uint32_t(rnd(1, 100000)) : uint32_t(rng()) | 1;
+        const bool ready = rnd(0, 9) < ready_bias;
+        uint32_t start, ticks;
+        if (ready) switch (rnd(0, 4)) {
+                case 0: start = now, ticks = 0; break;
+                case 1: start = now - k, ticks = k; break;                             // gerade abgelaufen
+                case 2: start = now - k, ticks = uint32_t(rnd(0, 1)) * (k / 2); break;
+                case 3: start = now + k, ticks = uint32_t(0) - k; break;               // Beginn in der Zukunft
+                default: start = now - k, ticks = k - 1; break;
+            }
+        else switch (rnd(0, 3)) {
+                case 0: start = now - k, ticks = k + 1 ? k + 1 : k; break;             // ein Takt fehlt
+                case 1: start = now, ticks = uint32_t(rnd(1, 1000000)); break;
+                case 2: start = now - (k >> 1), ticks = 0xFFFFFFFFu; break;
+                default: start = now - (k >> 1), ticks = (k >> 1) + uint32_t(rnd(1, 5000)); break;
+            }
+        w32(at_start, start), w32(at_ticks, ticks);
+        return now - start >= ticks;  // (läuft k + 1 über, ist die Dauer doch erreicht)
+    };
+    static constexpr uint32_t kIds[] = {0x16F60, 0x130C0, 0x14BD0, 0x14DC0, 0x15320, 0x15390, 0x15400, 0x15470, 0x16B50};
+    int cases = 0, bad = 0, skipped = 0, cover_bad = 0;
+    for (int n = 0; n < 18000; ++n) {
+        const uint32_t id = kIds[n % 9];
+        for (uint32_t i = 0; i < kSize * kCount; ++i) static_cast<uint8_t *>(mem::ptr(base))[i] = uint8_t(rng());
+        std::vector<int> order(kCount);
+        for (int i = 0; i < int(kCount); ++i) order[size_t(i)] = i;
+        std::shuffle(order.begin(), order.end(), rng);
+        const int ring = rnd(0, 5) ? rnd(1, 8) : rnd(1, 30), free = rnd(0, 3) ? int(kCount) - ring : 0;
+        const uint32_t now = rnd(0, 3) ? uint32_t(rng()) : uint32_t(rnd(0, 3000));
+        const int ready_bias = rnd(0, 6);
+        std::vector<char> ready(static_cast<size_t>(ring)), fn(static_cast<size_t>(ring));
+        for (int i = 0; i < ring; ++i) {
+            const uint32_t p = rec(order[size_t(i)]);
+            w32(p, rec(order[size_t((i + ring - 1) % ring)]));
+            w32(p + 4, rec(order[size_t((i + 1) % ring)]));
+            w32(p + 8, uint32_t(rnd(0, 10)));
+            ready[size_t(i)] = make_wait(now, p + 0x0C, p + 0x10, ready_bias);
+            w32(p + 0x20, uint32_t(rnd(0, 20)));
+            w32(p + 0x74, uint32_t(rnd(0, 20)));
+            fn[size_t(i)] = rnd(0, 4) == 0;
+            w32(p + 0x124, fn[size_t(i)] ? uint32_t(rng()) | 0x10000 : 0);
+        }
+        for (int i = 0; i < free; ++i) w32(rec(order[size_t(ring + i)]) + 4, i + 1 < free ? rec(order[size_t(ring + i + 1)]) : 0);
+        for (uint32_t a = 0xA6830; a < 0xA686C; a += 4) mem::obj3<uint32_t>(a) = uint32_t(rng());
+        const int cur = rnd(0, ring - 1);
+        const uint32_t curp = rec(order[size_t(cur)]);
+        mem::obj3<uint32_t>(0xA684C) = free ? rec(order[size_t(ring)]) : 0;
+        mem::obj3<uint32_t>(0xA6848) = code + 1;
+        mem::obj3<uint32_t>(0xA6868) = curp;
+        mem::obj3<uint32_t>(0x8774C) = now;
+        auto *pc = static_cast<uint8_t *>(mem::ptr(code));
+        for (int i = 0; i < 16; ++i) pc[i] = uint8_t(rng());
+        // Maus, Sperre, Sample-Slots
+        const uint32_t buttons = rnd(0, 2) ? 0 : uint32_t(rnd(1, 7));
+        input::mouse::set_buttons_for_test(buttons);
+        const bool locked = rnd(0, 4) == 0;
+        mem::obj3<uint8_t>(0xABC50) = locked ? uint8_t(rnd(1, 255)) : 0;
+        for (uint32_t i = 0; i < kSlotBytes; ++i) (&mem::obj3<uint8_t>(kSlots))[i] = uint8_t(rng());
+        const int slot = rnd(0, 20);
+        const bool played = make_wait(now, mem::obj3_lin(kSlots) + 0x1Du * uint32_t(slot) + 0x15,
+                                      mem::obj3_lin(kSlots) + 0x1Du * uint32_t(slot) + 0x19, rnd(0, 10));
+        const uint8_t flags = uint8_t(rng()), sound = rnd(0, 3) ? uint8_t(rnd(1, 255)) : 0;
+        mem::obj3<uint8_t>(0xA6F94) = flags, mem::obj3<uint8_t>(0x85C89) = sound;
+        // Modell: erster bereiter Prozess ab first (count Stück) hat keine Wartefunktion
+        auto fast = [&](int first, int count, int forced) {
+            for (int i = 0; i < count; ++i) {
+                const int k = (first + i) % ring;
+                if (k == forced || ready[size_t(k)]) return !fn[size_t(k)];
+            }
+            return false;
+        };
+        bool ok = true;
+        switch (id) {
+            case 0x16F60: ok = fast(cur + 1, ring, -1); break;
+            case 0x130C0: ok = fast(cur, ring, -1); break;
+            case 0x14BD0:
+                if (rnd(0, 2)) w32(curp + 0x20, 0);
+                ok = rd32(curp + 0x20) != 0 || ring == 1 || fast(cur + 1, ring - 1, -1);
+                break;
+            case 0x14DC0: {
+                const uint32_t own = rd32(curp + 8);
+                if (rnd(0, 3)) pc[1] = uint8_t(own);
+                ok = pc[1] != own || ring == 1 || fast(cur + 1, ring - 1, -1);
+                break;
+            }
+            case 0x16B50:
+                pc[1] = uint8_t(slot), pc[2] = 0;
+                ok = buttons == 0 && ((flags & 4) || sound == 0 || played || fast(cur + 1, ring, cur));
+                break;
+            default: {
+                const uint32_t mask = id == 0x15320 || id == 0x15390 ? 1 : 2;
+                const bool down = id == 0x15320 || id == 0x15400;
+                ok = (!locked && ((buttons & mask) != 0) == down) || fast(cur + 1, ring, cur);
+                break;
+            }
+        }
+        if (script_covers(id) != ok) {
+            ++cover_bad;
+            if (cover_bad <= 5) log::warn("Selbsttest Prozesswechsel: Abdeckung von 0x%X weicht vom Modell ab (Fall %d)", id, n);
+            continue;
+        }
+        if (!ok) {
+            ++skipped;
+            continue;
+        }
+        ++cases;
+        if (!check_call(id, Regs{1, 2, 3, 4, 5, 6, 7}, {})) ++bad;
+    }
+    mem::free_block(code);
+    for (const Save &v : saved) std::memcpy(&mem::obj3<uint8_t>(v.at), v.data.data(), v.size);
+    input::mouse::set_buttons_for_test(saved_buttons);
+    log::info("Selbsttest Prozesswechsel: %d Fälle, %d Abweichungen (%d dem Original überlassen)", cases, bad + cover_bad, skipped);
 }
 
 // Sprite einordnen (0x271B0): eigene Liste zwischen den echten Kopf- und Ende-Datensätzen

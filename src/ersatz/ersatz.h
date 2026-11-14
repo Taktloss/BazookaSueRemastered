@@ -128,6 +128,14 @@ void op_point_from_mouse(Regs &r);
 void op_del_sprite(Regs &r);
 void op_start_process(Regs &r);
 void op_kill_process(Regs &r);
+// Prozesswechsel ohne Warten (0x130C0), YIELD und die Wartebefehle darauf (script.cpp)
+void process_switch(Regs &r);
+void op_yield(Regs &r);
+void op_wait_lbutton_down(Regs &r);
+void op_wait_lbutton_up(Regs &r);
+void op_wait_rbutton_down(Regs &r);
+void op_wait_rbutton_up(Regs &r);
+void op_wait_sample(Regs &r);
 // Sprite nach Priorität einordnen und ausgeben (0x271B0, sprites.cpp)
 void place_sprite(Regs &r);
 void op_set_sprite(Regs &r);
