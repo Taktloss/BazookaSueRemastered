@@ -210,7 +210,10 @@ void OplDriver::note_on(int ch, int note, int vel) {
         if (sm->vol != 0x80) s = s * sm->vol / 128;
         s >>= 1;
         const int pan = sm->pan != 0x80 ? sm->pan : c.pan;
-        const float g = s / 127.0f, pr = std::clamp(pan / 127.0f, 0.0f, 1.0f);
+        // Lautstärkebyte → Pegel quadratisch: In DOSBox-X ist das Schlagzeug von TOWNS2 (Byte 11–14) 0,102-mal
+        // so laut wie linear gerechnet, (12,5/127)² = 0,097; bei 127 (Hintergrundschleifen) Gewinn 1,0
+        // (docs/sound.md §4.1) [B für DOSBox-X; wo die Bibliothek das rechnet, ist offen].
+        const float lin = s / 127.0f, g = lin * lin, pr = std::clamp(pan / 127.0f, 0.0f, 1.0f);
         // Tonhöhe bei Programmsamples (note − o + 64) noch nicht umgesetzt [V]
         m_samples.push_back({sm->frames, 0, g * std::min(1.0f, 2 * (1 - pr)), g * std::min(1.0f, 2 * pr)});
         return;

@@ -78,12 +78,19 @@ Glue-Funktionen prüfen zuerst `[0x85C89]` (Sound aktiv).
 - **Gleichanteil behoben:** Viele WAVs haben einen Gleichanteil (MYTBG1 +0,13, MYAUTO1 +0,17,
   sanda +0,17). Im Original fällt er auf 0 (Ausgang einer Soundkarte über Kondensatoren), im Port
   summierte er sich auf 0,15–0,3 und schnitt die Spitzen ab. Jetzt Hochpass 5 Hz im Mixer.
-- **Musik zu laut behoben:** Die Hintergrundschleife MYTBG1 ist in beiden Aufnahmen gleich laut
-  (Matched Filter gegen die WAV, Gewinn 0,98 bzw. 0,99), der Rest (Musik + übrige Effekte) war im
-  Port 2,4-mal so laut (RMS 0,0154 gegen 0,0065). Die Pegelformel der Bibliothek stimmt; es fehlte
-  das Verhältnis FM zu Samples. Musikstrom jetzt mit Faktor 0,42: gesamt 0,0127 gegen 0,0124, Rest
-  0,0066 gegen 0,0065 (Median über 40 s). Nur an dieser Szene und an DOSBox-X gemessen **[V]** für
-  echte Hardware.
+- **Musik und Schlagzeug wie im Original:** Gemessen mit bekannten Hintergrundschleifen (Matched Filter
+  gegen die WAV, je 1 s, Median über 50 s) und getrennten Kanälen (`MIXER SB 0` bzw. `MIXER FM 0` in
+  DOSBox-X, im Port die jeweils andere Quelle stumm), in zwei Szenen mit verschiedenen Songs:
+  - FM allein: Port ungedämpft das 1/0,726-Fache des Originals, in TOWN1 (TOWNS2) und SUMPF
+    (SUMPFLA2) gleich. Jetzt Faktor 0,726 nur auf den ymfm-Ausgang.
+  - Schlagzeug-Samples (TOWNS2: 1841 Noten auf Kanal 10, Lautstärkebyte 11–14; SUMPFLA2 hat keins):
+    im Original 0,102-mal so laut wie linear gerechnet. Mit quadratischer Kurve (Byte/127)² ergibt
+    sich 0,100; bei 127 bleibt es 1,0 (Schleifen). Exponent aus beiden Punkten 1,98. Wo die
+    Bibliothek das rechnet (Tabelle im Mischer?), ist nicht gefunden.
+  - Ergebnis TOWN1: gesamt 0,0124 gegen 0,0124, Rest nach Abzug der Schleife 0,0066 gegen 0,0067.
+    SUMPF: gesamt 0,0491 gegen 0,0473, Rest 0,0084 gegen 0,0102 (Zufallseffekte; die
+    11-kHz-Schleife SUMPF1 lässt sich im Original schlechter abziehen, Gewinn 0,917 gegen 0,986).
+  - Alles gegen DOSBox-X gemessen **[B]**, für echte Hardware **[V]**.
 
 ## 5. Offen
 
@@ -91,9 +98,11 @@ Glue-Funktionen prüfen zuerst `[0x85C89]` (Sound aktiv).
   zu den Effekten, Tempo.
 - Nicht nachgebaut: zweistimmiges Pan 17–47, das Aufräumen nach 330 ms, 4-Op-Bänke (werden nie
   benutzt), Tonhöhe bei Programmsamples (`i`-Einträge, kommen nicht vor).
-- Pegel: mit einer zweiten Szene/einem anderen Song gegenprüfen (Faktor 0,42 stammt aus TOWN1 mit
-  TOWNS2.MID). Klangfarben und Tempo der Musik noch nicht verglichen.
-- Lautstärkekurve und Pan der Bibliothek nachmessen (DOSBox-X).
+- Lautstärkekurve der Spieleffekte (Glue `sample_play`, Slot +0x0C): Der Port rechnet linear. Gilt
+  im Original dieselbe quadratische Kurve wie beim Schlagzeug, sind Effekte mit Lautstärke < 127
+  (`SAMPLE_PLAY_PV`, Optionsmenü) im Port zu laut **[V]**; messen mit einem Effekt bekannter
+  Lautstärke. Klangfarben und Tempo der Musik noch nicht verglichen.
+- Pan der Bibliothek nachmessen (DOSBox-X).
 
 ## 6. Musik als OPL3-FM **[B]** (Analyse vom 2026-11-08, statisch)
 

@@ -1,3 +1,4 @@
+#include <cmath>
 #include "audio/music.h"
 
 #include <SDL3/SDL.h>
@@ -50,7 +51,15 @@ void dispatch(const MidiEvent &e) {
     }
 }
 
-constexpr float kMusicGain = 0.42f;
+// FM-Pegel wie im Original: In DOSBox-X (SB16) liegt die FM-Musik allein (Digitalkanal stumm) beim
+// 0,726-Fachen des ungedämpften ymfm-Ausgangs, in zwei Szenen mit verschiedenen Songs gleich (TOWNS2,
+// SUMPFLA2; docs/sound.md §4.1) [B für DOSBox-X, V für echte Hardware]. Die Schlagzeug-Samples
+// (mix_samples) laufen im Original über den Digitalkanal und bleiben ungedämpft.
+constexpr float kFmGain = 0.726f;
+void generate_fm(int16_t *out, int n) {
+    g_opl->generate(out, n);
+    for (int i = 0; i < 2 * n; ++i) out[i] = int16_t(std::lround(out[i] * kFmGain));
+}
 
 void SDLCALL feed(void *, SDL_AudioStream *stream, int additional, int) {
     int frames = std::max(additional / 4, 64);
@@ -64,7 +73,7 @@ void SDLCALL feed(void *, SDL_AudioStream *stream, int additional, int) {
                 dispatch(g_song.events[g_next++]);
             if (g_driver->has_pending()) {
                 // ein Sample zwischen Key-off und Key-on, sonst sieht der Emulator keine Flanke
-                g_opl->generate(out, 1);
+                generate_fm(out, 1);
                 g_driver->mix_samples(out, 1);
                 g_driver->flush_pending();
                 out += 2;
@@ -82,7 +91,7 @@ void SDLCALL feed(void *, SDL_AudioStream *stream, int additional, int) {
                 g_tick += n * g_ticks_per_sample;
             }
         }
-        g_opl->generate(out, n);
+        generate_fm(out, n);
         g_driver->mix_samples(out, n);
         out += 2 * n;
         frames -= n;
@@ -102,10 +111,6 @@ void init() {
         log::warn("Musik: Audiogerät: %s", SDL_GetError());
         return;
     }
-    // Verhältnis FM-Musik zu Samples wie im Original: In DOSBox-X (SB16) ist die Musik gegenüber der
-    // Hintergrundschleife MYTBG1 2,4-mal leiser als im Port ohne Abschwächung (erste Szene,
-    // 2026-11-14, docs/sound.md §4.1) [B für DOSBox-X, V für echte Hardware].
-    SDL_SetAudioStreamGain(g_stream, kMusicGain);
     SDL_ResumeAudioStreamDevice(g_stream);
 }
 
