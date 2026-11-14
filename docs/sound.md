@@ -78,6 +78,12 @@ Glue-Funktionen prüfen zuerst `[0x85C89]` (Sound aktiv).
 - **Gleichanteil behoben:** Viele WAVs haben einen Gleichanteil (MYTBG1 +0,13, MYAUTO1 +0,17,
   sanda +0,17). Im Original fällt er auf 0 (Ausgang einer Soundkarte über Kondensatoren), im Port
   summierte er sich auf 0,15–0,3 und schnitt die Spitzen ab. Jetzt Hochpass 5 Hz im Mixer.
+- **Musik zu laut behoben:** Die Hintergrundschleife MYTBG1 ist in beiden Aufnahmen gleich laut
+  (Matched Filter gegen die WAV, Gewinn 0,98 bzw. 0,99), der Rest (Musik + übrige Effekte) war im
+  Port 2,4-mal so laut (RMS 0,0154 gegen 0,0065). Die Pegelformel der Bibliothek stimmt; es fehlte
+  das Verhältnis FM zu Samples. Musikstrom jetzt mit Faktor 0,42: gesamt 0,0127 gegen 0,0124, Rest
+  0,0066 gegen 0,0065 (Median über 40 s). Nur an dieser Szene und an DOSBox-X gemessen **[V]** für
+  echte Hardware.
 
 ## 5. Offen
 
@@ -85,10 +91,8 @@ Glue-Funktionen prüfen zuerst `[0x85C89]` (Sound aktiv).
   zu den Effekten, Tempo.
 - Nicht nachgebaut: zweistimmiges Pan 17–47, das Aufräumen nach 330 ms, 4-Op-Bänke (werden nie
   benutzt), Tonhöhe bei Programmsamples (`i`-Einträge, kommen nicht vor).
-- Pegel: Die Effekte wirken lauter als im Original (Aufnahme der ersten Szene, 2026-11-14: im
-  Dauerzustand RMS 0,019 gegen 0,0127, Unfall bis 1,0 gegen 0,48). Ausrichten der Aufnahmen geht
-  nicht, weil Effekte zufällig starten; ein Vergleich je Sample steht aus. Prüfen, ob die Bibliothek
-  die Stimmen absenkt.
+- Pegel: mit einer zweiten Szene/einem anderen Song gegenprüfen (Faktor 0,42 stammt aus TOWN1 mit
+  TOWNS2.MID). Klangfarben und Tempo der Musik noch nicht verglichen.
 - Lautstärkekurve und Pan der Bibliothek nachmessen (DOSBox-X).
 
 ## 6. Musik als OPL3-FM **[B]** (Analyse vom 2026-11-08, statisch)

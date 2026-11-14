@@ -50,6 +50,8 @@ void dispatch(const MidiEvent &e) {
     }
 }
 
+constexpr float kMusicGain = 0.42f;
+
 void SDLCALL feed(void *, SDL_AudioStream *stream, int additional, int) {
     int frames = std::max(additional / 4, 64);
     g_buf.resize(size_t(frames) * 2);
@@ -100,6 +102,10 @@ void init() {
         log::warn("Musik: Audiogerät: %s", SDL_GetError());
         return;
     }
+    // Verhältnis FM-Musik zu Samples wie im Original: In DOSBox-X (SB16) ist die Musik gegenüber der
+    // Hintergrundschleife MYTBG1 2,4-mal leiser als im Port ohne Abschwächung (erste Szene,
+    // 2026-11-14, docs/sound.md §4.1) [B für DOSBox-X, V für echte Hardware].
+    SDL_SetAudioStreamGain(g_stream, kMusicGain);
     SDL_ResumeAudioStreamDevice(g_stream);
 }
 
