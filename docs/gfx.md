@@ -73,8 +73,9 @@ Start über `BS_RAUM`, Foto alle 6 Bilder, jedes Foto gegen alle Bilder von
 | `EXTRO` | `THEEXTRO.FLC` (150 ms je Bild) | 289 (107) | 106 | ≤ 0,36 % |
 
 Bildinhalt, Palette und Lage stimmen; fehlende Bilder fallen zwischen zwei Fotos. Danach geht es wie
-im Original weiter (Raumszene bzw. nach `EXTRO` Textmodus und Ende). Nicht geprüft: die genaue
-Dauer (ohne Fenster laufen die Bilder nicht im festen Anzeigetakt), Filme in Räumen, die erst eine
+im Original weiter (Raumszene bzw. nach `EXTRO` Textmodus und Ende). `EXTRO` vom Nutzer im Fenster
+angesehen: Tempo und Ablauf passen (2026-11-14). Nicht gemessen: die genaue Dauer (ohne Fenster
+laufen die Bilder nicht im festen Anzeigetakt), Filme in Räumen, die erst eine
 Handlung auslöst (gleicher Befehl), und `TOWN2` mit Film aus einem Handle (Bit 0x02).
 
 ## 4. Meilenstein „Grafik“ **[B]** (2026-11-08)
