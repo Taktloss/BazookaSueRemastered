@@ -194,3 +194,4 @@ loc_17DB0,1,call bs_hook_17DB0|cmp byte [bs_hook_skip], 0|je loc_17DB0_orig|RET|
 loc_17E50,2,call bs_hook_17E50|cmp byte [bs_hook_skip], 0|je loc_17E50_orig|RET|loc_17E50_orig:|BS_FIRST_17E50 ; Port: Ersatz MUSIC_STOP
 loc_16F50,5,call bs_hook_16F50|cmp byte [bs_hook_skip], 0|je loc_16F50_orig|RET|loc_16F50_orig:|BS_FIRST_16F50 ; Port: Ersatz EXAMINE_MENU
 loc_17ED0,5,call bs_hook_17ED0|cmp byte [bs_hook_skip], 0|je loc_17ED0_orig|RET|loc_17ED0_orig:|BS_FIRST_17ED0 ; Port: Ersatz MUSIC_RESTORE
+loc_156E0,1,call bs_hook_156E0|cmp byte [bs_hook_skip], 0|je loc_156E0_orig|RET|loc_156E0_orig:|PUSH32 edx ; Port: BS_RAUM (Startraum umleiten)

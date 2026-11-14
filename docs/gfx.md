@@ -54,6 +54,29 @@ SDL_VIDEO_DRIVER=offscreen BS_SHOTS=<Verzeichnis> BS_SHOT_EVERY=60 build/bazooka
 ```
 speichert jedes 60. Bild als BMP.
 
+`BS_RAUM=<Skript>` (Entwicklerhilfe, nicht im Original) leitet den ersten Raumwechsel aus `CHEAT`
+(`LOAD_SCRIPT 0x9A`, `TOWN1`) auf das genannte Skript um, z. B. `CUT3` oder `EXTRO`
+(`src/game/start_room.cpp`). Damit lassen sich Zwischensequenzen ohne Spielstand ansteuern.
+
+### 3.1 Zwischensequenzen **[B]** (2026-11-14)
+
+Filme (`PLAY_ANIM_FILE`, docs/formats/code.md §3.2) gegen eine unabhängige Dekodierung geprüft:
+Start über `BS_RAUM`, Foto alle 6 Bilder, jedes Foto gegen alle Bilder von
+`ffmpeg -i <FLC> -vsync 0` (bestes Bild, Pixel mit mehr als 12 Abweichung in einem Kanal).
+
+| Skript | Film | Bilder (verschieden) | gesehen | Abweichung im Film |
+|---|---|---|---|---|
+| `CUT3` | `MOTNIGH0.FLC` | 73 | alle Wechsel | ≤ 0,15 % (Mauszeiger) |
+| `CUT1` | `BIB_DOWN.FLC` (320×240, mittig) | 143 (80) | 65 | 0 % |
+| `CUT4` | `TIRED1.FLC` | 21 (19) | 17 | ≤ 0,08 % |
+| `CUT5` | `INI1.FLC` | 168 (25) | 25 | ≤ 0,13 % |
+| `EXTRO` | `THEEXTRO.FLC` (150 ms je Bild) | 289 (107) | 106 | ≤ 0,36 % |
+
+Bildinhalt, Palette und Lage stimmen; fehlende Bilder fallen zwischen zwei Fotos. Danach geht es wie
+im Original weiter (Raumszene bzw. nach `EXTRO` Textmodus und Ende). Nicht geprüft: die genaue
+Dauer (ohne Fenster laufen die Bilder nicht im festen Anzeigetakt), Filme in Räumen, die erst eine
+Handlung auslöst (gleicher Befehl), und `TOWN2` mit Film aus einem Handle (Bit 0x02).
+
 ## 4. Meilenstein „Grafik“ **[B]** (2026-11-08)
 
 Die erste Szene (Straße mit Hotel, Subway-Schild, Rathaus) erscheint in 640×480 mit richtiger Palette,

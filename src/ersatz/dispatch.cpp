@@ -10,6 +10,7 @@
 #include "ersatz/ersatz.h"
 #include "gfx/vesa.h"
 #include "gfx/vga.h"
+#include "game/start_room.h"
 #include "platform/log.h"
 #include "runtime/game_state.h"
 #include "runtime/memory.h"
@@ -586,6 +587,7 @@ void call_guest(uint32_t addr, Regs &r, const std::vector<uint32_t> &args) {
 // Rückgabe 1: Original überspringen (Register stehen in *r), 0: Original ausführen.
 extern "C" uint32_t bs_hook_dispatch(uint32_t id, bs::ersatz::Regs *r) {
     using namespace bs::ersatz;
+    if (id == 0x156E0) return bs::start_room::before_load_script(bs::mem::obj3<uint32_t>(0xA6848)), 0;  // BS_RAUM, auch bei BS_ERSATZ=aus
     const Mode m = mode();
     if (m == Mode::Off) return 0;
     // BS_ERSATZ_OHNE=139A0,13BD0: diese Funktionen immer als Original (zum Eingrenzen)
