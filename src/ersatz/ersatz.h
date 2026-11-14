@@ -161,6 +161,7 @@ void op_set_walkpoints(Regs &r);
 void op_set_size(Regs &r);
 void op_copy_virtual(Regs &r);
 void op_fade_pal(Regs &r);
+void op_debug(Regs &r);
 using GlueFn = uint32_t (*)(uint32_t, uint32_t, uint32_t, uint32_t);
 // Für glue.cpp: Aufruf ausführen, im Prüfmodus (Lauf des Originals) dabei aufzeichnen
 uint32_t glue_call(uint32_t id, GlueFn impl, uint32_t a, uint32_t d, uint32_t b, uint32_t c);

@@ -27,6 +27,7 @@ void run_sound_selftest();
 void run_pcx_selftest();
 void run_walk_selftest();
 void run_copy_virtual_selftest();
+void run_debug_selftest();
 void run_switch_selftest();
 namespace {
 
@@ -351,6 +352,7 @@ void run_selftest() {
     run_pcx_selftest();
     run_walk_selftest();
     run_copy_virtual_selftest();
+    run_debug_selftest();
     run_switch_selftest();
 }
 
@@ -612,10 +614,12 @@ void run_switch_selftest() {
         w32(at_start, start), w32(at_ticks, ticks);
         return now - start >= ticks;  // (läuft k + 1 über, ist die Dauer doch erreicht)
     };
-    static constexpr uint32_t kIds[] = {0x16F60, 0x130C0, 0x14BD0, 0x14DC0, 0x15320, 0x15390, 0x15400, 0x15470, 0x16B50};
+    // 0x13BD0: DEBUG mit Unterbefehl 0x02 WALK_TO (Wartefunktion setzen, abgeben)
+    static constexpr uint32_t kIds[] = {0x16F60, 0x130C0, 0x14BD0, 0x14DC0, 0x15320, 0x15390, 0x15400, 0x15470, 0x16B50, 0x13BD0};
+    constexpr int kNumIds = int(sizeof kIds / sizeof kIds[0]);
     int cases = 0, bad = 0, skipped = 0, cover_bad = 0;
-    for (int n = 0; n < 18000; ++n) {
-        const uint32_t id = kIds[n % 9];
+    for (int n = 0; n < 2000 * kNumIds; ++n) {
+        const uint32_t id = kIds[n % kNumIds];
         for (uint32_t i = 0; i < kSize * kCount; ++i) static_cast<uint8_t *>(mem::ptr(base))[i] = uint8_t(rng());
         std::vector<int> order(kCount);
         for (int i = 0; i < int(kCount); ++i) order[size_t(i)] = i;
@@ -667,6 +671,14 @@ void run_switch_selftest() {
         bool ok = true;
         switch (id) {
             case 0x16F60: ok = fast(cur + 1, ring, -1); break;
+            case 0x13BD0: {  // der laufende Prozess hat danach die Wartefunktion von WALK_TO
+                pc[1] = 0x02;
+                const char own = fn[size_t(cur)];
+                fn[size_t(cur)] = 1;
+                ok = fast(cur + 1, ring, -1);
+                fn[size_t(cur)] = own;
+                break;
+            }
             case 0x130C0: ok = fast(cur, ring, -1); break;
             case 0x14BD0:
                 if (rnd(0, 2)) w32(curp + 0x20, 0);
@@ -705,6 +717,64 @@ void run_switch_selftest() {
     for (const Save &v : saved) std::memcpy(&mem::obj3<uint8_t>(v.at), v.data.data(), v.size);
     input::mouse::set_buttons_for_test(saved_buttons);
     log::info("Selbsttest Prozesswechsel: %d Fälle, %d Abweichungen (%d dem Original überlassen)", cases, bad + cover_bad, skipped);
+}
+
+// DEBUG (0x13BD0) ohne WALK_TO: NOPs, TEXT_CLEAR mit eingehängtem oder leerem Textsprite,
+// SCROLL_FOLLOW mit zufälligem Punkt, Scroll-Rest und Merkern in der aktuellen Ansicht (0x23DA0
+// läuft in beiden Läufen als Original), SUE_POS_STORE, nicht ersetzte Unterbefehle (Abdeckung).
+void run_debug_selftest() {
+    std::mt19937 rng(1996);
+    auto rnd = [&](int lo, int hi) { return std::uniform_int_distribution<int>(lo, hi)(rng); };
+    struct Save { uint32_t addr, size; std::vector<uint8_t> data; };
+    std::vector<Save> saved = {{0xA6830, 0x3C, {}}, {0xAB958, 0x46, {}}, {0xABC51, 1, {}}, {0xA0DD4, 600, {}}, {0x949EC, 4, {}},
+                               {0xABA2E, 6, {}}, {0xABC57, 1, {}}, {0xABC5F, 1, {}}, {0x86918, 4, {}}, {0xABC6C, 0x7C, {}},
+                               {0xABEF6, 0xD, {}}, {0xA6F78, 0x10, {}}, {0xA6F8C, 4, {}}};
+    for (Save &v : saved) v.data.assign(&mem::obj3<uint8_t>(v.addr), &mem::obj3<uint8_t>(v.addr) + v.size);
+    const uint32_t code = mem::alloc_block(8), nb = mem::alloc_block(0x100);
+    int cases = 0, bad = 0, skipped = 0;
+    set_trace_only(true);
+    static constexpr uint8_t kSubs[] = {0x00, 0x0C, 0x06, 0x06, 0x08, 0x08, 0x08, 0x1A, 0x07, 0x5D, 0x5E, 0x5F, 0x60, 0x33};
+    for (int n = 0; n < 1400; ++n) {
+        const uint8_t sub = kSubs[size_t(n) % sizeof kSubs];
+        auto *pc = static_cast<uint8_t *>(mem::ptr(code));
+        pc[0] = sub;
+        for (int i = 1; i < 8; ++i) pc[i] = uint8_t(rng());
+        mem::obj3<uint32_t>(0xA6848) = code;
+        // Punkt oft genau an den Schwellen (200/300 bzw. 140/238 vom Rand der Ansicht)
+        auto near = [&](uint32_t view, uint32_t size, int lo, int hi, int wide) {
+            const int32_t v = int32_t(mem::obj3<uint32_t>(view)), sz = int32_t(mem::obj3<uint32_t>(size));
+            const int edge[] = {lo, hi, sz - lo, sz - hi};
+            const int32_t d = rnd(0, 2) ? edge[rnd(0, 3)] + rnd(-1, 1) : rnd(-200, wide);
+            return uint32_t(v + d);
+        };
+        mem::obj3<uint32_t>(0xA6830) = near(0xABCC8, 0xABC90, 200, 300, 1600);
+        mem::obj3<uint32_t>(0xA6834) = near(0xABC84, 0xABC94, 140, 238, 900);
+        mem::obj3<uint16_t>(0xABA2E) = uint16_t(rng());
+        mem::obj3<uint16_t>(0xABA30) = uint16_t(rnd(-300, 300)), mem::obj3<uint16_t>(0xABA32) = uint16_t(rnd(-300, 300));
+        mem::obj3<uint8_t>(0xABC57) = uint8_t(rnd(0, 1)), mem::obj3<uint8_t>(0xABC5F) = uint8_t(rnd(0, 1));
+        mem::obj3<uint8_t>(0xABC51) = uint8_t(rnd(0, 4) == 0);
+        mem::obj3<uint32_t>(0xA6F78) = uint32_t(rng()), mem::obj3<uint32_t>(0xA6F84) = uint32_t(rng());
+        for (int k = 0; k < 6; ++k) mem::obj3<uint8_t>(0xA0DD4 + 0x64 * uint32_t(k)) = uint8_t(rnd(0, 2) ? rnd(32, 120) : 0);
+        // Textsprite zwischen zwei eigenen Nachbarn, Bereich im Bild
+        const uint32_t s = mem::obj3_lin(0xAB958), prev = nb, next = nb + 0x80;
+        const int linked = rnd(0, 5);
+        auto w32 = [](uint32_t a, uint32_t v) { std::memcpy(mem::ptr(a), &v, 4); };
+        w32(s, linked ? prev : 0), w32(s + 4, next), w32(prev + 4, s), w32(next, s);
+        w32(s + 0x1E, uint32_t(rnd(-50, 600))), w32(s + 0x22, uint32_t(rnd(-50, 400)));
+        w32(s + 0x2E, uint32_t(rnd(0, 300))), w32(s + 0x32, uint32_t(rnd(0, 200)));
+        mem::obj3<uint32_t>(0xAB990) = rnd(0, 3) ? uint32_t(rng()) | 1 : 0;
+        mem::obj3<uint32_t>(0xA6F8C) = rnd(0, 5) ? uint32_t(rng()) | 1 : 0;
+        if (!script_covers(0x13BD0)) {
+            ++skipped;
+            continue;
+        }
+        ++cases;
+        if (!check_call(0x13BD0, Regs{1, 2, 3, 4, 5, 6, 7}, {})) ++bad;
+    }
+    set_trace_only(false);
+    mem::free_block(nb), mem::free_block(code);
+    for (const Save &v : saved) std::memcpy(&mem::obj3<uint8_t>(v.addr), v.data.data(), v.size);
+    log::info("Selbsttest DEBUG: %d Fälle, %d Abweichungen (%d dem Original überlassen)", cases, bad, skipped);
 }
 
 // Sprite einordnen (0x271B0): eigene Liste zwischen den echten Kopf- und Ende-Datensätzen

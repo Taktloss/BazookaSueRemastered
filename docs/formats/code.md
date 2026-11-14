@@ -221,8 +221,8 @@ Unterbefehl u8; nur 0x5D und 0x5E lesen danach 4 × u16. Andere Werte → „DEB
 | 0x02 | Wartefunktion 0x1C600 | WALK_TO | Sue läuft zum Punkt (Wegsuche 0x1D7F0), Prozess wartet **[B]**; 1005 Mal benutzt |
 | 0x06 | 0x13ED0 | TEXT_CLEAR | Textanzeige entfernen, Zeilenpuffer leeren **[B]** |
 | 0x07 | 0x13C7E | TEXT_SHOW | Zeilenpuffer mit dem Zeichensatz am Punkt zeichnen (zentriert, im Bild gehalten) **[B]** |
-| 0x08 | 0x13F59 | SCROLL_FOLLOW | Scrollen, wenn der Punkt nahe am Rand ist **[V]** |
-| 0x1A | 0x1410B | SUE_POS_STORE | Sues Position nach 0x949EC/0x949EE **[V]** |
+| 0x08 | 0x13F59 | SCROLL_FOLLOW | Punkt näher als 200 (mit Merker 300) bzw. 140 (238) am Rand der Ansicht: je Aufruf 1 Pixel waagerecht bzw. ½ Pixel senkrecht dorthin scrollen (Festkomma mit Rest, 0x23DA0) **[B]** |
+| 0x1A | 0x1410B | SUE_POS_STORE | Sues Lage ([0xA6F78], [0xA6F84] Festkomma ÷ 256) nach 0x949EC/0x949EE, [0xABA2E] = 0 **[B]** |
 | 0x5D | 0x1413A | CLEAR_RECT | `x y w h` mit Farbe 0 füllen **[B]** |
 | 0x5E | 0x141C9 | SET_VIEW | `w w w w` an 0x1E8B0 **[V]** |
 | 0x5F | 0x14229 | RESET_VIEW | 0x1E8B0(0,0,0,0) **[V]** |

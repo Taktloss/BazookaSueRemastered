@@ -398,6 +398,83 @@ void op_yield(Regs &r) {
     resume_process(ready_process(next_process()), r);
     poll_timer();
 }
+// 0x09 DEBUG u: Unterbefehle (docs/formats/code.md §3.1). Ersetzt: 0x00/0x0C nichts, 0x02 WALK_TO
+// (Wartefunktion 0x1C600 setzen und abgeben wie YIELD), 0x06 TEXT_CLEAR (Textsprite 0xAB958 aus
+// der Liste nehmen und seinen Bereich ausgeben wie 0x23980, Zeilen 0xA0DD4 leeren, [0xAB990] = 0),
+// 0x08 SCROLL_FOLLOW (Punkt näher als 200/300 bzw. 140/238 am Rand der Ansicht: Schritt ±256 bzw.
+// ±128 in 1/256, Rest in [0xABA30]/[0xABA32], Merker [0xABC5F]/[0xABC57] für die weitere Grenze;
+// scrollen über 0x23DA0, das beim Original bleibt),
+// 0x1A SUE_POS_STORE (Sues Lage [0xA6F78]/[0xA6F84] >> 8 nach 0x949EC/0x949EE, [0xABA2E] = 0).
+// Alles andere, WALK_TO ohne bereiten Prozess und Fehler übernimmt das Original.
+// Wartefunktionen stehen als Adresse des rekompilierten Codes im Datensatz (Fixup), nicht als 0x1C600
+extern "C" uint8_t bs_orig_23DA0[], bs_orig_1C600[];
+constexpr uint32_t kTextSprite = 0xAB958;
+static uint32_t walk_fn() { return uint32_t(reinterpret_cast<uintptr_t>(bs_orig_1C600)); }
+static int32_t follow_step(int32_t d, int32_t lo, int32_t hi, int32_t size, int32_t step, uint8_t &held) {
+    if (d < lo || (d < hi && held)) return held = 1, -step;
+    if (d > size - lo || (d > size - hi && held)) return held = 1, step;
+    return held = 0, 0;
+}
+static void scroll_follow(Regs &r) {
+    if (mem::obj3<uint8_t>(0xABC51)) return;
+    uint8_t &hx = mem::obj3<uint8_t>(0xABC5F), &hy = mem::obj3<uint8_t>(0xABC57);
+    const int32_t vx = int32_t(g(0xABCC8)), vy = int32_t(g(0xABC84));
+    const int32_t dx = follow_step(int32_t(g(0xA6830)) - vx, 200, 300, int32_t(g(0xABC90)), 256, hx);
+    const int32_t dy = follow_step(int32_t(g(0xA6834)) - vy, 140, 238, int32_t(g(0xABC94)), 128, hy);
+    auto advance = [](uint32_t a, int32_t d) {
+        const int16_t v = int16_t(mem::obj3<uint16_t>(a) + d);
+        mem::obj3<uint16_t>(a) = uint16_t(int16_t(v % 256));
+        return int32_t(v) / 256;
+    };
+    const int32_t sx = advance(0xABA30, dx), sy = advance(0xABA32, dy);
+    Regs v{};
+    v.eax = uint32_t(vx + sx), v.edx = uint32_t(vy + sy), v.ecx = uint32_t(vx), v.ebx = uint32_t(vy);
+    call_guest(uint32_t(reinterpret_cast<uintptr_t>(bs_orig_23DA0)), v);
+    r.eax = v.eax;
+    if (int32_t(g(0xABCC8)) == vx && sx != 0) hx = 0;
+    if (int32_t(g(0xABC84)) == vy && sy != 0) hy = 0;
+}
+void op_debug(Regs &r) {
+    const uint8_t sub = take<uint8_t>();
+    if (sub == 0x02) {
+        wr<uint32_t>(proc() + kWaitFn, walk_fn());
+        return op_yield(r);
+    }
+    if (sub == 0x06) {
+        if (g(0xAB990) == 0) return;
+        mem::obj3<uint8_t>(0xABC51) = 0;
+        const uint32_t s = mem::obj3_lin(kTextSprite), prev = rd<uint32_t>(s), next = rd<uint32_t>(s + 4);
+        wr<uint32_t>(prev + 4, next);
+        wr<uint32_t>(next, prev);
+        update_area(rd<int32_t>(s + 0x1E), rd<int32_t>(s + 0x22), rd<int32_t>(s + 0x2E), rd<int32_t>(s + 0x32), false);
+        wr<uint32_t>(s, 0);
+        for (uint32_t k = 0; k < 6; ++k) mem::obj3<uint8_t>(0xA0DD4 + 0x64 * k) = 0;
+        g(0xAB990) = 0;
+        return;
+    }
+    if (sub == 0x08) return scroll_follow(r);
+    if (sub == 0x1A) {
+        mem::obj3<uint16_t>(0x949EC) = uint16_t(int32_t(g(0xA6F78)) >> 8);
+        mem::obj3<uint16_t>(0xABA2E) = 0;
+        mem::obj3<uint16_t>(0x949EE) = uint16_t(int32_t(g(0xA6F84)) >> 8);
+    }
+}
+static bool debug_ok() {
+    switch (rd<uint8_t>(g(kPc))) {
+        case 0x00: case 0x0C: case 0x08: case 0x1A: return true;
+        case 0x02: {
+            const uint32_t old = rd<uint32_t>(proc() + kWaitFn);
+            wr<uint32_t>(proc() + kWaitFn, walk_fn());
+            const bool ok = ready_process(next_process()) != 0;
+            wr<uint32_t>(proc() + kWaitFn, old);
+            return ok;
+        }
+        case 0x06:
+            return g(0xA6F8C) != 0 && (g(0xAB990) == 0 || rd<uint32_t>(mem::obj3_lin(kTextSprite)) != 0);
+        default: return false;
+    }
+}
+
 // Befehl später wiederholen: PC zurück auf den Opcode, Wartezeit 0 ab jetzt, abgeben
 static void retry_later(Regs &r) {
     g(kPc) -= 1;
@@ -1323,6 +1400,7 @@ bool script_covers(uint32_t id) {
         // Prozesswechsel: nur wenn ohne Warten und ohne Wartefunktion ein Prozess bereit ist
         case 0x130C0: return ready_process(proc()) != 0;
         case 0x16F60: return ready_process(next_process()) != 0;
+        case 0x13BD0: return debug_ok();
         case 0x15320: return wait_button_ok(1, true);
         case 0x15390: return wait_button_ok(1, false);
         case 0x15400: return wait_button_ok(2, true);
@@ -1395,6 +1473,23 @@ void script_ranges(uint32_t id, std::vector<std::pair<uint32_t, uint32_t>> &out)
             if (!remap_plan(pc, m)) break;
             if (mem::containing_block(m.start, &start, &size)) out.push_back({start, size});
             else if (m.count) out.push_back({m.start, m.count});
+            break;
+        }
+        case 0x13BD0: {
+            const uint8_t sub = rd<uint8_t>(pc);
+            if (sub == 0x02) out.push_back({mem::obj3_lin(0x9273C), 30 * 0x128});
+            if (sub == 0x06) {
+                const uint32_t s = mem::obj3_lin(kTextSprite);
+                out.push_back({s, kSpriteSize}), out.push_back({mem::obj3_lin(0xABC51), 1});
+                out.push_back({mem::obj3_lin(0xA0DD4), 600});
+                if (const uint32_t prev = rd<uint32_t>(s)) out.push_back({prev + 4, 4}), out.push_back({rd<uint32_t>(s + 4), 4});
+            }
+            if (sub == 0x08) {  // Scroll-Rest und Merker, Ansicht (0x23DA0 und was es aufruft) ohne 0xABCC4
+                for (auto [a, n] : {std::pair<uint32_t, uint32_t>{0xABA30, 4}, {0xABC57, 1}, {0xABC5F, 1}, {0x86918, 4},
+                                    {0xABC84, 0x40}, {0xABCC8, 4}, {0xABEF6, 0xC}})
+                    out.push_back({mem::obj3_lin(a), n});
+            }
+            if (sub == 0x1A) out.push_back({mem::obj3_lin(0x949EC), 4}), out.push_back({mem::obj3_lin(0xABA2E), 2});
             break;
         }
         case 0x15CC0: {

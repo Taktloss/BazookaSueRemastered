@@ -109,3 +109,4 @@ extern bs_hook_15390
 extern bs_hook_15400
 extern bs_hook_15470
 extern bs_hook_16B50
+extern bs_hook_13BD0
