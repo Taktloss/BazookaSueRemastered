@@ -137,8 +137,8 @@ Siehe auch `docs/runtime.md` §7.
    Videos: Café, Billard, Limousine/Kühlerfigur, Gespräch in der Lola-Straße – alles wie im Original [B].
    Danach pausiert: Der Nutzer spielt selbst weiter, automatisches Durchspielen kostet zu viele Tokens.
 - Startmenü (Dear ImGui, docs/launcher.md): Spieldaten aus CD-Abbild oder Ordner, CD-Musik, Intro,
-  Vollbild; Einrichten aus dem Abbild byte-gleich zur Python-Entpackung [B]. Dateidialoge im echten
-  Fenster vom Nutzer noch nicht ausprobiert.
+  Vollbild; Einrichten aus dem Abbild byte-gleich zur Python-Entpackung [B]. Vom Nutzer im Fenster
+  ausprobiert (2026-11-14): Dateidialoge, Optionen und Spielstart funktionieren [B].
 - Windows-Build: baut als MinGW-Cross-Build (`cmake/mingw-w64.cmake`, docs/runtime.md §1/§3) und läuft
   unter Wine: Intro → Spiel, Neustart im Prozess, Beenden [B]. Auf echtem Windows **nicht getestet**
   (Abbild bei 0x10000 [V]). Speichern unter Windows ungetestet. Plattformcode: `platform/vmem.*`.

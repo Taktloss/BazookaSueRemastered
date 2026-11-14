@@ -19,6 +19,9 @@ erscheint das Startmenü (`src/launcher/`, Dear ImGui, docs/decisions.md 14).
 Die Auswahl steht in `launcher.cfg` im Spielstand-Ordner (`quelle=`, `cd=`, `intro=`, `vollbild=`,
 UTF-8).
 
+Vom Nutzer im Fenster ausprobiert (2026-11-14, Linux): Abbild- und Ordnerdialog, CD-Musik, Optionen
+und Spielstart funktionieren **[B]**.
+
 ## Einrichten aus dem Abbild
 
 Der Port liest Dateien über das Host-Dateisystem (dos/vfs.h). Statt das ganze DOS-Dateisystem auf
