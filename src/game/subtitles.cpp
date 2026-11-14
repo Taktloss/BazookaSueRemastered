@@ -7,11 +7,37 @@
 #include <fstream>
 #include <iterator>
 #include <unordered_map>
+#include <vector>
 
 #include "dos/vfs.h"
 #include "platform/log.h"
 
 namespace bs::subtitles {
+
+// Die Skripte schreiben den Apostroph als " (0x22): „ich bin"s“, „is"n“, „nun "aben“; dasselbe
+// Zeichen steht auch für echte Anführungszeichen („"Swampie"“). Zwischen zwei Buchstaben und ohne
+// passendes Gegenstück wird es zum Apostroph, ein Paar (öffnend vor, schließend nach einem Wort)
+// bleibt. Text in CP437.
+std::string fix_apostrophes(std::string t) {
+    auto letter = [](unsigned char c) {
+        return std::isalpha(c) || c == 0x81 || c == 0x84 || c == 0x8E || c == 0x94 || c == 0x99 || c == 0x9A || c == 0xE1;
+    };
+    const size_t n = t.size();
+    auto at = [&](size_t i) -> unsigned char { return i < n ? static_cast<unsigned char>(t[i]) : 0; };
+    std::vector<size_t> open;
+    for (size_t i = 0; i < n; ++i) {
+        if (t[i] != '"') continue;
+        const bool before = i > 0 && letter(at(i - 1)), after = letter(at(i + 1));
+        if (before && after) t[i] = '\'';
+        else if (after) open.push_back(i);  // öffnend (oder Apostroph am Wortanfang)
+        else if (before || (i > 0 && std::ispunct(at(i - 1)))) {
+            if (!open.empty()) open.pop_back();  // schließt das letzte öffnende: echtes Paar
+            else t[i] = '\'';
+        }
+    }
+    for (size_t i : open) t[i] = '\'';
+    return t;
+}
 namespace {
 
 // Operanden je Skriptbefehl 0x00–0x5A (docs/formats/code.md, tools/formats/bs_code.py) [B]:
@@ -106,7 +132,7 @@ int scan(const std::vector<uint8_t> &d) {
             if (in.op == kSampleLoad) wavs.push_back(key(in.text));
         std::vector<Page> pages(1);
         for (size_t pc = text; pc < end && decode(d, pc, end, in); pc += in.size) {
-            if (in.op == kSetText) pages.back().push_back(vfs::cp437_to_utf8(in.text));
+            if (in.op == kSetText) pages.back().push_back(vfs::cp437_to_utf8(fix_apostrophes(in.text)));
             else if (in.op == kGosub && !pages.back().empty()) pages.emplace_back();
         }
         if (pages.back().empty()) pages.pop_back();
