@@ -107,9 +107,12 @@ uint32_t bs_sound_music_load(uint32_t name, uint32_t, uint32_t, uint32_t) {
 }
 
 // 0x11560 music_volume(al = 0–16, 16 = unverändert, Standard 8) [B]
-uint32_t bs_sound_music_volume(uint32_t vol, uint32_t, uint32_t, uint32_t) {
+static uint32_t music_volume_impl(uint32_t vol, uint32_t, uint32_t, uint32_t) {
     if (active()) music::set_volume(uint8_t(vol));
     return 0;
+}
+uint32_t bs_sound_music_volume(uint32_t a, uint32_t d, uint32_t b, uint32_t c) {
+    return bs::ersatz::glue_call(0x11560, music_volume_impl, a, d, b, c);
 }
 
 // 0x11590 music_start: aus Lautstärke [0x85C88], Song von vorn.

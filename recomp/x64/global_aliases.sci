@@ -104,3 +104,7 @@ loc_23820,bs_orig_23820
 loc_23850,bs_orig_23850
 loc_1BAE0,bs_orig_1BAE0
 loc_1BB70,bs_orig_1BB70
+loc_18270,bs_orig_18270
+loc_182D0,bs_orig_182D0
+loc_17E90,bs_orig_17E90
+loc_15860,bs_orig_15860

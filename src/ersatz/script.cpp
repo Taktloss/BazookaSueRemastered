@@ -1172,6 +1172,35 @@ static void slot_call(uint32_t fn) {
 void op_sample_stop(Regs &) { slot_call(0x118B0); }
 void op_sample_free(Regs &) { slot_call(0x117F0); }
 
+// SAMPLE_SET_PAN n p: Panorama +0x0F; SAMPLE_SET_VOL n v: Lautstärke +0x0C = [0xABC38] · v / 127.
+// Danach ruft das Original 0x118E0 (nur RET) mit EAX = Slot.
+static void slot_set(Regs &r, bool pan) {
+    const uint32_t pc = g(kPc), s = sample_slot(rd<uint16_t>(pc));
+    const uint8_t v = rd<uint8_t>(pc + 2);
+    if (pan) wr<uint8_t>(s + 0x0F, v);
+    else wr<uint8_t>(s + 0x0C, uint8_t(int32_t(mem::obj3<uint8_t>(0xABC38)) * v / 0x7F));
+    r.eax = s;
+    g(kPc) += 3;
+}
+void op_sample_set_pan(Regs &r) { slot_set(r, true); }
+void op_sample_set_vol(Regs &r) { slot_set(r, false); }
+// MUSIC_DUCK: Musiklautstärke [0x85C88] und Effektlautstärke [0xABC38] nach 0x8681D/0x8681E sichern,
+// auf 0x10 (unverändert) und 0x7F setzen und die Musik über 0x11560 einstellen (external_call), EAX
+// ist dessen Rückgabe. MUSIC_RESTORE (0x17ED0) und EXAMINE_MENU (0x16F50) bleiben Original: Ihre
+// erste Anweisung trägt ein Fixup, daran lässt sich kein Haken setzen (SR stürzt ab).
+static void music_volume(Regs &r, uint8_t v) {
+    Regs c{};
+    c.eax = v;
+    external_call(0x11560, c);
+    r.eax = c.eax;
+}
+void op_music_duck(Regs &r) {
+    mem::obj3<uint8_t>(0x8681D) = mem::obj3<uint8_t>(0x85C88);
+    mem::obj3<uint8_t>(0x8681E) = mem::obj3<uint8_t>(0xABC38);
+    mem::obj3<uint8_t>(0x85C88) = 0x10, mem::obj3<uint8_t>(0xABC38) = 0x7F;
+    music_volume(r, 0x10);
+}
+
 // 0x16 MOV_SPRITE h b: aktuelles Sprite bekommt Bild h und Priorität b, an den Punkt; wie SET_SPRITE
 // ohne Sprite-Nummer
 void op_mov_sprite(Regs &) {
@@ -1210,6 +1239,20 @@ void op_fade_pal(Regs &r) {
         if (tint) palette_tint(t);
         else palette_brightness(t);
         r.eax = t.eax;
+    }
+}
+
+// 0x4C FADE_PAL_OPT: var[4] Bit 0 gesetzt: Farben 0–0xDF auf Tönung 0x3A, dann die 63 Stufen nur
+// über Helligkeit (0x23A40); sonst FADE_PAL.
+void op_fade_pal_opt(Regs &r) {
+    if (!(rd<uint8_t>(g(0xA6844) + 0x10) & 1)) return op_fade_pal(r);
+    const uint32_t pal = mem::obj3_lin(0x94A44);
+    Regs t{0xE0, pal, 0x3A, pal, 0, 0, 0};
+    palette_tint(t);
+    for (uint32_t s = 0; s < 63; ++s) {
+        Regs b{0x100, pal + (63 - s) * 0x300, s, pal, 0, 0, 0};
+        palette_brightness(b);
+        r.eax = b.eax;
     }
 }
 
@@ -1526,7 +1569,7 @@ bool script_covers(uint32_t id) {
         case 0x15DA0: return set_map_ok(kEbene);
         case 0x16180: return set_map_ok(kMausArea);
         case 0x16400: return set_size_ok();
-        case 0x157B0: return true;
+        case 0x157B0: case 0x15860: return true;
         case 0x139A0: return copy_virtual_fits(copy_virtual_pic());
         case 0x16E80: return rd<uint16_t>(walkpoints_target()) <= 20 && walk_ok(walkpoints_target());
         case 0x18B50: return sue_step_ok();
@@ -1567,7 +1610,11 @@ void script_ranges(uint32_t id, std::vector<std::pair<uint32_t, uint32_t>> &out)
             walk_ranges(g(0xA682C), out);
             break;
         case 0x139A0: copy_virtual_ranges(out); break;
-        case 0x157B0: out.push_back({mem::obj3_lin(0x94A44), 0x40 * 0x300}); break;
+        case 0x157B0: case 0x15860: out.push_back({mem::obj3_lin(0x94A44), 0x40 * 0x300}); break;
+        case 0x18270: case 0x182D0: out.push_back({sample_slot(rd<uint16_t>(pc)), kSlotSize}); break;
+        case 0x17E90:
+            for (uint32_t a : {0x8681Du, 0x8681Eu, 0x85C88u, 0xABC38u}) out.push_back({mem::obj3_lin(a), 1});
+            break;
         case 0x16E80: out.push_back({mem::obj3_lin(0xA682C), 4}), walk_ranges(walkpoints_target(), out); break;
         case 0x17EF0: case 0x17FC0: case 0x183E0: case 0x18090: case 0x18180: case 0x184B0: case 0x18680:
             out.push_back({sample_slot(rd<uint16_t>(pc)), kSlotSize});

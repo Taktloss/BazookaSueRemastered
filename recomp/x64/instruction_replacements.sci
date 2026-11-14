@@ -186,3 +186,7 @@ loc_23820,1,call bs_hook_23820|cmp byte [bs_hook_skip], 0|je loc_23820_orig|RET|
 loc_23850,1,call bs_hook_23850|cmp byte [bs_hook_skip], 0|je loc_23850_orig|RET|loc_23850_orig:|PUSH32 ebx ; Port: im Prüfmodus doppelt nicht warten
 loc_1BAE0,1,call bs_hook_1BAE0|cmp byte [bs_hook_skip], 0|je loc_1BAE0_orig|RET|loc_1BAE0_orig:|PUSH32 ebx ; Port: Ersatz SCROLL_TO
 loc_1BB70,1,call bs_hook_1BB70|cmp byte [bs_hook_skip], 0|je loc_1BB70_orig|RET|loc_1BB70_orig:|PUSH32 ebx ; Port: Ersatz SCROLL_BY
+loc_18270,1,call bs_hook_18270|cmp byte [bs_hook_skip], 0|je loc_18270_orig|RET|loc_18270_orig:|PUSH32 ebx ; Port: Ersatz SAMPLE_SET_PAN
+loc_182D0,1,call bs_hook_182D0|cmp byte [bs_hook_skip], 0|je loc_182D0_orig|RET|loc_182D0_orig:|PUSH32 ebx ; Port: Ersatz SAMPLE_SET_VOL
+loc_17E90,1,call bs_hook_17E90|cmp byte [bs_hook_skip], 0|je loc_17E90_orig|RET|loc_17E90_orig:|PUSH32 edx ; Port: Ersatz MUSIC_DUCK
+loc_15860,1,call bs_hook_15860|cmp byte [bs_hook_skip], 0|je loc_15860_orig|RET|loc_15860_orig:|PUSH32 ebx ; Port: Ersatz FADE_PAL_OPT

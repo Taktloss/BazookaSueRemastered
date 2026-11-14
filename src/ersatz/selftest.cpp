@@ -326,15 +326,24 @@ void run_selftest() {
         std::vector<uint8_t> keep(0x40 * 0x300);
         std::memcpy(keep.data(), mem::ptr(pal), keep.size());
         const uint8_t f94 = mem::obj3<uint8_t>(0xA6F94), f95 = mem::obj3<uint8_t>(0xA6F95);
-        for (int n = 0; n < 40; ++n) {
+        // eigener Variablenblock: zur Zeit des Selbsttests ist [0xA6844] noch leer
+        const uint32_t vars_saved = mem::obj3<uint32_t>(0xA6844), vars = mem::alloc_block(0x20);
+        mem::obj3<uint32_t>(0xA6844) = vars;
+        const uint32_t g_var4 = vars + 0x10;
+        for (int n = 0; n < 80; ++n) {
             for (int i = 0; i < 768; ++i) static_cast<uint8_t *>(mem::ptr(pal))[i] = uint8_t(rnd(0, 63));
             for (int i = 0; i < 7; ++i) mem::obj3<uint8_t>(0x868C8 + uint32_t(i)) = uint8_t(rnd(0, 40));
             mem::obj3<uint8_t>(0xA6F94) = uint8_t(rnd(0, 255)), mem::obj3<uint8_t>(0xA6F95) = uint8_t(rnd(0, 255));
+            // FADE_PAL_OPT (0x15860) mit var[4] Bit 0 zufällig
+            const bool opt = n % 2;
+            if (opt) *static_cast<uint8_t *>(mem::ptr(g_var4)) = uint8_t(rnd(0, 255));
             ++cases;
-            if (!check_call(0x157B0, Regs{1, 2, 3, 4, 5, 6, 7}, {})) ++bad;
+            if (!check_call(opt ? 0x15860 : 0x157B0, Regs{1, 2, 3, 4, 5, 6, 7}, {})) ++bad;
         }
         std::memcpy(mem::ptr(pal), keep.data(), keep.size());
         mem::obj3<uint8_t>(0xA6F94) = f94, mem::obj3<uint8_t>(0xA6F95) = f95;
+        mem::obj3<uint32_t>(0xA6844) = vars_saved;
+        mem::free_block(vars);
     }
     std::memcpy(&mem::obj3<uint8_t>(0x868C8), saved_w, 7);
     mem::free_block(src), mem::free_block(dst);
@@ -1465,15 +1474,19 @@ void run_sound_selftest() {
     std::mt19937 rng(1996);
     auto rnd = [&](int lo, int hi) { return std::uniform_int_distribution<int>(lo, hi)(rng); };
     struct Save { uint32_t addr, size; std::vector<uint8_t> data; };
-    std::vector<Save> saved = {{0xA6830, 0x3C, {}}, {0xA447C, 0x1D * 21, {}}, {0xABC37, 2, {}}, {0x8774C, 4, {}}};
+    std::vector<Save> saved = {{0xA6830, 0x3C, {}}, {0xA447C, 0x1D * 21, {}}, {0xABC37, 2, {}}, {0x8774C, 4, {}},
+                               {0x8681D, 2, {}}, {0x85C88, 1, {}}};
     for (Save &v : saved) v.data.assign(&mem::obj3<uint8_t>(v.addr), &mem::obj3<uint8_t>(v.addr) + v.size);
     set_trace_only(true);
     const uint32_t code = mem::alloc_block(16);
     static constexpr uint32_t kOps[][2] = {{0x39, 0x17EF0}, {0x4F, 0x17FC0}, {0x57, 0x183E0}, {0x51, 0x18090},
-                                           {0x52, 0x18180}, {0x3A, 0x184B0}, {0x42, 0x18680}};
+                                           {0x52, 0x18180}, {0x3A, 0x184B0}, {0x42, 0x18680}, {0x53, 0x18270},
+                                           {0x54, 0x182D0}, {0x59, 0x17E90}};
+    constexpr size_t kN = sizeof kOps / sizeof kOps[0];
     int cases = 0, bad = 0;
-    for (int n = 0; n < 3500; ++n) {
-        const auto &op = kOps[size_t(n) % 7];
+    for (int n = 0; n < 5000; ++n) {
+        const auto &op = kOps[size_t(n) % kN];
+        mem::obj3<uint16_t>(0x8681D) = uint16_t(rng()), mem::obj3<uint8_t>(0x85C88) = uint8_t(rng());
         for (uint32_t i = 0; i < 0x1D * 21; ++i) mem::obj3<uint8_t>(0xA447C + i) = uint8_t(rng());
         mem::obj3<uint8_t>(0xABC37) = uint8_t(rng()), mem::obj3<uint8_t>(0xABC38) = uint8_t(rng());
         mem::obj3<uint32_t>(0x8774C) = uint32_t(rng());

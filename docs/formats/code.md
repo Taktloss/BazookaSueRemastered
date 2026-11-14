@@ -188,15 +188,15 @@ Vorkommen in `CODE` und `INTRO/CODE` zusammen.
 | 0x49 | 0x18AF0 | SPRITE_FULLRECT_ON | S | 2 | Objekt+0x0D Bit 0x40: ganzes Rechteck anklickbar **[B]** | 2 |
 | 0x4A | 0x18B20 | SPRITE_FULLRECT_OFF | S | 2 | **[B]** | 0 |
 | 0x4B | 0x18B50 | SUE_ANIM_STEP | b | 2 | nächstes Bild von Sue, Richtung b & 3, Größe aus SIZ **[B]** | 435 |
-| 0x4C | 0x15860 | FADE_PAL_OPT | – | 1 | wie 0x19, Variante abhängig von var[4] Bit 0 **[B]** | 0 |
+| 0x4C | 0x15860 | FADE_PAL_OPT | – | 1 | var[4] Bit 0: Farben 0–0xDF auf Tönung 0x3A, dann 63 Helligkeitsstufen; sonst wie 0x19 **[B]** | 0 |
 | 0x4D | 0x16AD0 | SET_SPRITE_TEXT | – | 1 | Punkt = (x + w/2, y + h − 32) des aktuellen Sprites **[B]**, Textposition des Sprechers **[V]** | 163 |
 | 0x4E | 0x16B50 | WAIT_SAMPLE | n | 3 | warten, bis Sample n ausgespielt ist oder geklickt wird; Rechtsklick → var[5] = 1 **[B]** | 5267 |
 | 0x4F | 0x17FC0 | SAMPLE_LOOP | n | 3 | wie 0x39, Schleife (Slot+0x10 = 1) **[B]** | 37 |
 | 0x50 | 0x18560 | LOAD_STEP_SOUNDS | z | var | Schrittgeräusche `<z>A.WAV`/`<z>B.WAV` in die zwei Sonder-Slots **[B]** | 90 |
 | 0x51 | 0x18090 | SAMPLE_PLAY_PV | n b b | 5 | einmal, Panorama b1, Lautstärke b2 (skaliert mit [0xABC38]) **[B]** | 122 |
 | 0x52 | 0x18180 | SAMPLE_LOOP_PV | n b b | 5 | dasselbe als Schleife **[B]** | 53 |
-| 0x53 | 0x18270 | SAMPLE_SET_PAN | n b | 4 | **[B]** | 0 |
-| 0x54 | 0x182D0 | SAMPLE_SET_VOL | n b | 4 | **[B]** | 0 |
+| 0x53 | 0x18270 | SAMPLE_SET_PAN | n b | 4 | Panorama Slot +0x0F **[B]** | 0 |
+| 0x54 | 0x182D0 | SAMPLE_SET_VOL | n b | 4 | Lautstärke Slot +0x0C = [0xABC38] · b / 127 **[B]** | 0 |
 | 0x55 | 0x18340 | CD_PLAY | b | 2 | CD-Titel b (nur mit CD-Laufwerk) **[B]** | 1 |
 | 0x56 | 0x183D0 | CD_STOP | – | 1 | **[V]** (springt nach 0x10750) | 1 |
 | 0x57 | 0x183E0 | SPEECH_PLAY | n | 3 | wie 0x39, aber Lautstärke **Sprache** [0xABC37] **[B]** | 2305 |

@@ -21,9 +21,10 @@ extern uint32_t bs_timer_pending;
 extern uint32_t bs_timer_hold;
 void bs_run_timer();
 uint32_t bs_sound_sample_play(uint32_t, uint32_t, uint32_t, uint32_t);
+uint32_t bs_sound_music_volume(uint32_t, uint32_t, uint32_t, uint32_t);
 uint32_t bs_sound_sample_stop(uint32_t, uint32_t, uint32_t, uint32_t);
 uint32_t bs_sound_sample_free(uint32_t, uint32_t, uint32_t, uint32_t);
-extern uint8_t bs_orig_13170[], bs_orig_1DF30[], bs_orig_28EE0[], bs_orig_27710[], bs_orig_27AA0[], bs_orig_284A0[], bs_orig_27310[], bs_orig_26660[], bs_orig_202E0[], bs_orig_224C0[], bs_orig_22820[], bs_orig_23A40[], bs_orig_23CF0[], bs_orig_27540[], bs_orig_269F0[], bs_orig_21C30[], bs_orig_136E0[], bs_orig_13720[], bs_orig_13840[], bs_orig_14BD0[], bs_orig_14C50[], bs_orig_14C80[], bs_orig_14D20[], bs_orig_14DA0[], bs_orig_15720[], bs_orig_16E50[], bs_orig_16EF0[], bs_orig_16F20[], bs_orig_17C10[], bs_orig_17CA0[], bs_orig_17D00[], bs_orig_17D50[], bs_orig_186C0[], bs_orig_13760[], bs_orig_137D0[], bs_orig_15D30[], bs_orig_168B0[], bs_orig_16A60[], bs_orig_16AD0[], bs_orig_18720[], bs_orig_18750[], bs_orig_18AF0[], bs_orig_18B20[], bs_orig_17310[], bs_orig_17350[], bs_orig_17C60[], bs_orig_28E80[], bs_orig_1BFA0[], bs_orig_15CC0[], bs_orig_135F0[], bs_orig_14DC0[], bs_orig_271B0[], bs_orig_166F0[], bs_orig_16920[], bs_orig_173B0[], bs_orig_16CD0[], bs_orig_158F0[], bs_orig_154E0[], bs_orig_163D0[], bs_orig_16C10[], bs_orig_15FF0[], bs_orig_138A0[], bs_orig_18B50[], bs_orig_1BC20[], bs_orig_15180[], bs_orig_15130[], bs_orig_1DC70[], bs_orig_15DA0[], bs_orig_16180[], bs_orig_1DE10[], bs_orig_1BFD0[], bs_orig_16400[], bs_orig_16E80[], bs_orig_139A0[], bs_orig_23AF0[], bs_orig_157B0[], bs_orig_13BD0[], bs_orig_23820[], bs_orig_23850[], bs_orig_1BAE0[], bs_orig_1BB70[], bs_orig_17EF0[], bs_orig_17FC0[], bs_orig_183E0[], bs_orig_18090[], bs_orig_18180[], bs_orig_184B0[], bs_orig_18680[], bs_orig_16F60[], bs_orig_130C0[], bs_orig_15320[], bs_orig_15390[], bs_orig_15400[], bs_orig_15470[], bs_orig_16B50[];
+extern uint8_t bs_orig_13170[], bs_orig_1DF30[], bs_orig_28EE0[], bs_orig_27710[], bs_orig_27AA0[], bs_orig_284A0[], bs_orig_27310[], bs_orig_26660[], bs_orig_202E0[], bs_orig_224C0[], bs_orig_22820[], bs_orig_23A40[], bs_orig_23CF0[], bs_orig_27540[], bs_orig_269F0[], bs_orig_21C30[], bs_orig_136E0[], bs_orig_13720[], bs_orig_13840[], bs_orig_14BD0[], bs_orig_14C50[], bs_orig_14C80[], bs_orig_14D20[], bs_orig_14DA0[], bs_orig_15720[], bs_orig_16E50[], bs_orig_16EF0[], bs_orig_16F20[], bs_orig_17C10[], bs_orig_17CA0[], bs_orig_17D00[], bs_orig_17D50[], bs_orig_186C0[], bs_orig_13760[], bs_orig_137D0[], bs_orig_15D30[], bs_orig_168B0[], bs_orig_16A60[], bs_orig_16AD0[], bs_orig_18720[], bs_orig_18750[], bs_orig_18AF0[], bs_orig_18B20[], bs_orig_17310[], bs_orig_17350[], bs_orig_17C60[], bs_orig_28E80[], bs_orig_1BFA0[], bs_orig_15CC0[], bs_orig_135F0[], bs_orig_14DC0[], bs_orig_271B0[], bs_orig_166F0[], bs_orig_16920[], bs_orig_173B0[], bs_orig_16CD0[], bs_orig_158F0[], bs_orig_154E0[], bs_orig_163D0[], bs_orig_16C10[], bs_orig_15FF0[], bs_orig_138A0[], bs_orig_18B50[], bs_orig_1BC20[], bs_orig_15180[], bs_orig_15130[], bs_orig_1DC70[], bs_orig_15DA0[], bs_orig_16180[], bs_orig_1DE10[], bs_orig_1BFD0[], bs_orig_16400[], bs_orig_16E80[], bs_orig_139A0[], bs_orig_23AF0[], bs_orig_157B0[], bs_orig_13BD0[], bs_orig_23820[], bs_orig_23850[], bs_orig_1BAE0[], bs_orig_1BB70[], bs_orig_18270[], bs_orig_182D0[], bs_orig_17E90[], bs_orig_15860[], bs_orig_17EF0[], bs_orig_17FC0[], bs_orig_183E0[], bs_orig_18090[], bs_orig_18180[], bs_orig_184B0[], bs_orig_18680[], bs_orig_16F60[], bs_orig_130C0[], bs_orig_15320[], bs_orig_15390[], bs_orig_15400[], bs_orig_15470[], bs_orig_16B50[];
 }
 
 namespace bs::ersatz {
@@ -156,7 +157,7 @@ struct ExtDef {
 };
 const ExtDef *external(uint32_t id) {
     static const ExtDef defs[] = {{0x11840, bs_sound_sample_play, 0x1D}, {0x118B0, bs_sound_sample_stop, 0x1D},
-                                  {0x117F0, bs_sound_sample_free, 0x1D}};
+                                  {0x117F0, bs_sound_sample_free, 0x1D}, {0x11560, bs_sound_music_volume, 0}};
     for (const ExtDef &d : defs)
         if (d.id == id) return &d;
     return nullptr;
@@ -294,6 +295,10 @@ std::vector<Entry> &table() {
         {0x13BD0, "DEBUG", op_debug, bs_orig_13BD0, {{0xA6830, 0x3C}}, false, 0, script_out<0x13BD0>, nullptr, script_covers, true},
         {0x1BAE0, "SCROLL_TO", op_scroll_to, bs_orig_1BAE0, {{0xA6830, 0x3C}}, false, 0, script_out<0x1BAE0>, nullptr, script_covers, true},
         {0x1BB70, "SCROLL_BY", op_scroll_by, bs_orig_1BB70, {{0xA6830, 0x3C}}, false, 0, script_out<0x1BB70>, nullptr, script_covers, true},
+        {0x18270, "SAMPLE_SET_PAN", op_sample_set_pan, bs_orig_18270, {{0xA6830, 0x3C}}, false, 0, script_out<0x18270>, nullptr, script_covers},
+        {0x182D0, "SAMPLE_SET_VOL", op_sample_set_vol, bs_orig_182D0, {{0xA6830, 0x3C}}, false, 0, script_out<0x182D0>, nullptr, script_covers},
+        {0x17E90, "MUSIC_DUCK", op_music_duck, bs_orig_17E90, {{0xA6830, 0x3C}}, false, 0, script_out<0x17E90>, nullptr, script_covers},
+        {0x15860, "FADE_PAL_OPT", op_fade_pal_opt, bs_orig_15860, {{0xA6830, 0x3C}}, false, 0, script_out<0x15860>, nullptr, script_covers},
         // Warten auf den Strahlrücklauf: nur gehakt, damit der Prüfmodus es im zweiten Lauf auslässt;
         // sonst immer Original
         {0x23820, "Rücklauf abwarten", nullptr, bs_orig_23820, {}, false, 0, nullptr, nullptr, [](uint32_t) { return false; }},
