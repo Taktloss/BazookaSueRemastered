@@ -2,12 +2,18 @@ cmake_minimum_required(VERSION 3.25)
 project(BazookaSueRemastered LANGUAGES CXX ASM_NASM)
 
 # Der Port besteht aus zwei Teilen:
-#  1. dem Rekompilat von DEMO.EXE (SR, Backend x64). Es entsteht beim Build aus der EXE des Nutzers
-#     (BS_DEMO_EXE) und kommt nie ins Repo.
+#  1. dem Rekompilat von DEMO.EXE (SR, Backend x64). Es kommt nie ins Repo und auch nicht ins
+#     Programm: Der Port lädt es zur Laufzeit (src/platform/game_code.h). Beim Nutzer erzeugt es
+#     die Einrichtung aus dessen DEMO.EXE. Hier entsteht es aus BS_DEMO_EXE, damit die Adressen
+#     seiner Symbole feststehen (recomp/symbols.py) und Entwicklungs-Builds es direkt laden.
 #  2. der Laufzeitschicht in src/ (eigener Code, C++20 + SDL3).
 #
 # Das Rekompilat adressiert Code und Daten mit 32-Bit-Zeigern. Das Programm muss deshalb ohne PIE
 # unterhalb von 4 GiB gelinkt werden.
+#
+# BS_RELEASE=ON: ohne Pfade auf den Build (Spielcode und Werkzeuge nur aus dem Programmordner bzw.
+# der Einrichtung), für tools/release/paket.sh.
+option(BS_RELEASE "Build für die Auslieferung (ohne Entwicklungspfade)" OFF)
 
 set(BS_DEMO_EXE "" CACHE FILEPATH "Pfad zur DEMO.EXE aus dem eigenen Original")
 if(NOT BS_DEMO_EXE OR NOT EXISTS "${BS_DEMO_EXE}")
@@ -39,14 +45,21 @@ file(GLOB BS_RECOMP_INPUTS CONFIGURE_DEPENDS
     "${CMAKE_SOURCE_DIR}/recomp/SR.cfg" "${CMAKE_SOURCE_DIR}/recomp/x64/*")
 add_custom_command(
     OUTPUT "${BS_RECOMP_OBJ}"
-    COMMAND ${CMAKE_COMMAND} -E env "BS_BUILD_DIR=${CMAKE_BINARY_DIR}"
-            "BS_NASM_FORMAT=${CMAKE_ASM_NASM_OBJECT_FORMAT}"
+    COMMAND ${CMAKE_COMMAND} -E env "BS_BUILD_DIR=${CMAKE_BINARY_DIR}" "BS_NASM_FORMAT=elf64"
             sh "${CMAKE_SOURCE_DIR}/recomp/build-x64.sh" "${BS_DEMO_EXE}"
     DEPENDS ${BS_RECOMP_INPUTS} "${BS_DEMO_EXE}"
     COMMENT "Rekompiliere DEMO.EXE mit SR"
     VERBATIM)
-add_custom_target(recomp DEPENDS "${BS_RECOMP_OBJ}")
-set_source_files_properties("${BS_RECOMP_OBJ}" PROPERTIES EXTERNAL_OBJECT TRUE GENERATED TRUE)
+# Symboladressen für Linker und Lader; nur Namen und Zahlen, kein Code
+set(BS_GC_RSP "${CMAKE_BINARY_DIR}/recomp/game_code.rsp")
+set(BS_GC_TABLE "${CMAKE_BINARY_DIR}/recomp/game_code_table.cpp")
+add_custom_command(
+    OUTPUT "${BS_GC_RSP}" "${BS_GC_TABLE}"
+    COMMAND python3 "${CMAKE_SOURCE_DIR}/recomp/symbols.py" "${BS_RECOMP_OBJ}" "${BS_GC_RSP}" "${BS_GC_TABLE}"
+    DEPENDS "${BS_RECOMP_OBJ}" "${CMAKE_SOURCE_DIR}/recomp/symbols.py"
+    COMMENT "Symboladressen des Spielcodes"
+    VERBATIM)
+add_custom_target(recomp DEPENDS "${BS_GC_RSP}" "${BS_GC_TABLE}")
 
 # --- 2. Laufzeitschicht ---------------------------------------------------------------------------
 add_executable(bazookasue
@@ -107,7 +120,16 @@ add_executable(bazookasue
     # Allgemeine Brücken von SR (MIT, unverändert aus dem Submodul): int n und in/out.
     "${BS_SR_SUPPORT}/asm_int.asm"
     "${BS_SR_SUPPORT}/asm_inout.asm"
-    "${BS_RECOMP_OBJ}")
+    src/platform/game_code.cpp
+    src/platform/game_code_build.cpp
+    "${BS_GC_TABLE}")
+target_link_options(bazookasue PRIVATE "-Wl,@${BS_GC_RSP}")
+set_property(TARGET bazookasue APPEND PROPERTY LINK_DEPENDS "${BS_GC_RSP}")
+if(NOT BS_RELEASE)
+    target_compile_definitions(bazookasue PRIVATE
+        BS_DEV_GAME_CODE="${BS_RECOMP_OBJ}" BS_DEV_SR="${CMAKE_BINARY_DIR}/sr-tool-x64/SR.exe"
+        BS_DEV_RECOMP="${CMAKE_SOURCE_DIR}/recomp" BS_DEV_SR_SUPPORT="${BS_SR_SUPPORT}")
+endif()
 add_dependencies(bazookasue recomp)
 
 # OPL3-Emulation für die Musik (docs/decisions.md 10): ymfm, BSD-3, Submodul external/ymfm.
@@ -161,7 +183,9 @@ if(WIN32)
         -static-libgcc -static-libstdc++ -Wl,-Bstatic,--whole-archive -lwinpthread
         -Wl,--no-whole-archive,-Bdynamic)
 else()
-    # cseg01 ist beschreibbar (recomp/build-x64.sh), das ergibt ein RWX-Segment.
-    target_link_options(bazookasue PRIVATE -no-pie -Wl,--no-warn-rwx-segments)
+    target_link_options(bazookasue PRIVATE -no-pie)
+    if(BS_RELEASE)  # libSDL3.so.0 liegt im Paket neben dem Programm
+        set_target_properties(bazookasue PROPERTIES BUILD_RPATH "\$ORIGIN")
+    endif()
 endif()
 target_link_libraries(bazookasue PRIVATE SDL3::SDL3)

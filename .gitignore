@@ -33,3 +33,4 @@ __pycache__/
 
 # Eigener NASM-Code der Laufzeitschicht
 !/src/**/*.asm
+/build-paket/

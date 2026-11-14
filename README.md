@@ -35,6 +35,14 @@ Zwischensequenzen Bild für Bild gegen eine unabhängige Dekodierung, Musik und 
 DOSBox-X (Sound Blaster 16). Komplett durchgespielt ist das Spiel noch nicht, auf echtem Windows
 ist der Port ungetestet. Fehler gern als Issue melden.
 
+## Fertiges Paket
+
+Unter [Releases](../../releases) gibt es Pakete für Linux und Windows. Sie enthalten keinen Code und
+keine Daten des Originals. Programm starten, im Startmenü CD-Abbild oder Ordner der CD wählen,
+„Spielen“: Beim ersten Mal richtet der Port die Spieldaten ein und übersetzt die `DEMO.EXE` deiner CD
+in wenigen Sekunden zum Spielcode (mitgelieferte Werkzeuge SR und NASM, kein Internet nötig).
+Mehr in der `LIESMICH.txt` im Paket.
+
 ## Bauen
 
 ### Voraussetzungen
@@ -122,13 +130,14 @@ Das Startmenü öffnet den Ordner auf Knopfdruck. Die Originaldaten werden nie v
 ## Wie es funktioniert
 
 ```
-DEMO.EXE (vom Nutzer) ──SR──► x86-64-Assembler ──NASM──► Rekompilat ─┐
-                                                                      ├─► bazookasue
-eigener C++-Code: DOS, DPMI, VESA, Sound, MIDI, CD-Audio, Eingabe ────┘
+DEMO.EXE (vom Nutzer) ──SR──► x86-64-Assembler ──NASM──► Rekompilat (DEMO.o)
+                                                                      │ beim Start geladen
+eigener C++-Code: DOS, DPMI, VESA, Sound, MIDI, CD-Audio, Eingabe ──► bazookasue
 ```
 
-- Der rekompilierte Code entsteht bei jedem Build neu aus deiner EXE. Er wird nie ins Repository
-  eingecheckt.
+- Der rekompilierte Code entsteht aus deiner EXE und steckt nicht im Programm: Der Port lädt ihn
+  beim Start an eine feste Adresse (`src/platform/game_code.h`). Im Entwicklungs-Build entsteht er
+  beim Bauen, im fertigen Paket beim ersten Start. Er wird nie eingecheckt oder ausgeliefert.
 - Die Laufzeitschicht bildet nach, was das Spiel von DOS/4GW, BIOS und Hardware erwartet:
   `int 21h`, DPMI, VESA, PIT-Timer, MSCDEX und Maus. Die Soundbibliothek des Originals ist durch
   einen eigenen Mixer ersetzt.

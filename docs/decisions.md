@@ -55,7 +55,8 @@
 ## 2026-11-08 – Windows
 
 12. **Windows als MinGW-w64-Cross-Build** (GCC 16.2.1, binutils 2.46, SDL3 3.4.18, Fedora-Pakete), Test unter Wine 11.21 Staging.
-    Statisch gegen libgcc/libstdc++/winpthread, nur `SDL3.dll` liegt daneben. NASM erzeugt `win64`;
+    Statisch gegen libgcc/libstdc++/winpthread, nur `SDL3.dll` liegt daneben. NASM erzeugt `win64`
+    (seit Entscheidung 19 nur noch für die Brücken, das Rekompilat ist überall ELF64);
     die Assembler-Brücken bauen den Rahmen wie `SECTION_PROLOG` von SR.
 13. **Speicher unter 1 MiB im Programmabbild** (Abschnitt `.dosmem`, Abbild bei 0x10000) statt
     Umschreiben der Segment-Adressen: Das Spiel rechnet DOS-Segmente selbst in lineare Adressen um
@@ -88,3 +89,16 @@
     So kann jede Funktion zur Laufzeit zwischen Ersatz, Original und Vergleich umgeschaltet werden
     (`BS_ERSATZ`, docs/ersatz.md). Der Ersatz bildet auch Register nach, die Aufrufer lesen könnten;
     wo das nachweislich keiner tut, wird nur die Speicherwirkung verglichen.
+
+## 2026-11-14 – Auslieferung ohne Spielcode
+
+19. **Rekompilat zur Laufzeit laden statt einlinken.** Ein fertiges Programm mit eingelinktem Rekompilat
+    würde abgeleiteten Code des Originals verteilen. Deshalb übersetzt die Einrichtung beim Nutzer die
+    `DEMO.EXE` von dessen CD (`src/platform/game_code_build.cpp`: dieselben Schritte wie
+    `recomp/build-x64.sh`, die Python-Hilfen in C++), und `game_code.cpp` lädt das ELF64-Objekt an die
+    feste Adresse 0x20000000 und löst seine Relokationen auf. Weil SR und NASM 3.02 bei derselben EXE
+    dasselbe Objekt erzeugen, stehen die Symboladressen schon beim Bauen fest (`recomp/symbols.py`,
+    `--defsym`); der Lader prüft sie. Ein eigener Lader statt mitgeliefertem Linker: ein Objektformat
+    (ELF64 auf beiden Systemen), drei Relokationstypen, kein weiteres Werkzeug. Geprüft: Übersetzung
+    beim Nutzer Byte für Byte gleich dem Build (Linux und Windows/Wine), Selbsttest 0 Abweichungen.
+    Pakete: `tools/release/paket.sh`, Prüfung auf Spielcode/EXE-Stücke: `pruefe_paket.py`.

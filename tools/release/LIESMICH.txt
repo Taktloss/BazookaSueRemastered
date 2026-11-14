@@ -1,0 +1,56 @@
+Bazooka Sue Remastered
+======================
+
+Native Portierung des Adventures Bazooka Sue (Starbyte, 1996) für Linux und Windows, ohne DOSBox.
+
+Du brauchst die Original-CD von Bazooka Sue, als CD-Abbild (.iso, .img/.bin) oder als kopierten
+Ordner. Dieses Paket enthält weder Spieldaten noch Programmcode des Originals.
+
+
+Einrichten (einmalig)
+---------------------
+
+1. Programm starten: unter Windows bazookasue.exe, unter Linux ./bazookasue
+2. Im Startmenü bei „Spieldaten“ das CD-Abbild oder den Ordner der CD wählen.
+   Das Startmenü prüft, ob es die passende CD ist.
+3. „Spielen“ drücken. Beim ersten Mal passiert dabei:
+   - Die Spieldaten werden aus dem Abbild kopiert (bei einem Ordner entfällt das).
+   - Der Spielcode wird aus der DEMO.EXE deiner CD übersetzt. Das dauert einige Sekunden und
+     braucht kein Internet. Dafür liegen im Ordner „rekompilierer“ die Werkzeuge SR und NASM.
+4. Danach startet das Spiel. Ab dem zweiten Start geht es sofort los.
+
+Gespeichert wird im Benutzerordner:
+  Linux:   ~/.local/share/BazookaSueRemastered/
+  Windows: %APPDATA%\BazookaSueRemastered\
+Dort liegen die Unterordner „Spieldaten“, „Spielcode“ und „BazookaSue“ (Spielstände, Einstellungen).
+Wer neu einrichten will, löscht „Spielcode“ bzw. „Spieldaten“.
+
+
+Tasten
+------
+
+  Alt+Enter   Vollbild
+  F5 / F9     Schnellspeichern / Schnellladen
+  F11         Einstellungen (Bildfilter, Untertitel, Lautstärke)
+  F12         Hotspot-Anzeige: zeigt, wo man klicken kann
+
+
+Linux
+-----
+
+Das Paket bringt SDL3 mit (libSDL3.so.0 neben dem Programm). Gebaut auf Fedora 44 (x86-64).
+
+
+Stand
+-----
+
+Vorabversion: Intro und der Anfang von Tag 1 sind durchgespielt, der Rest ist noch nicht komplett
+getestet. Auf echtem Windows ist der Port noch nicht getestet (nur unter Wine).
+
+
+Lizenzen
+--------
+
+Bazooka Sue Remastered steht unter der GPL-3.0. Mitgelieferte Fremdteile und ihre Lizenzen liegen im
+Ordner „Lizenzen“: SDL3 (zlib), SR (MIT), NASM (BSD-2), ymfm (BSD-3), Dear ImGui (MIT), xBRZ (GPL-3.0).
+Bazooka Sue ist ein Spiel von Starbyte Software; die Rechte daran liegen bei ihren Inhabern.

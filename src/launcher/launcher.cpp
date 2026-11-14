@@ -6,6 +6,7 @@
 #include <fstream>
 #include <mutex>
 #include <string>
+#include <atomic>
 #include <thread>
 
 #include "imgui.h"
@@ -14,6 +15,7 @@
 #include "gfx/settings.h"
 #include "launcher/archive_view.h"
 #include "launcher/setup.h"
+#include "platform/game_code.h"
 #include "ui/style.h"
 #include "platform/log.h"
 
@@ -141,6 +143,9 @@ std::optional<Choice> run() {
     gfx::settings::Video video = gfx::settings::load();
     setup::Check src = setup::check_source(st.source);
     setup::Progress prog;
+    game_code::Progress gprog;    // Spielcode aus DEMO.EXE übersetzen (nach dem Einrichten der Daten)
+    std::atomic<bool> work_done{false};
+    bool need_data = false;
     std::thread worker;
     bool installing = false, quit = false, play = false, show_archive = false;
     // Testen: BS_ARCHIV=<Name> öffnet das Archiv und spielt den Eintrag ab (docs/archive.md)
@@ -170,10 +175,11 @@ std::optional<Choice> run() {
                 save(st);
             }
         }
-        if (installing && prog.finished) {
+        if (installing && work_done) {
             worker.join();
             installing = false;
             if (prog.failed) install_error = "Einrichten fehlgeschlagen: " + prog.error;
+            else if (gprog.failed) install_error = "Spielcode ließ sich nicht erzeugen: " + gprog.error;
             else play = true;
         }
         if (SDL_GetWindowFlags(win) & SDL_WINDOW_MINIMIZED) {
@@ -256,27 +262,42 @@ std::optional<Choice> run() {
         // Fußzeile: Fortschritt beim Einrichten, Spielen/Beenden
         const float h = ImGui::GetFrameHeightWithSpacing() * (installing || !install_error.empty() ? 3.2f : 1.6f);
         ImGui::SetCursorPosY(ImGui::GetWindowHeight() - h - ImGui::GetStyle().WindowPadding.y);
-        if (installing) {
+        if (installing && need_data && !prog.finished) {
             const double total = double(prog.total ? prog.total.load() : 1);
             const float f = float(double(prog.done) / total);
             char label[64];
             std::snprintf(label, sizeof label, "%.0f / %.0f MB", double(prog.done) / 1e6, total / 1e6);
             ImGui::TextUnformatted("Spieldaten werden aus dem Abbild eingerichtet (einmalig)...");
             ImGui::ProgressBar(f, ImVec2(-1, 0), label);
+        } else if (installing) {
+            char label[64];
+            std::snprintf(label, sizeof label, "Schritt %d von %d", gprog.step.load(), gprog.steps.load());
+            ImGui::TextUnformatted("Spielcode wird aus deiner DEMO.EXE übersetzt (einmalig, einige Sekunden)...");
+            ImGui::ProgressBar(float(gprog.step) / float(gprog.steps), ImVec2(-1, 0), label);
         } else if (!install_error.empty()) {
             ImGui::TextColored(kBad, "%s", install_error.c_str());
         }
         if (installing) {
+            ImGui::BeginDisabled(!need_data || prog.finished);  // Übersetzen lässt sich nicht abbrechen
             if (ImGui::Button("Abbrechen", ImVec2(160, 0))) prog.cancel = true;
+            ImGui::EndDisabled();
         } else {
             ImGui::BeginDisabled(!src.ok);
             if (ImGui::Button("Spielen", ImVec2(160, 0))) {
-                if (src.kind == setup::Kind::Image && !setup::installed(st.source)) {
+                need_data = src.kind == setup::Kind::Image && !setup::installed(st.source);
+                if (need_data || !game_code::ready()) {
                     prog.done = prog.total = 0;
                     prog.cancel = prog.finished = prog.failed = false;
+                    gprog.step = 0;
+                    gprog.finished = gprog.failed = false;
+                    work_done = false;
                     install_error.clear();
                     installing = true;
-                    worker = std::thread([&prog, path = st.source] { setup::install(path, prog); });
+                    worker = std::thread([&prog, &gprog, &work_done, need = need_data, path = st.source] {
+                        if (need) setup::install(path, prog);
+                        if (!prog.failed && !game_code::ready()) game_code::build(setup::game_dir_for(path), gprog);
+                        work_done = true;
+                    });
                 } else {
                     play = true;
                 }

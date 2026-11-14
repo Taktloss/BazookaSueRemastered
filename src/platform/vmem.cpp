@@ -125,7 +125,10 @@ bool alloc_at(uintptr_t addr, size_t bytes) {
                 0) == want;
 }
 
-bool make_code_writable(void *, void *) { return true; }  // Segment ist schon RWX (build-x64.sh)
+bool make_code_writable(void *begin, void *end) {
+    const uintptr_t page = 4096, a = uintptr_t(begin) & ~(page - 1), e = (uintptr_t(end) + page - 1) & ~(page - 1);
+    return mprotect(reinterpret_cast<void *>(a), e - a, PROT_READ | PROT_WRITE | PROT_EXEC) == 0;
+}
 
 bool Shared::create(size_t bytes) {
     m_fd = memfd_create("bs-vram", 0);

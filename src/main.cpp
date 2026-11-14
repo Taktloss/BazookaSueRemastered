@@ -30,6 +30,7 @@
 #include "game/subtitles.h"
 #include "launcher/launcher.h"
 #include "launcher/setup.h"
+#include "platform/game_code.h"
 #include "platform/log.h"
 #include "platform/pit.h"
 #include "runtime/game_state.h"
@@ -43,6 +44,12 @@ int usage() {
                "[--cd <Abbild|Verzeichnis>] [--intro|--intro-only] [-- <Argumente>]\n",
                stderr);
     return 2;
+}
+
+int fail_box(const std::string &msg) {
+    bs::log::warn("%s", msg.c_str());
+    SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Bazooka Sue Remastered", msg.c_str(), nullptr);
+    return 1;
 }
 
 }  // namespace
@@ -109,6 +116,18 @@ int main(int argc, char **argv) {
         SDL_free(pref);
     }
 
+    // Spielcode (Rekompilat der DEMO.EXE): fehlt er, aus der EXE des Nutzers erzeugen, dann laden
+    {
+        std::string why;
+        if (!game_code::ready(&why)) {
+            log::info("Spielcode: %s, übersetze DEMO.EXE (einmalig)", why.c_str());
+            game_code::Progress gp;
+            game_code::build(game_dir, gp);
+            if (gp.failed) return fail_box("Spielcode ließ sich nicht erzeugen: " + gp.error);
+        }
+        if (!game_code::load(&why)) return fail_box(why);
+        log::info("Spielcode: %s", log::u8(game_code::path()).c_str());
+    }
     mem::init();
     gfx::vesa::init();
     gfx::display::init(fullscreen);
