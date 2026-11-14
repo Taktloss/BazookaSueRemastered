@@ -719,6 +719,98 @@ void run_switch_selftest() {
     log::info("Selbsttest Prozesswechsel: %d Fälle, %d Abweichungen (%d dem Original überlassen)", cases, bad + cover_bad, skipped);
 }
 
+// TEXT_SHOW (DEBUG 0x07): eigene 8-Bit-Schrift als Textschrift 0xA1054, zufällige Zeilen (auch mit
+// Umlauten, leer, zu lang für die Ansicht), Ansichtsgrenzen und Punkt, Textsprite neu oder schon
+// angezeigt; die echte Sprite-Liste wird nach jedem Fall zurückgesetzt.
+static void debug_text_show_cases(std::mt19937 &rng, int &cases, int &bad, int &skipped) {
+    auto rnd = [&](int lo, int hi) { return std::uniform_int_distribution<int>(lo, hi)(rng); };
+    struct Save { uint32_t addr, size; std::vector<uint8_t> data; };
+    std::vector<Save> keep = {{0xA1054, 0x28, {}}, {0xA7310, 256 * 0x46, {}}, {0x8682C, 0x46, {}}, {0x86874, 0x46, {}}};
+    for (Save &v : keep) v.data.assign(&mem::obj3<uint8_t>(v.addr), &mem::obj3<uint8_t>(v.addr) + v.size);
+    // eigene 8-Bit-Schrift (Art 1) ab Zeichen 32: Glyphen mit zufälligen Pixeln (auch 0 = durchsichtig),
+    // manche fehlen (Umlaut-Ersatz), Vorschub- und Versatztabelle oder feste Breite
+    const uint32_t fdata = mem::alloc_block(0x10000), ftab = mem::alloc_block(224 * 4), fadv = mem::alloc_block(224 * 2),
+                   fxo = mem::alloc_block(224 * 2);
+    const uint32_t bm = mem::alloc_block(0x30000), code = mem::alloc_block(8);
+    auto setup_font = [&]() {
+        const uint32_t f = mem::obj3_lin(0xA1054);
+        auto w32 = [](uint32_t a, uint32_t v) { std::memcpy(mem::ptr(a), &v, 4); };
+        auto w16 = [](uint32_t a, uint16_t v) { std::memcpy(mem::ptr(a), &v, 2); };
+        const uint32_t h = uint32_t(rnd(6, 16)), row = 16;
+        for (uint32_t i = 0; i < 0x10000; ++i) *static_cast<uint8_t *>(mem::ptr(fdata + i)) = rnd(0, 2) ? uint8_t(rng()) : 0;
+        for (uint32_t c = 0; c < 224; ++c) {
+            const bool missing = rnd(0, 9) == 0 && (c + 32 == 0xE4 || c + 32 == 0xF6 || c + 32 == 0xFC || c + 32 == 0xDF ||
+                                                     c + 32 == 0xC4 || c + 32 == 0xD6 || c + 32 == 0xDC || rnd(0, 3) == 0);
+            w32(ftab + 4 * c, missing ? 0 : uint32_t(rnd(1, 12)) | uint32_t(rnd(0, 0x10000 - int(h * row) - 16)) << 16);
+            w16(fadv + 2 * c, uint16_t(rnd(0, 14))), w16(fxo + 2 * c, uint16_t(rnd(-2, 2)));
+        }
+        w32(f, 1), w32(f + 4, 32), w32(f + 8, h), w32(f + 0x0C, uint32_t(rnd(4, 12))), w32(f + 0x10, uint32_t(rnd(0, int(h))));
+        w32(f + 0x14, fdata), w32(f + 0x18, row), w32(f + 0x1C, ftab), w32(f + 0x20, rnd(0, 1) ? fadv : 0), w32(f + 0x24, rnd(0, 1) ? fxo : 0);
+    };
+    static constexpr uint8_t kChars[] = {0x84, 0x94, 0x81, 0x8E, 0x99, 0x9A, 0xE1, ' ', '!', '?', '.', 0x15, 0xF0};
+    for (int n = 0; n < 600; ++n) {
+        for (int i = 0; i < 6; ++i) {
+            const uint32_t line = mem::obj3_lin(0xA0DD4) + 0x64u * uint32_t(i);
+            const int len = rnd(0, 3) == 0 ? 0 : rnd(1, rnd(0, 4) ? 30 : 99);
+            for (int k = 0; k < len; ++k)
+                *static_cast<uint8_t *>(mem::ptr(line + uint32_t(k))) =
+                    rnd(0, 5) ? uint8_t(rnd(0, 1) ? rnd('a', 'z') : rnd('A', 'Z')) : kChars[rnd(0, int(sizeof kChars) - 1)];
+            *static_cast<uint8_t *>(mem::ptr(line + uint32_t(len))) = 0;
+        }
+        const int x0 = rnd(0, 100), y0 = rnd(0, 100);
+        mem::obj3<int32_t>(0xABCA4) = x0, mem::obj3<int32_t>(0xABCAC) = x0 + rnd(rnd(0, 5) ? 100 : 0, 640);
+        mem::obj3<int32_t>(0xABC98) = y0, mem::obj3<int32_t>(0xABC9C) = y0 + rnd(50, 480);
+        mem::obj3<int32_t>(0xA6830) = rnd(-100, 800), mem::obj3<int32_t>(0xA6834) = rnd(-100, 600);
+        mem::obj3<uint8_t>(0xABC51) = uint8_t(rnd(0, 1));
+        mem::obj3<uint32_t>(0xA6F8C) = rnd(0, 9) ? bm : 0;
+        // eigene Liste: Kopf (Priorität 0xFFFF), 0–4 Sprites aus der Tabelle mit fallender Priorität,
+        // eventuell das Textsprite (schon angezeigt), Ende (0)
+        const uint32_t ts = mem::obj3_lin(0xAB958), head = mem::obj3_lin(0x8682C), end = mem::obj3_lin(0x86874);
+        auto w32 = [](uint32_t a, uint32_t v) { std::memcpy(mem::ptr(a), &v, 4); };
+        auto w16 = [](uint32_t a, uint16_t v) { std::memcpy(mem::ptr(a), &v, 2); };
+        std::memset(mem::ptr(ts), 0, 0x46);
+        mem::obj3<uint32_t>(0xAB990) = 0;
+        std::vector<std::pair<uint16_t, uint32_t>> list;
+        for (int k = 0, m = rnd(0, 4); k < m; ++k) {
+            const uint32_t sp = mem::obj3_lin(0xA7310) + 0x46u * uint32_t(rnd(2, 255));
+            if (std::none_of(list.begin(), list.end(), [&](auto &e) { return e.second == sp; }))
+                list.push_back({uint16_t(rnd(1, 0x1FF)), sp});
+        }
+        const bool shown = rnd(0, 1) && mem::obj3<uint32_t>(0xA6F8C);
+        if (shown) {
+            w32(ts + 0x1E, uint32_t(rnd(0, 400))), w32(ts + 0x22, uint32_t(rnd(0, 300)));
+            w32(ts + 0x2E, uint32_t(rnd(0, 300))), w32(ts + 0x32, uint32_t(rnd(0, 100)));
+            mem::obj3<uint16_t>(0xAB98E) = 0xFE, mem::obj3<uint32_t>(0xAB990) = bm;
+            list.push_back({0xFE, ts});
+        }
+        std::sort(list.begin(), list.end(), [](auto &a, auto &b) { return a.first > b.first; });
+        w16(head + 0x36, 0xFFFF), w16(end + 0x36, 0);
+        uint32_t prev = head;
+        w32(head, 0);
+        for (auto [pr, sp] : list) {
+            if (sp != ts) w16(sp + 0x36, pr);
+            w32(prev + 4, sp), w32(sp, prev), prev = sp;
+        }
+        w32(prev + 4, end), w32(end, prev), w32(end + 4, 0);
+        if (n % 20 == 0) setup_font();
+        for (uint32_t i = 0; i < 0x30000; i += 4) {
+            const uint32_t v = uint32_t(rng());
+            std::memcpy(mem::ptr(bm + i), &v, 4);
+        }
+        auto *pc = static_cast<uint8_t *>(mem::ptr(code));
+        pc[0] = 0x07;
+        mem::obj3<uint32_t>(0xA6848) = code;
+        if (!script_covers(0x13BD0)) ++skipped;
+        else {
+            ++cases;
+            if (!check_call(0x13BD0, Regs{1, 2, 3, 4, 5, 6, 7}, {})) ++bad;
+        }
+        for (size_t k = 1; k < keep.size(); ++k) std::memcpy(&mem::obj3<uint8_t>(keep[k].addr), keep[k].data.data(), keep[k].size);
+    }
+    mem::free_block(code), mem::free_block(bm), mem::free_block(fxo), mem::free_block(fadv), mem::free_block(ftab), mem::free_block(fdata);
+    for (const Save &v : keep) std::memcpy(&mem::obj3<uint8_t>(v.addr), v.data.data(), v.size);
+}
+
 // DEBUG (0x13BD0) ohne WALK_TO: NOPs, TEXT_CLEAR mit eingehängtem oder leerem Textsprite,
 // SCROLL_FOLLOW mit zufälligem Punkt, Scroll-Rest und Merkern in der aktuellen Ansicht (0x23DA0
 // läuft in beiden Läufen als Original), SUE_POS_STORE, nicht ersetzte Unterbefehle (Abdeckung).
@@ -733,7 +825,7 @@ void run_debug_selftest() {
     const uint32_t code = mem::alloc_block(8), nb = mem::alloc_block(0x100);
     int cases = 0, bad = 0, skipped = 0;
     set_trace_only(true);
-    static constexpr uint8_t kSubs[] = {0x00, 0x0C, 0x06, 0x06, 0x08, 0x08, 0x08, 0x1A, 0x07, 0x5D, 0x5E, 0x5F, 0x60, 0x33};
+    static constexpr uint8_t kSubs[] = {0x00, 0x0C, 0x06, 0x06, 0x08, 0x08, 0x08, 0x1A, 0x5D, 0x5E, 0x5F, 0x60, 0x33, 0x09};
     for (int n = 0; n < 1400; ++n) {
         const uint8_t sub = kSubs[size_t(n) % sizeof kSubs];
         auto *pc = static_cast<uint8_t *>(mem::ptr(code));
@@ -771,6 +863,7 @@ void run_debug_selftest() {
         ++cases;
         if (!check_call(0x13BD0, Regs{1, 2, 3, 4, 5, 6, 7}, {})) ++bad;
     }
+    debug_text_show_cases(rng, cases, bad, skipped);
     set_trace_only(false);
     mem::free_block(nb), mem::free_block(code);
     for (const Save &v : saved) std::memcpy(&mem::obj3<uint8_t>(v.addr), v.data.data(), v.size);

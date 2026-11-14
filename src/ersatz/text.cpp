@@ -128,13 +128,30 @@ void text_width(Regs &r) {
     r.edx &= 0xFFFF0000;  // DL/DH enden auf 0 (Endezeichen), der Rest bleibt
 }
 
+// 0x22210: Breite des Textes str in der Schrift font, höchstens limit (vorzeichenbehaftet): passt das
+// nächste Zeichen nicht mehr, endet der Text dort (0 an die Stelle des Zeichens, bei ersetzten
+// Umlauten an die des Umlauts). Die Engine nimmt ohne Vorschubtabelle wie sonst die feste Breite.
+uint32_t fit_text(uint32_t str, uint32_t font, int32_t limit, bool cut) {
+    const Font f{font};
+    Reader in{f, str};
+    int32_t w = 0;
+    for (uint8_t idx; in.next(idx);) {
+        const int32_t n = w + int32_t(f.advance(idx));
+        if (n > limit) {
+            if (cut) wb(in.s - 1, 0);  // zuletzt gelesenes Zeichen (beim zweiten Teil eines Umlauts dieser)
+            break;
+        }
+        w = n;
+    }
+    return uint32_t(w);
+}
+
 // EAX x, EDX y, EBX Text, ECX Schrift; Stack: Farbe, Schlüsselfarbe (Art 1: dieser Wert wird durch die
 // Farbe ersetzt, −1 = keine). Danach wird der Bereich ausgegeben (0x26660).
-void draw_text(Regs &r) {
+void draw_text(Regs &r) { draw_text_at(int32_t(r.eax), r.edx, r.ebx, r.ecx, uint8_t(stack_arg(0)), stack_arg(1)); }
+void draw_text_at(int32_t x, uint32_t ry, uint32_t str, uint32_t font, uint8_t color, uint32_t key) {
+    Regs r{0, str, font, ry, 0, 0, 0};
     const Font f{r.ecx};
-    const int32_t x = int32_t(r.eax);
-    const uint8_t color = uint8_t(stack_arg(0));
-    const uint32_t key = stack_arg(1);
     const uint32_t kind = rd(f.a);
     const uint32_t text_w = width_of(r.ebx, f);
     if (kind > 1) {

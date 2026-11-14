@@ -83,6 +83,8 @@ void crc32(Regs &r);
 void flc_frame(Regs &r);
 // Breite eines Textes in Pixeln (0x224C0) und Text zeichnen (0x22820, text.cpp).
 void text_width(Regs &r);
+uint32_t fit_text(uint32_t str, uint32_t font, int32_t limit, bool cut);  // 0x22210
+void draw_text_at(int32_t x, uint32_t y, uint32_t str, uint32_t font, uint8_t color, uint32_t key);
 void draw_text(Regs &r);
 // Palette: Helligkeitsstufe anwenden (0x23A40), Farben in den DAC schreiben (0x23CF0), palette.cpp.
 void palette_brightness(Regs &r);
@@ -138,6 +140,7 @@ void op_wait_rbutton_up(Regs &r);
 void op_wait_sample(Regs &r);
 // Sprite nach Priorität einordnen und ausgeben (0x271B0, sprites.cpp)
 void place_sprite(Regs &r);
+void insert_sprite(uint32_t s);  // 0x27120
 void op_set_sprite(Regs &r);
 void op_set_text(Regs &r);
 void op_remap_pic(Regs &r);

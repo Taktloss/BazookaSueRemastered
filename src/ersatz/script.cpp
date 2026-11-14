@@ -415,6 +415,68 @@ static int32_t follow_step(int32_t d, int32_t lo, int32_t hi, int32_t size, int3
     if (d > size - lo || (d > size - hi && held)) return held = 1, step;
     return held = 0, 0;
 }
+// 0x07 TEXT_SHOW: Zeilen 0xA0DD4 (5 bis 0) mit der Schrift 0xA1054 auf die Ansichtsbreite kürzen
+// (0x22210), ins Textbild [0xA6F8C] zeichnen (gelöscht, Breite = längste Zeile, Höhe = Zeilen ·
+// Zeilenhöhe) und als Textsprite 0xAB958 (Priorität 0xFE) über dem Punkt einsortieren, im Bild
+// gehalten. Jede Zeile mittig über dem Punkt, im Textbild gehalten.
+constexpr uint32_t kTextFont = 0xA1054, kTextLines = 0xA0DD4;
+static void text_remove() {
+    const uint32_t s = mem::obj3_lin(kTextSprite), prev = rd<uint32_t>(s), next = rd<uint32_t>(s + 4);
+    wr<uint32_t>(prev + 4, next);
+    wr<uint32_t>(next, prev);
+    update_area(rd<int32_t>(s + 0x1E), rd<int32_t>(s + 0x22), rd<int32_t>(s + 0x2E), rd<int32_t>(s + 0x32), false);
+    wr<uint32_t>(s, 0);
+}
+static void text_show() {
+    const uint32_t font = mem::obj3_lin(kTextFont);
+    mem::obj3<uint8_t>(0xABC51) = 1;
+    uint32_t w[6], maxw = 0;
+    uint8_t lines = 0;
+    for (int i = 5; i >= 0; --i) {
+        w[i] = fit_text(mem::obj3_lin(kTextLines) + 0x64u * uint32_t(i), font,
+                        int32_t(g(0xABCAC)) - int32_t(g(0xABCA4)), true);
+        if (w[i] > maxw) maxw = w[i];
+        if (w[i]) ++lines;
+    }
+    if (maxw == 0) return;
+    if (g(0xAB990)) text_remove();
+    const uint32_t bm = g(0xA6F8C), lh = g(0xA105C);
+    std::memset(mem::ptr(bm + 6), 0, uint32_t(lines) * maxw * lh);
+    wr<uint16_t>(bm, uint16_t(maxw));
+    wr<uint16_t>(bm + 2, uint16_t(lines * lh));
+    mem::obj3<uint16_t>(0xAB98E) = 0xFE, mem::obj3<uint16_t>(0xAB964) = 1;
+    g(0xAB990) = bm;
+    const int32_t bw = int16_t(rd<uint16_t>(bm)), bh = int16_t(rd<uint16_t>(bm + 2));
+    g(0xAB97E) = uint32_t(bw), g(0xAB982) = uint32_t(bh);
+    int32_t x = int32_t(g(0xA6830)) - int32_t(maxw >> 1), y = int32_t(g(0xA6834)) + 0x20;
+    if (x < int32_t(g(0xABCA4))) x = int32_t(g(0xABCA4));
+    if (y < int32_t(g(0xABC98))) y = int32_t(g(0xABC98));
+    if (bw + x > int32_t(g(0xABCAC))) x = int32_t(g(0xABCAC)) - bw;
+    if (bh + y > int32_t(g(0xABC9C))) y = int32_t(g(0xABC9C)) - bh;
+    g(0xAB966) = uint32_t(x), g(0xAB96A) = uint32_t(y);
+    uint32_t ty = g(0xA1064);
+    for (int i = 5; i >= 0; --i) {
+        const uint32_t str = mem::obj3_lin(kTextLines) + 0x64u * uint32_t(i);
+        if (rd<uint8_t>(str) == 0) continue;
+        int32_t tx = int32_t(g(0xA6830)) - int32_t(w[i] >> 1) - x;
+        if (tx < 0) tx = 0;
+        if (w[i] + uint32_t(tx) > uint32_t(bw)) tx = bw - int32_t(w[i]);
+        // wie 0x22760: Ausgabe gesperrt, Ziel = Textbild
+        uint8_t &out = mem::obj3<uint8_t>(0xABF02);
+        const uint8_t old_out = out;
+        const uint32_t old_target = g(0x868BC);
+        out = 0, g(0x868BC) = bm;
+        draw_text_at(tx, ty, str, font, 0, 0);
+        g(0x868BC) = old_target, out = old_out;
+        ty += g(0xA105C);
+    }
+    insert_sprite(mem::obj3_lin(kTextSprite));
+}
+static bool text_show_ok() {
+    if (g(0xA6F8C) == 0 || rd<uint32_t>(mem::obj3_lin(kTextFont)) > 1) return false;
+    return g(0xAB990) == 0 || rd<uint32_t>(mem::obj3_lin(kTextSprite)) != 0;
+}
+
 static void scroll_follow(Regs &r) {
     if (mem::obj3<uint8_t>(0xABC51)) return;
     uint8_t &hx = mem::obj3<uint8_t>(0xABC5F), &hy = mem::obj3<uint8_t>(0xABC57);
@@ -452,6 +514,7 @@ void op_debug(Regs &r) {
         g(0xAB990) = 0;
         return;
     }
+    if (sub == 0x07) return text_show();
     if (sub == 0x08) return scroll_follow(r);
     if (sub == 0x1A) {
         mem::obj3<uint16_t>(0x949EC) = uint16_t(int32_t(g(0xA6F78)) >> 8);
@@ -471,6 +534,7 @@ static bool debug_ok() {
         }
         case 0x06:
             return g(0xA6F8C) != 0 && (g(0xAB990) == 0 || rd<uint32_t>(mem::obj3_lin(kTextSprite)) != 0);
+        case 0x07: return text_show_ok();
         default: return false;
     }
 }
@@ -631,7 +695,7 @@ void op_update_sprite(Regs &) {
 // 0x28 SET_TEXT z: Zeilen 0–4 des Textpuffers (6 × 100 Byte ab 0xA0DD4) eine nach unten schieben,
 // z (höchstens 99 Zeichen) als Zeile 0, PC hinter die Null. Fehlerpfade (keine Schrift
 // [0xA6F8C], kein Zielbild [0x868BC], Zeile breiter als [0x86950] + 1) übernimmt das Original.
-constexpr uint32_t kTextBuf = 0xA0DD4, kTextLine = 100, kTextFont = 0xA1054;
+constexpr uint32_t kTextBuf = 0xA0DD4, kTextLine = 100;
 void op_set_text(Regs &) {
     const uint32_t buf = mem::obj3_lin(kTextBuf);
     std::memmove(mem::ptr(buf + kTextLine), mem::ptr(buf), 5 * kTextLine);
@@ -1482,6 +1546,16 @@ void script_ranges(uint32_t id, std::vector<std::pair<uint32_t, uint32_t>> &out)
                 const uint32_t s = mem::obj3_lin(kTextSprite);
                 out.push_back({s, kSpriteSize}), out.push_back({mem::obj3_lin(0xABC51), 1});
                 out.push_back({mem::obj3_lin(0xA0DD4), 600});
+                if (const uint32_t prev = rd<uint32_t>(s)) out.push_back({prev + 4, 4}), out.push_back({rd<uint32_t>(s + 4), 4});
+            }
+            if (sub == 0x07) {  // Zeilen (gekürzt), Textbild-Block, Textvariablen, Sprite-Liste
+                out.push_back({mem::obj3_lin(0xA0DD4), 600}), out.push_back({mem::obj3_lin(0xABC51), 1});
+                out.push_back({mem::obj3_lin(0xAB958), 0x46});
+                uint32_t start, size;
+                if (g(0xA6F8C) && mem::containing_block(g(0xA6F8C), &start, &size)) out.push_back({start, size});
+                Regs t{mem::obj3_lin(0xAB958), 0, 0, 0, 0, 0, 0};
+                sprite_list_ranges(t, out);
+                const uint32_t s = mem::obj3_lin(0xAB958);
                 if (const uint32_t prev = rd<uint32_t>(s)) out.push_back({prev + 4, 4}), out.push_back({rd<uint32_t>(s + 4), 4});
             }
             if (sub == 0x08) {  // Scroll-Rest und Merker, Ansicht (0x23DA0 und was es aufruft) ohne 0xABCC4

@@ -57,6 +57,8 @@ void insert_new(uint32_t s) {
 
 }  // namespace
 
+void insert_sprite(uint32_t s) { insert_new(s); }
+
 // 0x271B0: Sprite (EAX) nach Priorität neu einordnen und ausgeben. Alter und neuer Bereich gehen
 // als ein Rechteck hinaus, wenn es nicht größer ist als beide zusammen, sonst einzeln (der alte
 // nur gesammelt).

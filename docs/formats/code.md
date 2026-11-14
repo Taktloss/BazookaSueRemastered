@@ -220,7 +220,7 @@ Unterbefehl u8; nur 0x5D und 0x5E lesen danach 4 × u16. Andere Werte → „DEB
 | 0x00, 0x0C | 0x144B6 | NOP | nichts **[B]** |
 | 0x02 | Wartefunktion 0x1C600 | WALK_TO | Sue läuft zum Punkt (Wegsuche 0x1D7F0), Prozess wartet **[B]**; 1005 Mal benutzt |
 | 0x06 | 0x13ED0 | TEXT_CLEAR | Textanzeige entfernen, Zeilenpuffer leeren **[B]** |
-| 0x07 | 0x13C7E | TEXT_SHOW | Zeilenpuffer mit dem Zeichensatz am Punkt zeichnen (zentriert, im Bild gehalten) **[B]** |
+| 0x07 | 0x13C7E | TEXT_SHOW | Zeilenpuffer mit der Schrift 0xA1054 ins Textbild [0xA6F8C] zeichnen (Zeilen auf die Ansichtsbreite gekürzt, je Zeile zentriert), als Sprite 0xAB958 0x20 unter dem Punkt, im Bild gehalten **[B]** |
 | 0x08 | 0x13F59 | SCROLL_FOLLOW | Punkt näher als 200 (mit Merker 300) bzw. 140 (238) am Rand der Ansicht: je Aufruf 1 Pixel waagerecht bzw. ½ Pixel senkrecht dorthin scrollen (Festkomma mit Rest, 0x23DA0) **[B]** |
 | 0x1A | 0x1410B | SUE_POS_STORE | Sues Lage ([0xA6F78], [0xA6F84] Festkomma ÷ 256) nach 0x949EC/0x949EE, [0xABA2E] = 0 **[B]** |
 | 0x5D | 0x1413A | CLEAR_RECT | `x y w h` mit Farbe 0 füllen **[B]** |
