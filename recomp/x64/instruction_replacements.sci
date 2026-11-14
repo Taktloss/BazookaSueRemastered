@@ -172,3 +172,5 @@ loc_1BFD0,1,call bs_hook_1BFD0|cmp byte [bs_hook_skip], 0|je loc_1BFD0_orig|RET|
 loc_16400,1,call bs_hook_16400|cmp byte [bs_hook_skip], 0|je loc_16400_orig|RET|loc_16400_orig:|PUSH32 ebx ; Port: Ersatz SET_SIZE
 loc_16E80,1,call bs_hook_16E80|cmp byte [bs_hook_skip], 0|je loc_16E80_orig|RET|loc_16E80_orig:|PUSH32 ebx ; Port: Ersatz SET_WALKPOINTS
 loc_139A0,1,call bs_hook_139A0|cmp byte [bs_hook_skip], 0|je loc_139A0_orig|RET|loc_139A0_orig:|PUSH32 ebx ; Port: Ersatz COPY_VIRTUAL
+loc_23AF0,1,call bs_hook_23AF0|cmp byte [bs_hook_skip], 0|je loc_23AF0_orig|RET|loc_23AF0_orig:|PUSH32 esi ; Port: Ersatz Tönung
+loc_157B0,1,call bs_hook_157B0|cmp byte [bs_hook_skip], 0|je loc_157B0_orig|RET|loc_157B0_orig:|PUSH32 ebx ; Port: Ersatz FADE_PAL

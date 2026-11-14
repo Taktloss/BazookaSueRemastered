@@ -132,7 +132,7 @@ Vorkommen in `CODE` und `INTRO/CODE` zusammen.
 | 0x16 | 0x154E0 | MOV_SPRITE | h b | 4 | aktuelles Sprite: Bild h, Priorität b, an den Punkt **[B]** | 1097 |
 | 0x17 | 0x156E0 | LOAD_SCRIPT | o | 5 | Raumwechsel: Skript bei Offset o laden; 0 = Spielende **[B]** | 253 |
 | 0x18 | 0x15720 | NEXT | – | 1 | Zähler−1, ≠ 0 → zurück zum FOR **[B]** | 414 |
-| 0x19 | 0x157B0 | FADE_PAL | – | 1 | 63 Paletten-Stufen ab 0x94A44 nacheinander setzen (Überblendung) **[V]** | 108 |
+| 0x19 | 0x157B0 | FADE_PAL | – | 1 | 63 Überblendstufen der Palette 0x94A44 berechnen (Stufe s nach +(63 − s)·0x300), Helligkeit oder getönt ([0xA6F95] Bit 0); setzt nichts in den DAC **[B]** | 108 |
 | 0x1A | 0x158F0 | REMAP_PIC | h b | 4 | Farbindizes des Bildes um b verschieben **[B]** | 3777 |
 | 0x1B | 0x15CC0 | DEL_SPRITE | S | 2 | Sprite entfernen **[B]** | 473 |
 | 0x1C | 0x15D30 | SET_ACTUAL_SPRITE | S | 2 | aktuelles Sprite wählen **[B]** | 512 |

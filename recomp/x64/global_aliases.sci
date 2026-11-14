@@ -88,3 +88,5 @@ loc_16400,bs_orig_16400
 loc_16E80,bs_orig_16E80
 loc_139A0,bs_orig_139A0
 loc_24310,bs_orig_24310
+loc_23AF0,bs_orig_23AF0
+loc_157B0,bs_orig_157B0

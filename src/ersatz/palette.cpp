@@ -38,6 +38,45 @@ void palette_brightness(Regs &r) {
     }
 }
 
+// 0x23AF0: getönte Stufe. EAX Anzahl Farben (16 Bit), EDX Quelle, EBX Ziel, CX Stufe (0–64; darüber
+// läse das Original hinter seine Tabelle). Helligkeit L = cc·r + cd·g + ce·b (Gewichte
+// [0x868CC..CE]); je Kanal k: Grauwert a = ck·L / 630 ([0x868C8..CA]), gemischt mit der Farbe nach
+// Tabelle T (Start 64·256, je Stufe −[0x868CB]·256 und −0x140, nicht unter 0, ÷ 256):
+// ((64 − T[s])·a + T[s]·Farbe) / 64 · s / 64. Grün und Blau werden nach dem Schreiben des vorigen
+// Kanals neu gelesen (wie im Original, wichtig bei Überlappung).
+void palette_tint(Regs &r) {
+    const uint32_t n = uint16_t(r.eax), level = uint16_t(r.ecx);
+    uint32_t src = r.edx, dst = r.ebx;
+    uint8_t t[65];
+    int32_t acc = 0x4000;
+    const int32_t step = int32_t(mem::obj3<uint8_t>(0x868CB)) << 8;
+    for (int i = 64; i >= 0; --i) {
+        acc -= step;
+        if (acc < 0) acc = 0;
+        t[i] = uint8_t(acc >> 8);
+        acc -= 0x140;
+        if (acc < 0) acc = 0;
+    }
+    const auto w = [](uint32_t a) { return int32_t(mem::obj3<uint8_t>(a)); };
+    const int32_t tl = t[level], inv = 0x40 - tl, lv = int32_t(level);
+    uint32_t last_b = 0;
+    auto mix = [&](int32_t weight, int32_t lum, int32_t c) {
+        const int32_t a = weight * lum / 0x276;
+        return uint8_t((inv * a + tl * c) / 64 * lv / 64);
+    };
+    for (uint32_t i = 0; i < n; ++i, src += 3, dst += 3) {
+        const int32_t g = rb(src + 1) & 0x3F, red = rb(src) & 0x3F, b = rb(src + 2) & 0x3F;
+        const int32_t lum = int32_t(uint16_t(w(0x868CD) * g + w(0x868CC) * red + w(0x868CE) * b));
+        wb(dst, mix(w(0x868C8), lum, red));
+        wb(dst + 1, mix(w(0x868C9), lum, rb(src + 1) & 0x3F));
+        last_b = rb(src + 2) & 0x3Fu;
+        wb(dst + 2, mix(w(0x868CA), lum, int32_t(last_b)));
+    }
+    r.eax = n, r.edx = 0;
+    if (n) r.ebx = level, r.ecx = last_b;
+    else r.ebx = uint32_t(acc), r.ecx = 0xFFFFFFFF;
+}
+
 // 0x23CF0: Farben in den DAC schreiben. EAX Quelle (3 Byte je Farbe), DX erster Index, BX Anzahl.
 // Danach stehen in EAX/EDX die Werte des letzten Port-Aufrufs (0x5658B), BX ist 0.
 void palette_upload(Regs &r) {

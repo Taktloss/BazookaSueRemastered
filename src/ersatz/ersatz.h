@@ -87,6 +87,7 @@ void draw_text(Regs &r);
 // Palette: Helligkeitsstufe anwenden (0x23A40), Farben in den DAC schreiben (0x23CF0), palette.cpp.
 void palette_brightness(Regs &r);
 void palette_upload(Regs &r);
+void palette_tint(Regs &r);
 // Bild auf den Bildschirm (0x269F0, screen.cpp); Bereich des Bildspeichers für den Prüfmodus.
 void screen_output(Regs &r);
 void screen_output_range(const Regs &r, uint8_t *&start, size_t &size);
@@ -151,6 +152,7 @@ void walk_build_ranges(const Regs &r, std::vector<std::pair<uint32_t, uint32_t>>
 void op_set_walkpoints(Regs &r);
 void op_set_size(Regs &r);
 void op_copy_virtual(Regs &r);
+void op_fade_pal(Regs &r);
 using GlueFn = uint32_t (*)(uint32_t, uint32_t, uint32_t, uint32_t);
 // Für glue.cpp: Aufruf ausführen, im Prüfmodus (Lauf des Originals) dabei aufzeichnen
 uint32_t glue_call(uint32_t id, GlueFn impl, uint32_t a, uint32_t d, uint32_t b, uint32_t c);

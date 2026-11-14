@@ -304,6 +304,36 @@ void run_selftest() {
                         {}))
             ++bad;
     }
+    // Tönung (0x23AF0): zufällige Gewichte [0x868C8..CE], Stufen 0–64, auch an Ort und Stelle und
+    // überlappend; FADE_PAL mit beiden Schaltern
+    uint8_t saved_w[7];
+    std::memcpy(saved_w, &mem::obj3<uint8_t>(0x868C8), 7);
+    for (int n = 0; n < 1500; ++n) {
+        for (int i = 0; i < 768; ++i) static_cast<uint8_t *>(mem::ptr(src))[i] = uint8_t(rnd(0, 255));
+        for (int i = 0; i < 7; ++i) mem::obj3<uint8_t>(0x868C8 + uint32_t(i)) = uint8_t(rnd(0, 3) ? rnd(0, 40) : rnd(0, 255));
+        const uint32_t count = uint32_t(rnd(0, 9) ? rnd(0, 250) : rnd(251, 256)), level = uint32_t(rnd(0, 64));
+        const int where = rnd(0, 3);  // 0/1: eigenes Ziel, 2: an Ort und Stelle, 3: um 1–5 Byte versetzt
+        const uint32_t to = where < 2 ? dst : src + (where == 3 ? uint32_t(rnd(1, 5)) : 0);
+        ++cases;
+        if (!check_call(0x23AF0, Regs{count | 0xABCD0000u, to, level | 0x55550000u, src, 0x11111111, 0x22222222, 0x33333333}, {}))
+            ++bad;
+    }
+    {
+        const uint32_t pal = mem::obj3_lin(0x94A44);
+        std::vector<uint8_t> keep(0x40 * 0x300);
+        std::memcpy(keep.data(), mem::ptr(pal), keep.size());
+        const uint8_t f94 = mem::obj3<uint8_t>(0xA6F94), f95 = mem::obj3<uint8_t>(0xA6F95);
+        for (int n = 0; n < 40; ++n) {
+            for (int i = 0; i < 768; ++i) static_cast<uint8_t *>(mem::ptr(pal))[i] = uint8_t(rnd(0, 63));
+            for (int i = 0; i < 7; ++i) mem::obj3<uint8_t>(0x868C8 + uint32_t(i)) = uint8_t(rnd(0, 40));
+            mem::obj3<uint8_t>(0xA6F94) = uint8_t(rnd(0, 255)), mem::obj3<uint8_t>(0xA6F95) = uint8_t(rnd(0, 255));
+            ++cases;
+            if (!check_call(0x157B0, Regs{1, 2, 3, 4, 5, 6, 7}, {})) ++bad;
+        }
+        std::memcpy(mem::ptr(pal), keep.data(), keep.size());
+        mem::obj3<uint8_t>(0xA6F94) = f94, mem::obj3<uint8_t>(0xA6F95) = f95;
+    }
+    std::memcpy(&mem::obj3<uint8_t>(0x868C8), saved_w, 7);
     mem::free_block(src), mem::free_block(dst);
     log::info("Selbsttest Palette: %d Fälle, %d Abweichungen", cases, bad);
     run_script_selftest();

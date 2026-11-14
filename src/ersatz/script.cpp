@@ -881,6 +881,24 @@ void op_apply_fade_level(Regs &) {
     palette_upload(p);
 }
 
+// 0x19 FADE_PAL: 63 Überblendstufen der Palette 0x94A44 berechnen, Stufe s (0–62) nach 0x94A44 +
+// (63 − s)·0x300. [0xA6F95] Bit 0: getönt (0x23AF0); sonst Helligkeit (0x23A40), vorher bei
+// [0xA6F94] Bit 7 die Farben 0–0xDF selbst auf Tönung 0x3A. EAX bleibt aus dem letzten Aufruf.
+void op_fade_pal(Regs &r) {
+    const uint32_t pal = mem::obj3_lin(0x94A44);
+    const bool tint = mem::obj3<uint8_t>(0xA6F95) & 1;
+    if (!tint && (mem::obj3<uint8_t>(0xA6F94) & 0x80)) {
+        Regs t{0xE0, pal, 0x3A, pal, 0, 0, 0};
+        palette_tint(t);
+    }
+    for (uint32_t s = 0; s < 63; ++s) {
+        Regs t{0x100, pal + (63 - s) * 0x300, s, pal, 0, 0, 0};
+        if (tint) palette_tint(t);
+        else palette_brightness(t);
+        r.eax = t.eax;
+    }
+}
+
 // 0x27 ADD_SUEANIM h b c: Eintrag (u16 h, u16 b, u16 c) in Sues Animationstabelle 0xA0A5C, Anzahl
 // [0xA6F58], höchstens 20 (sonst Fehler, Original)
 void op_add_sueanim(Regs &) {
@@ -1182,6 +1200,7 @@ bool script_covers(uint32_t id) {
         case 0x15DA0: return set_map_ok(kEbene);
         case 0x16180: return set_map_ok(kMausArea);
         case 0x16400: return set_size_ok();
+        case 0x157B0: return true;
         case 0x139A0: return copy_virtual_fits(copy_virtual_pic());
         case 0x16E80: return rd<uint16_t>(walkpoints_target()) <= 20 && walk_ok(walkpoints_target());
         case 0x18B50: return sue_step_ok();
@@ -1222,6 +1241,7 @@ void script_ranges(uint32_t id, std::vector<std::pair<uint32_t, uint32_t>> &out)
             walk_ranges(g(0xA682C), out);
             break;
         case 0x139A0: copy_virtual_ranges(out); break;
+        case 0x157B0: out.push_back({mem::obj3_lin(0x94A44), 0x40 * 0x300}); break;
         case 0x16E80: out.push_back({mem::obj3_lin(0xA682C), 4}), walk_ranges(walkpoints_target(), out); break;
         case 0x17EF0: case 0x17FC0: case 0x183E0: case 0x18090: case 0x18180: case 0x184B0: case 0x18680:
             out.push_back({sample_slot(rd<uint16_t>(pc)), kSlotSize});
