@@ -182,3 +182,5 @@ loc_15400,1,call bs_hook_15400|cmp byte [bs_hook_skip], 0|je loc_15400_orig|RET|
 loc_15470,1,call bs_hook_15470|cmp byte [bs_hook_skip], 0|je loc_15470_orig|RET|loc_15470_orig:|PUSH32 ebx ; Port: Ersatz WAIT_RBUTTON_UP
 loc_16B50,1,call bs_hook_16B50|cmp byte [bs_hook_skip], 0|je loc_16B50_orig|RET|loc_16B50_orig:|PUSH32 ebx ; Port: Ersatz WAIT_SAMPLE
 loc_13BD0,1,call bs_hook_13BD0|cmp byte [bs_hook_skip], 0|je loc_13BD0_orig|RET|loc_13BD0_orig:|PUSH32 ebx ; Port: Ersatz DEBUG
+loc_23820,1,call bs_hook_23820|cmp byte [bs_hook_skip], 0|je loc_23820_orig|RET|loc_23820_orig:|PUSH32 ebx ; Port: im Prüfmodus doppelt nicht warten
+loc_23850,1,call bs_hook_23850|cmp byte [bs_hook_skip], 0|je loc_23850_orig|RET|loc_23850_orig:|PUSH32 ebx ; Port: im Prüfmodus doppelt nicht warten
