@@ -24,6 +24,7 @@ uint32_t g_next_id = 1;
 MusicSource g_music;
 float g_music_gain = 1.0f;
 std::vector<float> g_mix, g_music_buf;
+float g_dc_in[2] = {}, g_dc_out[2] = {};  // Hochpass je Kanal
 
 struct Lock {
     Lock() { if (g_stream) SDL_LockAudioStream(g_stream); }
@@ -52,6 +53,15 @@ void SDLCALL feed(void *, SDL_AudioStream *stream, int additional, int) {
         }
     }
     std::erase_if(g_voices, [](const Voice &v) { return !v.loop && v.pos >= v.sample->frame_count(); });
+    // Hochpass 5 Hz wie die Kondensatoren am Ausgang einer Soundkarte: Viele WAVs des Spiels haben einen
+    // Gleichanteil (MYTBG1 +0,13, MYAUTO1 +0,17, sanda +0,17). Ohne Filter summierte er sich auf 0,15–0,3
+    // und die Spitzen wurden abgeschnitten; im Original (DOSBox-X, SB16) fällt er auf 0 [B].
+    constexpr float kR = 1.0f - 2.0f * 3.14159265f * 5.0f / float(kRate);
+    for (size_t i = 0; i < g_mix.size(); ++i) {
+        float &prev_in = g_dc_in[i & 1], &prev_out = g_dc_out[i & 1];
+        const float y = g_mix[i] - prev_in + kR * prev_out;
+        prev_in = g_mix[i], prev_out = y, g_mix[i] = y;
+    }
     for (float &x : g_mix) x = std::clamp(x, -1.0f, 1.0f);
     SDL_PutAudioStreamData(stream, g_mix.data(), int(g_mix.size() * sizeof(float)));
 }

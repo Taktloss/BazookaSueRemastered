@@ -69,13 +69,26 @@ Glue-Funktionen prüfen zuerst `[0x85C89]` (Sound aktiv).
 - Geprüft: In 25 s Spiel werden 12 WAVs geladen und gespielt, mit Hintergrundschleife und Effekten
   (SDL-Treiber `disk`).
 
+## 4.1 Vergleich mit dem Original (DOSBox-X) **[B]** (2026-11-14)
+
+- Original: DOSBox-X mit SB16 (A220 I5 D1 H5, OPL3), `jvsound.cfg` vom Setup-Dialog des Spiels
+  selbst geschrieben (per `AUTOTYPE`): `blaster=A220 I5 D1 H5 T6`, `midi=blaster`, `wave=blaster`.
+  Ton über SDLs Treiber `disk` in eine Datei, ebenso der Port.
+- Musik allein (Port, Effekte stumm): RMS 0,012–0,017, Original gesamt 0,0125 – gleiche Größenordnung.
+- **Gleichanteil behoben:** Viele WAVs haben einen Gleichanteil (MYTBG1 +0,13, MYAUTO1 +0,17,
+  sanda +0,17). Im Original fällt er auf 0 (Ausgang einer Soundkarte über Kondensatoren), im Port
+  summierte er sich auf 0,15–0,3 und schnitt die Spitzen ab. Jetzt Hochpass 5 Hz im Mixer.
+
 ## 5. Offen
 
 - Musik mit dem Original vergleichen (DOSBox-X mit Sound Blaster 16): Klangfarben, Lautstärkeverhältnis
   zu den Effekten, Tempo.
 - Nicht nachgebaut: zweistimmiges Pan 17–47, das Aufräumen nach 330 ms, 4-Op-Bänke (werden nie
   benutzt), Tonhöhe bei Programmsamples (`i`-Einträge, kommen nicht vor).
-- Pegel: Spitzen erreichen 1,0. Prüfen, ob die Bibliothek die Stimmen absenkt.
+- Pegel: Die Effekte wirken lauter als im Original (Aufnahme der ersten Szene, 2026-11-14: im
+  Dauerzustand RMS 0,019 gegen 0,0127, Unfall bis 1,0 gegen 0,48). Ausrichten der Aufnahmen geht
+  nicht, weil Effekte zufällig starten; ein Vergleich je Sample steht aus. Prüfen, ob die Bibliothek
+  die Stimmen absenkt.
 - Lautstärkekurve und Pan der Bibliothek nachmessen (DOSBox-X).
 
 ## 6. Musik als OPL3-FM **[B]** (Analyse vom 2026-11-08, statisch)
