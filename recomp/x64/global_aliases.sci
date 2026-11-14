@@ -108,3 +108,8 @@ loc_18270,bs_orig_18270
 loc_182D0,bs_orig_182D0
 loc_17E90,bs_orig_17E90
 loc_15860,bs_orig_15860
+loc_17DB0,bs_orig_17DB0
+loc_17E50,bs_orig_17E50
+loc_16F50,bs_orig_16F50
+loc_17ED0,bs_orig_17ED0
+loc_17020,bs_orig_17020

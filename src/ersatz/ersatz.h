@@ -170,6 +170,10 @@ void op_scroll_by(Regs &r);
 void op_sample_set_pan(Regs &r);
 void op_sample_set_vol(Regs &r);
 void op_music_duck(Regs &r);
+void op_music_restore(Regs &r);
+void op_examine_menu(Regs &r);
+void op_music_start(Regs &r);
+void op_music_stop(Regs &r);
 void op_fade_pal_opt(Regs &r);
 using GlueFn = uint32_t (*)(uint32_t, uint32_t, uint32_t, uint32_t);
 // Für glue.cpp: Aufruf ausführen, im Prüfmodus (Lauf des Originals) dabei aufzeichnen

@@ -626,7 +626,7 @@ void run_switch_selftest() {
     // 0x13BD0: DEBUG mit Unterbefehl 0x02 WALK_TO (Wartefunktion setzen, abgeben)
     // 0x1BAE0/0x1BB70: SCROLL_TO/BY bei angezeigtem Text ([0xABC51]): in 50 ms wiederholen, abgeben
     static constexpr uint32_t kIds[] = {0x16F60, 0x130C0, 0x14BD0, 0x14DC0, 0x15320, 0x15390, 0x15400, 0x15470, 0x16B50, 0x13BD0,
-                                        0x1BAE0, 0x1BB70};
+                                        0x1BAE0, 0x1BB70, 0x16F50};
     const uint8_t saved_text = mem::obj3<uint8_t>(0xABC51);
     constexpr int kNumIds = int(sizeof kIds / sizeof kIds[0]);
     int cases = 0, bad = 0, skipped = 0, cover_bad = 0;
@@ -689,6 +689,13 @@ void run_switch_selftest() {
                 ready[size_t(cur)] = 0;
                 ok = fast(cur + 1, ring, -1);
                 ready[size_t(cur)] = own;
+                break;
+            }
+            case 0x16F50: {  // EXAMINE_MENU: danach Wartefunktion 0x17020 wie WALK_TO beim DEBUG-Fall
+                const char own = fn[size_t(cur)];
+                fn[size_t(cur)] = 1;
+                ok = fast(cur + 1, ring, -1);
+                fn[size_t(cur)] = own;
                 break;
             }
             case 0x13BD0: {  // der laufende Prozess hat danach die Wartefunktion von WALK_TO
@@ -1475,17 +1482,19 @@ void run_sound_selftest() {
     auto rnd = [&](int lo, int hi) { return std::uniform_int_distribution<int>(lo, hi)(rng); };
     struct Save { uint32_t addr, size; std::vector<uint8_t> data; };
     std::vector<Save> saved = {{0xA6830, 0x3C, {}}, {0xA447C, 0x1D * 21, {}}, {0xABC37, 2, {}}, {0x8774C, 4, {}},
-                               {0x8681D, 2, {}}, {0x85C88, 1, {}}};
+                               {0x8681D, 2, {}}, {0x85C88, 1, {}}, {0xABC62, 1, {}}, {0xABC36, 1, {}}};
     for (Save &v : saved) v.data.assign(&mem::obj3<uint8_t>(v.addr), &mem::obj3<uint8_t>(v.addr) + v.size);
     set_trace_only(true);
     const uint32_t code = mem::alloc_block(16);
     static constexpr uint32_t kOps[][2] = {{0x39, 0x17EF0}, {0x4F, 0x17FC0}, {0x57, 0x183E0}, {0x51, 0x18090},
                                            {0x52, 0x18180}, {0x3A, 0x184B0}, {0x42, 0x18680}, {0x53, 0x18270},
-                                           {0x54, 0x182D0}, {0x59, 0x17E90}};
+                                           {0x54, 0x182D0}, {0x59, 0x17E90}, {0x37, 0x17DB0}, {0x38, 0x17E50},
+                                           {0x5A, 0x17ED0}};
     constexpr size_t kN = sizeof kOps / sizeof kOps[0];
     int cases = 0, bad = 0;
-    for (int n = 0; n < 5000; ++n) {
+    for (int n = 0; n < 6500; ++n) {
         const auto &op = kOps[size_t(n) % kN];
+        mem::obj3<uint8_t>(0xABC62) = uint8_t(rng()), mem::obj3<uint8_t>(0xABC36) = uint8_t(rng());
         mem::obj3<uint16_t>(0x8681D) = uint16_t(rng()), mem::obj3<uint8_t>(0x85C88) = uint8_t(rng());
         for (uint32_t i = 0; i < 0x1D * 21; ++i) mem::obj3<uint8_t>(0xA447C + i) = uint8_t(rng());
         mem::obj3<uint8_t>(0xABC37) = uint8_t(rng()), mem::obj3<uint8_t>(0xABC38) = uint8_t(rng());
@@ -1497,7 +1506,7 @@ void run_sound_selftest() {
         std::memcpy(pc + 1, &slot, 2);
         mem::obj3<uint32_t>(0xA6848) = code + 1;
         ++cases;
-        if (!check_call(op[1], Regs{1, 2, 3, 4, 5, 6, 7}, {})) ++bad;
+        if (!check_call(op[1], Regs{uint32_t(rng()), 2, 3, 4, 5, 6, 7}, {})) ++bad;
     }
     mem::free_block(code);
     set_trace_only(false);

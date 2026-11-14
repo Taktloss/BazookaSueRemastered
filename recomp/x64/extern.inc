@@ -118,3 +118,7 @@ extern bs_hook_18270
 extern bs_hook_182D0
 extern bs_hook_17E90
 extern bs_hook_15860
+extern bs_hook_17DB0
+extern bs_hook_17E50
+extern bs_hook_16F50
+extern bs_hook_17ED0

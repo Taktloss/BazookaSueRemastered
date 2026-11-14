@@ -190,3 +190,7 @@ loc_18270,1,call bs_hook_18270|cmp byte [bs_hook_skip], 0|je loc_18270_orig|RET|
 loc_182D0,1,call bs_hook_182D0|cmp byte [bs_hook_skip], 0|je loc_182D0_orig|RET|loc_182D0_orig:|PUSH32 ebx ; Port: Ersatz SAMPLE_SET_VOL
 loc_17E90,1,call bs_hook_17E90|cmp byte [bs_hook_skip], 0|je loc_17E90_orig|RET|loc_17E90_orig:|PUSH32 edx ; Port: Ersatz MUSIC_DUCK
 loc_15860,1,call bs_hook_15860|cmp byte [bs_hook_skip], 0|je loc_15860_orig|RET|loc_15860_orig:|PUSH32 ebx ; Port: Ersatz FADE_PAL_OPT
+loc_17DB0,1,call bs_hook_17DB0|cmp byte [bs_hook_skip], 0|je loc_17DB0_orig|RET|loc_17DB0_orig:|PUSH32 edx ; Port: Ersatz MUSIC_START
+loc_17E50,2,call bs_hook_17E50|cmp byte [bs_hook_skip], 0|je loc_17E50_orig|RET|loc_17E50_orig:|BS_FIRST_17E50 ; Port: Ersatz MUSIC_STOP
+loc_16F50,5,call bs_hook_16F50|cmp byte [bs_hook_skip], 0|je loc_16F50_orig|RET|loc_16F50_orig:|BS_FIRST_16F50 ; Port: Ersatz EXAMINE_MENU
+loc_17ED0,5,call bs_hook_17ED0|cmp byte [bs_hook_skip], 0|je loc_17ED0_orig|RET|loc_17ED0_orig:|BS_FIRST_17ED0 ; Port: Ersatz MUSIC_RESTORE

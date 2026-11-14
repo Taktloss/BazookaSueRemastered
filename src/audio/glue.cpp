@@ -116,7 +116,11 @@ uint32_t bs_sound_music_volume(uint32_t a, uint32_t d, uint32_t b, uint32_t c) {
 }
 
 // 0x11590 music_start: aus Lautstärke [0x85C88], Song von vorn.
-uint32_t bs_sound_music_start(uint32_t, uint32_t, uint32_t, uint32_t) {
+static uint32_t music_start_impl(uint32_t, uint32_t, uint32_t, uint32_t);
+uint32_t bs_sound_music_start(uint32_t a, uint32_t d, uint32_t b, uint32_t c) {
+    return bs::ersatz::glue_call(0x11590, music_start_impl, a, d, b, c);
+}
+static uint32_t music_start_impl(uint32_t, uint32_t, uint32_t, uint32_t) {
     if (!active() || !mem::obj3<uint8_t>(kSongLoaded)) return 0;
     music::set_volume(mem::obj3<uint8_t>(0x85C88));
     music::start();
@@ -125,7 +129,11 @@ uint32_t bs_sound_music_start(uint32_t, uint32_t, uint32_t, uint32_t) {
 }
 
 // 0x11610 music_stop
-uint32_t bs_sound_music_stop(uint32_t, uint32_t, uint32_t, uint32_t) {
+static uint32_t music_stop_impl(uint32_t, uint32_t, uint32_t, uint32_t);
+uint32_t bs_sound_music_stop(uint32_t a, uint32_t d, uint32_t b, uint32_t c) {
+    return bs::ersatz::glue_call(0x11610, music_stop_impl, a, d, b, c);
+}
+static uint32_t music_stop_impl(uint32_t, uint32_t, uint32_t, uint32_t) {
     if (!active() || mem::obj3<uint32_t>(kSongHandle) == 0xFFFF) return 0;
     music::stop();
     mem::obj3<uint32_t>(kSongHandle) = 0xFFFF;

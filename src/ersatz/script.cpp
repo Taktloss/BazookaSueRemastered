@@ -398,6 +398,20 @@ void op_yield(Regs &r) {
     resume_process(ready_process(next_process()), r);
     poll_timer();
 }
+// 0x2D EXAMINE_MENU: Wartefunktion 0x17020 (Auswahlmenü) setzen, dann wie YIELD
+extern "C" uint8_t bs_orig_17020[];
+static uint32_t examine_fn() { return uint32_t(reinterpret_cast<uintptr_t>(bs_orig_17020)); }
+void op_examine_menu(Regs &r) {
+    wr<uint32_t>(proc() + kWaitFn, examine_fn());
+    op_yield(r);
+}
+static bool examine_menu_ok() {
+    const uint32_t old = rd<uint32_t>(proc() + kWaitFn);
+    wr<uint32_t>(proc() + kWaitFn, examine_fn());
+    const bool ok = ready_process(next_process()) != 0;
+    wr<uint32_t>(proc() + kWaitFn, old);
+    return ok;
+}
 // 0x09 DEBUG u: Unterbefehle (docs/formats/code.md §3.1). Ersetzt: 0x00/0x0C nichts, 0x02 WALK_TO
 // (Wartefunktion 0x1C600 setzen und abgeben wie YIELD), 0x06 TEXT_CLEAR (Textsprite 0xAB958 aus
 // der Liste nehmen und seinen Bereich ausgeben wie 0x23980, Zeilen 0xA0DD4 leeren, [0xAB990] = 0),
@@ -1185,15 +1199,31 @@ static void slot_set(Regs &r, bool pan) {
 void op_sample_set_pan(Regs &r) { slot_set(r, true); }
 void op_sample_set_vol(Regs &r) { slot_set(r, false); }
 // MUSIC_DUCK: Musiklautstärke [0x85C88] und Effektlautstärke [0xABC38] nach 0x8681D/0x8681E sichern,
-// auf 0x10 (unverändert) und 0x7F setzen und die Musik über 0x11560 einstellen (external_call), EAX
-// ist dessen Rückgabe. MUSIC_RESTORE (0x17ED0) und EXAMINE_MENU (0x16F50) bleiben Original: Ihre
-// erste Anweisung trägt ein Fixup, daran lässt sich kein Haken setzen (SR stürzt ab).
+// auf 0x10 (unverändert) und 0x7F setzen; MUSIC_RESTORE: zurück. Beide stellen die Musik über
+// 0x11560 ein (external_call), EAX ist dessen Rückgabe.
 static void music_volume(Regs &r, uint8_t v) {
     Regs c{};
     c.eax = v;
     external_call(0x11560, c);
     r.eax = c.eax;
 }
+void op_music_restore(Regs &r) {
+    mem::obj3<uint8_t>(0x85C88) = mem::obj3<uint8_t>(0x8681D);
+    mem::obj3<uint8_t>(0xABC38) = mem::obj3<uint8_t>(0x8681E);
+    music_volume(r, mem::obj3<uint8_t>(0x85C88));
+}
+// MUSIC_START: [0xABC62] = 0, [0xABC36] = 1 (Musik an), Song über 0x11590 von vorn;
+// MUSIC_STOP: beide 0, anhalten über 0x11610. Beide als external_call, EAX ist dessen Rückgabe.
+// Was die Musikfunktionen selbst schreiben (Song-Handle), liegt außerhalb des Vergleichs.
+static void music_call(Regs &r, uint32_t fn, uint8_t on) {
+    mem::obj3<uint8_t>(0xABC62) = 0, mem::obj3<uint8_t>(0xABC36) = on;
+    Regs c{};
+    c.eax = r.eax & 0xFFFF00FFu;  // das Original löscht nur AH
+    external_call(fn, c);
+    r.eax = c.eax;
+}
+void op_music_start(Regs &r) { music_call(r, 0x11590, 1); }
+void op_music_stop(Regs &r) { music_call(r, 0x11610, 0); }
 void op_music_duck(Regs &r) {
     mem::obj3<uint8_t>(0x8681D) = mem::obj3<uint8_t>(0x85C88);
     mem::obj3<uint8_t>(0x8681E) = mem::obj3<uint8_t>(0xABC38);
@@ -1570,6 +1600,7 @@ bool script_covers(uint32_t id) {
         case 0x16180: return set_map_ok(kMausArea);
         case 0x16400: return set_size_ok();
         case 0x157B0: case 0x15860: return true;
+        case 0x16F50: return examine_menu_ok();
         case 0x139A0: return copy_virtual_fits(copy_virtual_pic());
         case 0x16E80: return rd<uint16_t>(walkpoints_target()) <= 20 && walk_ok(walkpoints_target());
         case 0x18B50: return sue_step_ok();
@@ -1612,7 +1643,10 @@ void script_ranges(uint32_t id, std::vector<std::pair<uint32_t, uint32_t>> &out)
         case 0x139A0: copy_virtual_ranges(out); break;
         case 0x157B0: case 0x15860: out.push_back({mem::obj3_lin(0x94A44), 0x40 * 0x300}); break;
         case 0x18270: case 0x182D0: out.push_back({sample_slot(rd<uint16_t>(pc)), kSlotSize}); break;
-        case 0x17E90:
+        case 0x17DB0: case 0x17E50:
+            out.push_back({mem::obj3_lin(0xABC62), 1}), out.push_back({mem::obj3_lin(0xABC36), 1});
+            break;
+        case 0x17E90: case 0x17ED0:
             for (uint32_t a : {0x8681Du, 0x8681Eu, 0x85C88u, 0xABC38u}) out.push_back({mem::obj3_lin(a), 1});
             break;
         case 0x16E80: out.push_back({mem::obj3_lin(0xA682C), 4}), walk_ranges(walkpoints_target(), out); break;
