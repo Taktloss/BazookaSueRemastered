@@ -29,8 +29,11 @@ SDL3.
   Musikfassungen, ungenutzte Sprachzeilen und Geräusche
 - Linux nativ, Windows als MinGW-Cross-Build (unter Wine getestet)
 
-**Stand:** Intro und der Anfang von Tag 1 sind durchgespielt und laufen fehlerfrei. Der Rest wird gerade
-getestet. Fehler gern als Issue melden.
+**Stand (v0.1.0, Vorabversion):** Intro und der Anfang von Tag 1 sind durchgespielt und laufen
+fehlerfrei. Die ersetzten Engine-Teile sind im Prüfmodus gegen das Original verglichen, die
+Zwischensequenzen Bild für Bild gegen eine unabhängige Dekodierung, Musik und Effekte im Pegel gegen
+DOSBox-X (Sound Blaster 16). Komplett durchgespielt ist das Spiel noch nicht, auf echtem Windows
+ist der Port ungetestet. Fehler gern als Issue melden.
 
 ## Bauen
 
