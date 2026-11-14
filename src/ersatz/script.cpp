@@ -570,10 +570,17 @@ static bool scroll_cmd_ok() {
     wr<uint32_t>(p + kWaitStart, a), wr<uint32_t>(p + kWaitTicks, b);
     return ok;
 }
-static void scroll_ranges(std::vector<std::pair<uint32_t, uint32_t>> &out) {
+// Was Scrollen über 0x23DA0 verändert: Rest und Merker, Ansicht (ohne 0xABCC4), [0xABC80] und die
+// Sprite-Tabelle (0x23DA0 verschiebt dort relativ, z. B. Sprite 0 +0x0E/+0x1E). Ohne [0xABC80] und
+// die Sprites lief es im Prüfmodus doppelt und verschob das Bild ein zweites Mal.
+static void view_ranges(std::vector<std::pair<uint32_t, uint32_t>> &out) {
     for (auto [a, n] : {std::pair<uint32_t, uint32_t>{0xABA30, 4}, {0xABC57, 1}, {0xABC5F, 1}, {0x86918, 4},
-                        {0xABC84, 0x40}, {0xABCC8, 4}, {0xABEF6, 0xC}})
+                        {0xABC80, 4}, {0xABC84, 0x40}, {0xABCC8, 4}, {0xABEF6, 0xC}})
         out.push_back({mem::obj3_lin(a), n});
+    out.push_back({mem::obj3_lin(kSprites), kSpriteSize * 256});
+}
+static void scroll_ranges(std::vector<std::pair<uint32_t, uint32_t>> &out) {
+    view_ranges(out);
     out.push_back({mem::obj3_lin(0x9273C), 30 * 0x128});
 }
 
@@ -1682,11 +1689,7 @@ void script_ranges(uint32_t id, std::vector<std::pair<uint32_t, uint32_t>> &out)
                 const uint32_t s = mem::obj3_lin(0xAB958);
                 if (const uint32_t prev = rd<uint32_t>(s)) out.push_back({prev + 4, 4}), out.push_back({rd<uint32_t>(s + 4), 4});
             }
-            if (sub == 0x08) {  // Scroll-Rest und Merker, Ansicht (0x23DA0 und was es aufruft) ohne 0xABCC4
-                for (auto [a, n] : {std::pair<uint32_t, uint32_t>{0xABA30, 4}, {0xABC57, 1}, {0xABC5F, 1}, {0x86918, 4},
-                                    {0xABC84, 0x40}, {0xABCC8, 4}, {0xABEF6, 0xC}})
-                    out.push_back({mem::obj3_lin(a), n});
-            }
+            if (sub == 0x08) view_ranges(out);  // 0x23DA0 und was es aufruft
             if (sub == 0x1A) out.push_back({mem::obj3_lin(0x949EC), 4}), out.push_back({mem::obj3_lin(0xABA2E), 2});
             break;
         }

@@ -588,6 +588,17 @@ extern "C" uint32_t bs_hook_dispatch(uint32_t id, bs::ersatz::Regs *r) {
     using namespace bs::ersatz;
     const Mode m = mode();
     if (m == Mode::Off) return 0;
+    // BS_ERSATZ_OHNE=139A0,13BD0: diese Funktionen immer als Original (zum Eingrenzen)
+    static const std::vector<uint32_t> without = [] {
+        std::vector<uint32_t> v;
+        if (const char *e = std::getenv("BS_ERSATZ_OHNE"))
+            for (char *p = const_cast<char *>(e); *p;) {
+                v.push_back(uint32_t(std::strtoul(p, &p, 16)));
+                while (*p == ',' || *p == ' ') ++p;
+            }
+        return v;
+    }();
+    if (!without.empty() && std::find(without.begin(), without.end(), id) != without.end()) return 0;
     if (g_in_original) {
         // nur wirksame Aufrufe: ohne Zwischenspeicher oder bei gesperrter Ausgabe (z. B. aus den
         // Kopierroutinen während des Zusammensetzens) kehrt 0x26660 sofort zurück [B]
