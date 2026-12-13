@@ -102,3 +102,8 @@
     (ELF64 auf beiden Systemen), drei Relokationstypen, kein weiteres Werkzeug. Geprüft: Übersetzung
     beim Nutzer Byte für Byte gleich dem Build (Linux und Windows/Wine), Selbsttest 0 Abweichungen.
     Pakete: `tools/release/paket.sh`, Prüfung auf Spielcode/EXE-Stücke: `pruefe_paket.py`.
+    Das Linux-Paket baut `paket.sh` in einem Podman-Container mit AlmaLinux 8 und gcc-toolset-13
+    (`tools/release/linux.Containerfile`, SDL3 und NASM aus den Quellen): Es braucht dann nur glibc 2.27
+    und libstdc++ von GCC 6. Geprüft in Ubuntu 18.04 und Debian 10 (Übersetzung gleich dem Build).
+    Dafür startet die Einrichtung SR und NASM mit `fork`/`exec` statt `posix_spawn` (das Setzen des
+    Arbeitsverzeichnisses gibt es dort erst ab glibc 2.29).

@@ -38,7 +38,8 @@ Tasten
 Linux
 -----
 
-Das Paket bringt SDL3 mit (libSDL3.so.0 neben dem Programm). Gebaut auf Fedora 44 (x86-64).
+Das Paket bringt SDL3 mit (libSDL3.so.0 neben dem Programm). Gebaut auf AlmaLinux 8 (x86-64), läuft ab glibc 2.27
+(z. B. Ubuntu 18.04, Debian 10 und neuer).
 
 
 Stand

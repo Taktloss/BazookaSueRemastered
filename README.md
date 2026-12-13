@@ -43,6 +43,7 @@ Unter [Releases](../../releases) gibt es Pakete für Linux und Windows. Sie enth
 keine Daten des Originals. Programm starten, im Startmenü CD-Abbild oder Ordner der CD wählen,
 „Spielen“: Beim ersten Mal richtet der Port die Spieldaten ein und übersetzt die `DEMO.EXE` deiner CD
 in wenigen Sekunden zum Spielcode (mitgelieferte Werkzeuge SR und NASM, kein Internet nötig).
+Das Linux-Paket läuft ab glibc 2.27 (Ubuntu 18.04, Debian 10 und neuer).
 Mehr in der `LIESMICH.txt` im Paket.
 
 ## Bauen

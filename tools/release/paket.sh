@@ -17,8 +17,11 @@ ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 OUT="$ROOT/build-paket"
 NAME="BazookaSueRemastered-$VER"
 [ "$(nasm -v | cut -d' ' -f3)" = "3.02" ] || { echo "NASM 3.02 gebraucht" >&2; exit 1; }
+# Das Linux-Paket wird in einem Container mit AlmaLinux 8 (glibc 2.28) gebaut, damit es auch auf
+# älteren Systemen läuft (tools/release/linux.Containerfile). BS_LINUX_HOST=1 baut es stattdessen hier.
+IMAGE=bs-paket-linux
 
-rm -rf "${OUT:?}"; mkdir -p "$OUT"
+if [ -z "${BS_IM_CONTAINER:-}" ]; then rm -rf "${OUT:?}"; mkdir -p "$OUT"; fi
 cd "$ROOT"
 
 # Werkzeugordner (gleich für beide Systeme bis auf SR und NASM)
@@ -47,6 +50,7 @@ build_sr() {  # <cc> <cxx> <Ausgabe> [Linkeroptionen]
 }
 
 # --- Linux ---------------------------------------------------------------------------------------
+linux_paket() {
 cmake -B "$OUT/linux" -DCMAKE_BUILD_TYPE=Release -DBS_RELEASE=ON -DBS_DEMO_EXE="$EXE" > /dev/null
 cmake --build "$OUT/linux" -j > /dev/null
 L="$OUT/$NAME-linux"
@@ -57,8 +61,20 @@ cp -L "$(ldd "$L/bazookasue" | awk '/libSDL3/{print $3}')" "$L/libSDL3.so.0"
 build_sr gcc g++ "$L/rekompilierer/SR"
 cp "$(command -v nasm)" "$L/rekompilierer/nasm"
 tools_common "$L"
-cp /usr/share/licenses/nasm/LICENSE "$L/Lizenzen/nasm.txt"
-cp /usr/share/licenses/SDL3/LICENSE.txt "$L/Lizenzen/SDL3.txt"
+lic() { for f in "/usr/local/share/licenses/$1" "/usr/share/licenses/$1"; do [ -f "$f" ] && { echo "$f"; return; }; done; }
+cp "$(lic nasm/LICENSE)" "$L/Lizenzen/nasm.txt"
+cp "$(lic SDL3/LICENSE.txt)" "$L/Lizenzen/SDL3.txt"
+}
+
+if [ -n "${BS_IM_CONTAINER:-}" ]; then linux_paket; exit 0; fi
+if [ -n "${BS_LINUX_HOST:-}" ]; then
+    linux_paket
+else
+    podman image exists "$IMAGE" ||
+        podman build -q -t "$IMAGE" -f tools/release/linux.Containerfile tools/release > /dev/null
+    podman run --rm --security-opt label=disable -v "$ROOT:/src" -v "$(cd "$(dirname "$EXE")" && pwd):/exe:ro" \
+        -e BS_IM_CONTAINER=1 "$IMAGE" bash /src/tools/release/paket.sh "$VER" "/exe/$(basename "$EXE")"
+fi
 
 # --- Windows -------------------------------------------------------------------------------------
 if [ -n "$NASM_ZIP" ]; then

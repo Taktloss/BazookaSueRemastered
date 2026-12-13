@@ -193,3 +193,7 @@ else()
     endif()
 endif()
 target_link_libraries(bazookasue PRIVATE SDL3::SDL3)
+# Ältere glibc (vor 2.34, z. B. im Baucontainer des Linux-Pakets) hat Threads und dlopen in eigenen
+# Bibliotheken.
+find_package(Threads REQUIRED)
+target_link_libraries(bazookasue PRIVATE Threads::Threads ${CMAKE_DL_LIBS})

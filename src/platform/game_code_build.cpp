@@ -23,10 +23,9 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #else
-#include <spawn.h>
+#include <unistd.h>
 #include <sys/wait.h>
 #include <fcntl.h>
-extern char **environ;
 #endif
 
 namespace bs::game_code {
@@ -108,21 +107,25 @@ int run(const fs::path &exe, const std::vector<std::string> &args, const fs::pat
     CloseHandle(pi.hProcess);
     return int(code);
 #else
-    posix_spawn_file_actions_t fa;
-    posix_spawn_file_actions_init(&fa);
-    posix_spawn_file_actions_addchdir_np(&fa, cwd.c_str());
-    posix_spawn_file_actions_addopen(&fa, 1, log.c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0644);
-    posix_spawn_file_actions_adddup2(&fa, 1, 2);
+    // fork statt posix_spawn: das Arbeitsverzeichnis per posix_spawn_file_actions_addchdir_np gibt es
+    // erst ab glibc 2.29, das Paket soll auch auf älteren Systemen laufen. Im Kind nur
+    // async-signal-sichere Aufrufe (der Aufrufer ist ein Thread des Startmenüs).
     std::vector<std::string> all{exe.string()};
     all.insert(all.end(), args.begin(), args.end());
     std::vector<char *> argv;
     for (auto &a : all) argv.push_back(a.data());
     argv.push_back(nullptr);
-    pid_t pid;
-    const int rc = exe.has_parent_path() ? posix_spawn(&pid, exe.c_str(), &fa, nullptr, argv.data(), environ)
-                                         : posix_spawnp(&pid, exe.c_str(), &fa, nullptr, argv.data(), environ);
-    posix_spawn_file_actions_destroy(&fa);
-    if (rc != 0) return -1;
+    const std::string dir = cwd.string(), out = log.string();
+    const bool path = exe.has_parent_path();
+    const pid_t pid = fork();
+    if (pid < 0) return -1;
+    if (pid == 0) {
+        const int fd = open(out.c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0644);
+        if (chdir(dir.c_str()) != 0 || fd < 0 || dup2(fd, 1) < 0 || dup2(fd, 2) < 0) _exit(127);
+        if (path) execv(argv[0], argv.data());
+        else execvp(argv[0], argv.data());
+        _exit(127);
+    }
     int st = 0;
     if (waitpid(pid, &st, 0) < 0) return -1;
     return WIFEXITED(st) ? WEXITSTATUS(st) : -1;
