@@ -102,6 +102,13 @@ Glue-Funktionen prüfen zuerst `[0x85C89]` (Sound aktiv).
     SUMPF: gesamt 0,0491 gegen 0,0473, Rest 0,0084 gegen 0,0102 (Zufallseffekte; die
     11-kHz-Schleife SUMPF1 lässt sich im Original schlechter abziehen, Gewinn 0,917 gegen 0,986).
   - Alles gegen DOSBox-X gemessen **[B]**, für echte Hardware **[V]**.
+- **Musikvergleich (FM allein, 2026-12-13)**, Original in DOSBox-X (SB16, OPL3) gegen Port, TOWNS2 und
+  SUMPFLA2 (`~/bs-analyse/musikvergleich.py`):
+  - Stimmung gleich: Spitzen im Spektrum −2,5 bzw. +0,6 Cent auseinander (Median) **[B]**.
+  - Klangfarbe: Energie je Terzband höchstens 1–3 dB anders, ohne gemeinsame Richtung (TOWNS2 im Port
+    über 500 Hz etwa 1 dB leiser, SUMPFLA2 über 5 kHz 1–3 dB lauter). Passt zu den Unterschieden der
+    OPL3-Nachbildungen (ymfm gegen DOSBox-X), nicht zu einem Fehler im Treiber **[V]**.
+  - Tempo: siehe §5.
 
 ## 5. Offen
 
@@ -109,7 +116,11 @@ Glue-Funktionen prüfen zuerst `[0x85C89]` (Sound aktiv).
   zu den Effekten, Tempo.
 - Nicht nachgebaut: zweistimmiges Pan 17–47, das Aufräumen nach 330 ms, 4-Op-Bänke (werden nie
   benutzt), Tonhöhe bei Programmsamples (`i`-Einträge, kommen nicht vor).
-- Klangfarben und Tempo der Musik noch nicht verglichen.
+- Tempo: Das Original spielt in DOSBox-X 0,3–0,6 % langsamer als das Tempo der MIDI-Datei (TOWNS2
+  0,33 %, SUMPFLA2 0,45–0,58 %), der Port genau nach Datei. Ungeklärt: Der Code (0x322A5) setzt den
+  PIT-Teiler auf Tempo · 119 / (X · 100) mit X aus [0x8750C + Spur·4], vermutlich PPQ (384). Das ergäbe
+  0,27 % *schneller*. Entweder ist X nicht PPQ, oder DOSBox-X taktet IRQ0 anders **[V]**. Hörbar ist
+  das nicht (ein Takt von 2,8 s weicht um rund 16 ms ab); der Port bleibt beim Tempo der Datei.
 - Sprache (8 Bit, halbe Amplitude) nicht eigens gemessen, folgt aus dem Code; Pan-Grenzwerte nur
   aus dem Code, nicht gemessen.
 
