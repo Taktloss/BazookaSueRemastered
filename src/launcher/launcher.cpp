@@ -15,6 +15,7 @@
 #include "gfx/settings.h"
 #include "launcher/archive_view.h"
 #include "launcher/setup.h"
+#include "platform/app_icon.h"
 #include "platform/game_code.h"
 #include "ui/style.h"
 #include "platform/log.h"
@@ -128,6 +129,7 @@ std::optional<Choice> run() {
     if (!SDL_CreateWindowAndRenderer("Bazooka Sue Remastered", 820, 760, SDL_WINDOW_RESIZABLE |
                                      SDL_WINDOW_HIGH_PIXEL_DENSITY, &win, &ren))
         log::fatal("Fenster: %s", SDL_GetError());
+    app_icon::set(win);
     SDL_SetRenderVSync(ren, 1);
 
     IMGUI_CHECKVERSION();

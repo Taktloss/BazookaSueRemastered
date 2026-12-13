@@ -18,6 +18,7 @@
 #include "input/keyboard.h"
 #include "input/mouse.h"
 #include "input/script.h"
+#include "platform/app_icon.h"
 #include "platform/log.h"
 #include "runtime/game_state.h"
 #include "runtime/quicksave.h"
@@ -189,6 +190,7 @@ void init(bool fullscreen) {
     if (!SDL_CreateWindowAndRenderer("Bazooka Sue", 640 * 2, 480 * 2, SDL_WINDOW_RESIZABLE,
                                      &g_window, &g_renderer))
         log::fatal("Fenster: %s", SDL_GetError());
+    app_icon::set(g_window);
     if (fullscreen) SDL_SetWindowFullscreen(g_window, true);
     SDL_SetRenderVSync(g_renderer, 0);
     g_video = settings::load();

@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/logo/logo.svg" alt="Bazooka Sue Remastered" width="720"></p>
+
 # Bazooka Sue Remastered
 
 Native Portierung des Adventures **Bazooka Sue** (Starbyte, 1996) für Linux und Windows, ohne

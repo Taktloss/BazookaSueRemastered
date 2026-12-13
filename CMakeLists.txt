@@ -121,6 +121,7 @@ add_executable(bazookasue
     "${BS_SR_SUPPORT}/asm_int.asm"
     "${BS_SR_SUPPORT}/asm_inout.asm"
     src/platform/game_code.cpp
+    src/platform/app_icon.cpp
     src/platform/game_code_build.cpp
     "${BS_GC_TABLE}")
 target_link_options(bazookasue PRIVATE "-Wl,@${BS_GC_RSP}")
@@ -170,6 +171,9 @@ set_property(TARGET bazookasue APPEND PROPERTY INCLUDE_DIRECTORIES "${BS_SR_SUPP
 target_compile_options(bazookasue PRIVATE
     $<$<COMPILE_LANGUAGE:CXX>:-Wall -Wextra -fno-pie>)
 if(WIN32)
+    # Programmsymbol (Logo, tools/logo/render.sh)
+    enable_language(RC)
+    target_sources(bazookasue PRIVATE src/platform/bazookasue.rc)
     # printf-Familie nach C99 (%zu, %lld) statt der msvcrt-Variante
     target_compile_definitions(bazookasue PRIVATE __USE_MINGW_ANSI_STDIO=1)
     # Programmabbild fest bei 0x10000, ohne ASLR: das Rekompilat nutzt absolute 32-Bit-Adressen, und
