@@ -15,6 +15,7 @@ constexpr int kRate = 44100;
 // Sample im Mischformat (Float, Stereo, kRate).
 struct Sample {
     std::vector<float> frames;  // L, R, L, R, …
+    int bits = 16, channels = 2;  // Format der Datei (für die Lautstärke der Bibliothek, lib_volume.h)
     size_t frame_count() const { return frames.size() / 2; }
 };
 

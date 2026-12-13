@@ -63,7 +63,7 @@ Glue-Funktionen prüfen zuerst `[0x85C89]` (Sound aktiv).
   - Im Slot steht unter +0 eine Kennung statt eines Zeigers.
   - Länge, Rate, Kanäle und Bits werden so eingetragen (22 050 Hz, 8 Bit, Mono), dass die
     Dauerformel der Engine die echte Dauer ergibt **[V]**.
-  - Lautstärke und Pan sind linear umgesetzt, mit voller Lautstärke in der Mitte **[V]**.
+  - Lautstärke und Pan wie die Bibliothek (`audio/lib_volume.h`, §4.1) **[B]**.
 - **Musik:** Der Name kommt mit Endung (`band3.mid`), die Patchliste heißt gleich mit `.TXT`. Ein
   fehlender Song führt nicht zum Abbruch, das Original bräche mit einer Meldung ab. Wiedergabe: §6.
 - Geprüft: In 25 s Spiel werden 12 WAVs geladen und gespielt, mit Hintergrundschleife und Effekten
@@ -84,9 +84,20 @@ Glue-Funktionen prüfen zuerst `[0x85C89]` (Sound aktiv).
   - FM allein: Port ungedämpft das 1/0,726-Fache des Originals, in TOWN1 (TOWNS2) und SUMPF
     (SUMPFLA2) gleich. Jetzt Faktor 0,726 nur auf den ymfm-Ausgang.
   - Schlagzeug-Samples (TOWNS2: 1841 Noten auf Kanal 10, Lautstärkebyte 11–14; SUMPFLA2 hat keins):
-    im Original 0,102-mal so laut wie linear gerechnet. Mit quadratischer Kurve (Byte/127)² ergibt
-    sich 0,100; bei 127 bleibt es 1,0 (Schleifen). Exponent aus beiden Punkten 1,98. Wo die
-    Bibliothek das rechnet (Tabelle im Mischer?), ist nicht gefunden.
+    im Original 0,102-mal so laut wie linear gerechnet. Erklärt durch die Lautstärkeumsetzung der
+    Bibliothek (nächster Punkt), die Effekte und Schlagzeug teilen (beide über 0x38AF3).
+  - **Lautstärke und Pan der Bibliothek (2026-12-13) [B]:** `sample_play` (0x11840) gibt Slot +0x0C
+    (& 0x7F) an 0x38AF3. 0x381AF setzt um: u = v ≥ 64 ? (v − 64)/2 + 96 : 3v/2 (Zweig für
+    [0x35779] ≠ 0, durch die Messung bestätigt; der andere Zweig, 3v/2 − 64 bzw. v/2, gilt dort
+    nicht). Der Mischer multipliziert nicht, er schiebt: 16 Bit `sar` um (127 − u) >> 4 (0x36926,
+    mit Pan 0x369B2), 8 Bit `shl` um u >> 4 nach `cbw` (0x3665F, mit Pan 0x366E7). 8-Bit-Samples
+    (1948 von 2157 WAVs, auch die Sprache) kommen damit höchstens halb so laut wie 16-Bit-Samples.
+    Pan nur bei Mono: p < 60 setzt rechts auf (p·u) >> 6, p > 68 links auf ((127 − p)·u) >> 6,
+    60–68 beide voll; ganz außen bleibt die andere Seite leise hörbar (Schub 7), nicht stumm.
+    Messung: Stadtschleife MYTBG1 (16 Bit) mit Lautstärke 32/48/64/80/96/112/127 (Byte im
+    Stadtskript einer DOSBox-Arbeitskopie geändert): Gewinn 0,060/0,112/0,491/0,491/0,987/0,983/0,980,
+    Modell 1/16, 1/8, ½, ½, 1, 1, 1. Schulhof (BACK.WAV, v = 75): Original 0,499, Port 0,498.
+    Schlagzeug allein (FM stumm) in TOWN1: Rest 0,0012 gegen 0,0013.
   - Ergebnis TOWN1: gesamt 0,0124 gegen 0,0124, Rest nach Abzug der Schleife 0,0066 gegen 0,0067.
     SUMPF: gesamt 0,0491 gegen 0,0473, Rest 0,0084 gegen 0,0102 (Zufallseffekte; die
     11-kHz-Schleife SUMPF1 lässt sich im Original schlechter abziehen, Gewinn 0,917 gegen 0,986).
@@ -98,11 +109,9 @@ Glue-Funktionen prüfen zuerst `[0x85C89]` (Sound aktiv).
   zu den Effekten, Tempo.
 - Nicht nachgebaut: zweistimmiges Pan 17–47, das Aufräumen nach 330 ms, 4-Op-Bänke (werden nie
   benutzt), Tonhöhe bei Programmsamples (`i`-Einträge, kommen nicht vor).
-- Lautstärkekurve der Spieleffekte (Glue `sample_play`, Slot +0x0C): Der Port rechnet linear. Gilt
-  im Original dieselbe quadratische Kurve wie beim Schlagzeug, sind Effekte mit Lautstärke < 127
-  (`SAMPLE_PLAY_PV`, Optionsmenü) im Port zu laut **[V]**; messen mit einem Effekt bekannter
-  Lautstärke. Klangfarben und Tempo der Musik noch nicht verglichen.
-- Pan der Bibliothek nachmessen (DOSBox-X).
+- Klangfarben und Tempo der Musik noch nicht verglichen.
+- Sprache (8 Bit, halbe Amplitude) nicht eigens gemessen, folgt aus dem Code; Pan-Grenzwerte nur
+  aus dem Code, nicht gemessen.
 
 ## 6. Musik als OPL3-FM **[B]** (Analyse vom 2026-11-08, statisch)
 

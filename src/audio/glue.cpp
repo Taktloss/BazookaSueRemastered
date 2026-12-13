@@ -12,6 +12,7 @@
 
 #include "game/subtitles.h"
 #include "audio/glue.h"
+#include "audio/lib_volume.h"
 #include "ersatz/ersatz.h"
 #include "audio/mixer.h"
 #include "audio/music.h"
@@ -239,12 +240,9 @@ static uint32_t sample_play_impl(uint32_t p, uint32_t, uint32_t, uint32_t) {
     stop_voice(s);
     const auto it = g_samples.find(s.buf);
     if (it == g_samples.end()) return 0;
-    // Lautstärke linear, Pan linear mit voller Lautstärke in der Mitte [V]
-    const float vol = (s.vol & 0x7F) / 127.0f;
-    const float pan = (s.pan & 0x7F) / 127.0f;
-    const float l = vol * std::min(1.0f, 2.0f * (1.0f - pan));
-    const float r = vol * std::min(1.0f, 2.0f * pan);
-    s.voice = mixer::play(it->second, l, r, s.loop != 0) & 0xFFFF;
+    // Lautstärke und Pan wie die Bibliothek: Zweierpotenzen, 8 Bit höchstens halb [B] (lib_volume.h)
+    const LibGain g = lib_gain(s.vol, s.pan, it->second->bits, it->second->channels);
+    s.voice = mixer::play(it->second, g.l, g.r, s.loop != 0) & 0xFFFF;
     if (auto si = g_slot_info.find(p); si != g_slot_info.end() && !s.loop)
         subtitles::start(si->second.name, si->second.seconds);
     return s.voice;

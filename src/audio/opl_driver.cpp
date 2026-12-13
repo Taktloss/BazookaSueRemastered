@@ -1,4 +1,5 @@
 #include "audio/opl_driver.h"
+#include "audio/lib_volume.h"
 
 #include <SDL3/SDL.h>
 
@@ -104,7 +105,7 @@ bool OplDriver::load_patches(const std::string &txt, const std::string &patch_di
                                                                reinterpret_cast<float *>(out) + len / 4);
             SDL_free(out);
             SampleMap &m = drum >= 0 ? m_drum_samples[drum & 127] : m_prog_samples[prog & 127];
-            m = {frames, vol, pan, base};
+            m = {frames, vol, pan, base, int(SDL_AUDIO_BITSIZE(w.spec.format)), w.spec.channels};
         }
     }
     if (!m_bank.loaded) log::warn("Musik: keine FM-Bank in %s", log::u8(*path).c_str());
@@ -210,12 +211,10 @@ void OplDriver::note_on(int ch, int note, int vel) {
         if (sm->vol != 0x80) s = s * sm->vol / 128;
         s >>= 1;
         const int pan = sm->pan != 0x80 ? sm->pan : c.pan;
-        // Lautstärkebyte → Pegel quadratisch: In DOSBox-X ist das Schlagzeug von TOWNS2 (Byte 11–14) 0,102-mal
-        // so laut wie linear gerechnet, (12,5/127)² = 0,097; bei 127 (Hintergrundschleifen) Gewinn 1,0
-        // (docs/sound.md §4.1) [B für DOSBox-X; wo die Bibliothek das rechnet, ist offen].
-        const float lin = s / 127.0f, g = lin * lin, pr = std::clamp(pan / 127.0f, 0.0f, 1.0f);
+        // Lautstärke und Pan wie bei den Spieleffekten: dieselbe Bibliotheksfunktion 0x38AF3 [B]
+        const LibGain g = lib_gain(s, pan, sm->bits, sm->channels);
         // Tonhöhe bei Programmsamples (note − o + 64) noch nicht umgesetzt [V]
-        m_samples.push_back({sm->frames, 0, g * std::min(1.0f, 2 * (1 - pr)), g * std::min(1.0f, 2 * pr)});
+        m_samples.push_back({sm->frames, 0, g.l, g.r});
         return;
     }
     if (!m_bank.loaded) return;

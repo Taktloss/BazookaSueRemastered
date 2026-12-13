@@ -90,6 +90,8 @@ void shutdown() {
 
 std::shared_ptr<const Sample> convert(const Wav &wav) {
     auto s = std::make_shared<Sample>();
+    s->bits = int(SDL_AUDIO_BITSIZE(wav.spec.format));
+    s->channels = wav.spec.channels;
     const SDL_AudioSpec dst{SDL_AUDIO_F32, 2, kRate};
     Uint8 *out = nullptr;
     int out_len = 0;

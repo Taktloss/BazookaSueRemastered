@@ -48,6 +48,7 @@ private:
     struct SampleMap {
         std::shared_ptr<std::vector<float>> frames;  // Stereo, OPL-Rate
         int vol = 0x80, pan = 0x80, base = 60;
+        int bits = 8, channels = 1;  // Format der Datei (lib_volume.h)
     };
     struct Channel {
         int prog = 0, cc7 = 127, cc11 = 127, pan = 64, bend = 8192, range = 256;
