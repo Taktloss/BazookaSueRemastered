@@ -142,9 +142,17 @@ void shutdown() {
 }
 
 void play(uint32_t lba, uint32_t sectors) {
-    std::lock_guard lock(g_mutex);
-    g_state = {true, false, lba, lba, lba + sectors};
-    if (g_stream) SDL_ClearAudioStream(g_stream);
+    // Erst den Stream sperren, dann g_mutex, wie SDL es beim Aufruf von feed() tut. Andersherum
+    // können sich Spiel- und Ton-Thread gegenseitig blockieren.
+    if (g_stream) SDL_LockAudioStream(g_stream);
+    {
+        std::lock_guard lock(g_mutex);
+        g_state = {true, false, lba, lba, lba + sectors};
+    }
+    if (g_stream) {
+        SDL_ClearAudioStream(g_stream);
+        SDL_UnlockAudioStream(g_stream);
+    }
 }
 
 void pause() {
