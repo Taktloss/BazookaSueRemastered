@@ -29,7 +29,7 @@ void key_rows() {
     menu::info("Rechtsklick", "Aktionen; auf Sue: Inventar");
     menu::info("F5 / F9", "schnell speichern / schnell laden");
     menu::info("F11", "Einstellungen");
-    menu::info("F12", "zeigen, wo man klicken kann");
+    menu::info("F12", "zeigen, wo man klicken kann (halten oder antippen)");
     menu::info("Alt + Enter", "Vollbild an oder aus");
 }
 

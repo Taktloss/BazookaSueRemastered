@@ -12,8 +12,12 @@ struct SDL_Renderer;
 namespace bs::gfx::hotspots {
 
 enum class Mode { Off, All, Objects, Regions };
-void cycle();  // F12: aus → alles → nur Objekte → nur Bereiche → aus
-Mode mode();
+// F12: gedrückt halten zeigt die Stellen, solange die Taste unten ist; kurz antippen schaltet sie
+// dauerhaft an (in der zuletzt gewählten Art) oder aus. Zeiten in Millisekunden.
+void key_down(uint64_t ms);
+void key_up(uint64_t ms);
+void toggle();
+Mode mode();  // Einstellung, ohne die gehaltene Taste
 void set_mode(Mode m);
 // Zeichnet über das Spielbild (Größe w×h, logische Koordinaten); mx/my = Mauszeiger darin.
 void draw(SDL_Renderer *ren, int w, int h, int mx, int my);

@@ -68,7 +68,7 @@ Fehler gern als [Issue](../../issues) melden, am besten mit Bild und der Stelle 
 | Rechtsklick auf Sue | Inventar |
 | F5 / F9 | schnell speichern / schnell laden (Platz 99) |
 | F11 | Einstellungen (Bild, Musiklautstärke, Hilfen), Spiel beenden (auf Wunsch mit Speichern) |
-| F12 | klickbare Stellen: alles, nur Gegenstände, nur Bereiche, aus |
+| F12 | klickbare Stellen: gedrückt halten zeigt sie kurz, antippen schaltet sie an oder aus |
 | Alt+Enter | Vollbild an oder aus |
 
 Das Menü geht mit Maus oder Tasten: Pfeiltasten, Enter, Esc, Q und E für die Seiten.

@@ -1,7 +1,8 @@
 # Hotspot-Anzeige (Port, nicht im Original)
 
-**F12** schaltet die Anzeige der Klickziele durch: alles → nur Objekte → nur Bereiche → aus
-(`src/gfx/hotspots.*`).
+**F12** zeigt die Klickziele, solange die Taste gedrückt ist; kurzes Antippen (unter 0,4 s) schaltet
+sie dauerhaft an oder aus (`src/gfx/hotspots.*`). Was gezeigt wird (alles, nur Objekte, nur Bereiche),
+bestimmt die Einstellung unter F11 → HILFEN.
 Die Taste geht nicht ans Spiel. Gezeichnet wird als Ebene über dem fertigen Bild, nach Filter und
 Skalierung; auf Bildschirmfotos ist sie nur mit `BS_SHOTS_FENSTER=1` zu sehen. Im Testskript: `key F12`.
 

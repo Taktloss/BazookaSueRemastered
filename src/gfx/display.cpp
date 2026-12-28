@@ -261,10 +261,13 @@ void pump() {
                 }
                 // F12: Hotspot-Anzeige (Port, docs/hotspots.md); geht nicht ans Spiel
                 if (e.key.scancode == SDL_SCANCODE_F12) {
-                    if (!e.key.repeat) hotspots::cycle();
+                    if (!e.key.repeat) hotspots::key_down(e.key.timestamp / 1'000'000);
                     break;
                 }
                 input::key_down(e.key.scancode, e.key.mod);
+                break;
+            case SDL_EVENT_KEY_UP:
+                if (e.key.scancode == SDL_SCANCODE_F12) hotspots::key_up(e.key.timestamp / 1'000'000);
                 break;
             case SDL_EVENT_MOUSE_MOTION: mouse_event(e.motion.x, e.motion.y); break;
             case SDL_EVENT_MOUSE_BUTTON_DOWN:

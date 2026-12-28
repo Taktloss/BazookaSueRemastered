@@ -61,7 +61,7 @@ void run(const Entry &e) {
         SDL_Scancode sc;
         SDL_Keymod mod;
         if (parse_key(arg(0), &sc, &mod)) {
-            if (sc == SDL_SCANCODE_F12) gfx::hotspots::cycle();  // wie im Fenster (display.cpp)
+            if (sc == SDL_SCANCODE_F12) gfx::hotspots::toggle();  // wie im Fenster (display.cpp)
             else if (sc == SDL_SCANCODE_F11) ui::overlay::toggle();
             else if (sc == SDL_SCANCODE_F5) quicksave::request_save();
             else if (sc == SDL_SCANCODE_F9) quicksave::request_load();

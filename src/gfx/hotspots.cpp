@@ -42,7 +42,9 @@ T rd(uint32_t linear) {
     return *static_cast<const T *>(mem::ptr(linear));
 }
 
-Mode g_mode = Mode::Off;
+Mode g_mode = Mode::Off, g_kind = Mode::All;  // Einstellung; Art, die F12 zeigt
+bool g_held = false;                          // F12 ist unten
+uint64_t g_down_at = 0;
 
 // Nummern, die das Skript abfragt: Befehl 4 (Bereich) und 5 (Objekt), Aufbau
 // [Befehl][Nummer][Sprungziel dword, relativ zum Skriptanfang] (Handler 0x13760/0x137D0) [B].
@@ -217,17 +219,34 @@ void paint(int w, int h, Label hover) {
 
 }  // namespace
 
-void cycle() {
-    g_mode = Mode((int(g_mode) + 1) % 4);
+void toggle() {
+    g_mode = g_mode == Mode::Off ? g_kind : Mode::Off;
     static const char *names[] = {"aus", "Objekte und Bereiche", "nur Objekte", "nur Bereiche"};
     log::info("Hotspot-Anzeige: %s", names[int(g_mode)]);
 }
 
+void key_down(uint64_t ms) {
+    g_held = true;
+    g_down_at = ms;
+}
+
+void key_up(uint64_t ms) {
+    if (!g_held) return;
+    g_held = false;
+    if (ms - g_down_at < 400) toggle();
+}
+
 Mode mode() { return g_mode; }
-void set_mode(Mode m) { g_mode = m; }
+void set_mode(Mode m) {
+    g_mode = m;
+    if (m != Mode::Off) g_kind = m;
+}
 
 void draw(SDL_Renderer *ren, int w, int h, int mx, int my) {
-    if (g_mode == Mode::Off) return;
+    // Loslassen verpasst (Einstellungen offen, Fenster gewechselt)
+    if (g_held && !SDL_GetKeyboardState(nullptr)[SDL_SCANCODE_F12]) g_held = false;
+    const Mode show = g_mode == Mode::Off && g_held ? g_kind : g_mode;
+    if (show == Mode::Off) return;
     const int pitch = mem::obj3<int32_t>(kPitch);
     const gfx::vesa::View v = gfx::vesa::view();
     if (pitch <= 0 || uint32_t(pitch) != v.pitch || !load_mask()) return;
@@ -248,7 +267,7 @@ void draw(SDL_Renderer *ren, int w, int h, int mx, int my) {
     if (fw < 4 || fh < 4) return;
     g_label.assign(size_t(fw) * fh, 0);
 
-    if (g_mode == Mode::All || g_mode == Mode::Objects) {
+    if (show == Mode::All || show == Mode::Objects) {
         // Objekte, vorderstes zuerst wie im Treffertest; Eintrag 0 (Mauszeiger) auslassen
         const uint32_t end = mem::obj3_lin(kListEnd), cursor = mem::obj3_lin(kObjects);
         uint32_t p = mem::obj3<uint32_t>(kListHead);
@@ -266,7 +285,7 @@ void draw(SDL_Renderer *ren, int w, int h, int mx, int my) {
     }
     // Bereiche der Mausmaske darunter. Die Lauffläche (größter Bereich) bleibt frei, sie ist kein
     // Gegenstand [V: größter Bereich = Lauffläche].
-    if (g_mode == Mode::All || g_mode == Mode::Regions)
+    if (show == Mode::All || show == Mode::Regions)
         for (int y = 0; y < fh; ++y)
             for (int x = 0; x < fw; ++x) {
                 Label &l = g_label[size_t(y) * fw + x];

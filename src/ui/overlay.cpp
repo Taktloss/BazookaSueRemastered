@@ -187,7 +187,7 @@ bool draw(float gx, float gy, float gw, float gh) {
     } else if (tab == 2) {
         int hs = int(gfx::hotspots::mode());
         if (menu::choice("Klickbare Stellen zeigen", &hs, {"Aus", "Alles", "Nur Gegenstände", "Nur Bereiche"},
-                         "Hebt hervor, worauf das Spiel an dieser Stelle reagiert. Schneller geht es mit F12."))
+                         "Hebt hervor, worauf das Spiel an dieser Stelle reagiert. Im Spiel: F12 halten oder antippen."))
             gfx::hotspots::set_mode(gfx::hotspots::Mode(hs));
     } else {
         key_rows();
