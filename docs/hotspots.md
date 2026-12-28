@@ -12,7 +12,7 @@ nichts. Neu gerechnet wird nur, wenn sich die Ziele oder das Ziel unter der Maus
 
 - **Bereiche der Mausmaske:** ein Hauch Türkis. Der größte Bereich gilt als Lauffläche und bleibt frei (Hauptplatz: 128 mit
   70 527 Pixeln) [V].
-- **Objekte** (Figuren, Gegenstände): gelbes Leuchten um genau die Fläche, auf der, wo der
+- **Objekte** (Figuren, Gegenstände): gelbes Leuchten um genau die Fläche, auf der der
   Treffertest des Originals greift. Nachgebaut aus 0x13170: Bildformate 0x100–0x400 zeilenweise
   gepackt (Anfang, Länge, Versatz je Zeile), sonst roh; Bit 0 von Bild+4 = gespiegelt; Bit 0x40 von
   Objekt+0x0D = ganzes Rechteck [B].

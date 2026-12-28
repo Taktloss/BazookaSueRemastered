@@ -1,4 +1,4 @@
-// Hotspot-Anzeige (Port, nicht im Original): blendet auf Tastendruck (F12) die Umrisse der
+// Hotspot-Anzeige (Port, nicht im Original): blendet auf Tastendruck (F12) die
 // Klickziele des aktuellen Raums ein – Bereiche der Mausmaske türkis, Objekte gelb, das Ziel unter
 // dem Mauszeiger heller.
 // Was davon wirklich anklickbar ist, entscheidet erst das Raumskript; Dekoration wird mit
