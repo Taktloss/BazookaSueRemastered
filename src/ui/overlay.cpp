@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "gfx/display.h"
+#include "audio/music.h"
 #include "gfx/hotspots.h"
 #include "game/subtitles.h"
 #include "gfx/settings.h"
@@ -170,15 +171,20 @@ bool draw(float gx, float gy, float gw, float gh) {
     menu::begin(("Spiel" + std::to_string(tab)).c_str(), {.over_game = true});
     menu::place(39, 12, 100);
     menu::title("EINSTELLUNGEN");
-    menu::tabs({"BILD", "HILFEN", "TASTEN"}, &tab);
-    menu::card(43);
+    menu::tabs({"BILD", "TON", "HILFEN", "TASTEN"}, &tab);
+    menu::card(tab == 3 ? 52.0f : 40.0f);
     if (tab == 0) {
         changed |= picture_rows(v);
         bool full = SDL_GetWindowFlags(g_win) & SDL_WINDOW_FULLSCREEN;
         if (menu::toggle("Vollbild", &full, "Geht auch jederzeit mit Alt + Enter."))
             SDL_SetWindowFullscreen(g_win, full);
     } else if (tab == 1) {
+        if (music_row(v)) {
+            changed = true;
+            audio::music::set_user_gain(v.music_gain());
+        }
         changed |= subtitle_row(v);
+    } else if (tab == 2) {
         int hs = int(gfx::hotspots::mode());
         if (menu::choice("Klickbare Stellen zeigen", &hs, {"Aus", "Alles", "Nur Gegenstände", "Nur Bereiche"},
                          "Hebt hervor, worauf das Spiel an dieser Stelle reagiert. Schneller geht es mit F12."))
@@ -188,7 +194,7 @@ bool draw(float gx, float gy, float gw, float gh) {
     }
     if (menu::action("Zurück zum Spiel", "", nullptr)) g_open = false;
     if (menu::action("Spiel beenden", "", "Auf Wunsch mit Speichern.")) g_exit_page = true;
-    menu::place(39, 76, 100);
+    menu::place(39, tab == 3 ? 86.0f : 77.0f, 100);
     menu::help_line();
     if (menu::back_pressed()) g_open = false;
     menu::end("", "Pfeiltasten: wählen und ändern    Q / E: Seite    F11 / Esc: zurück zum Spiel");

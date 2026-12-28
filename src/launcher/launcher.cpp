@@ -370,6 +370,7 @@ std::optional<Choice> run() {
             } else if (tab == 1) {
                 if (menu::toggle("Intro zeigen", &st.intro, "Spielt vor dem Spiel den Vorspann. Ein Mausklick überspringt ihn."))
                     save(st);
+                if (ui::music_row(video)) gfx::settings::save(video);
                 if (ui::subtitle_row(video)) gfx::settings::save(video);
             } else {
                 ui::key_rows();

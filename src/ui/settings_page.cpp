@@ -19,6 +19,11 @@ bool subtitle_row(gfx::settings::Video &v) {
     return menu::toggle("Untertitel", &v.subtitles, "Zeigt den Text zur Sprachausgabe unter dem Spielbild.");
 }
 
+bool music_row(gfx::settings::Video &v) {
+    return menu::choice("Musik", &v.music, {"Aus", "Wie im Original", "Lauter", "Viel lauter"},
+                        "Im Original ist die Musik viel leiser als Sprache und Vorspann.");
+}
+
 void key_rows() {
     menu::info("Linksklick", "gehen, benutzen, Gespräch weiter");
     menu::info("Rechtsklick", "Aktionen; auf Sue: Inventar");

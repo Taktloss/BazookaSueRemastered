@@ -167,3 +167,11 @@ Glue-Funktionen prüfen zuerst `[0x85C89]` (Sound aktiv).
   Zwischen Key-off und Key-on liegt ein Sample, damit ymfm die Flanke sieht.
 - Geprüft: TOWNS2 und BAND3 offline gerendert (je 60 s Signal). Ob der Klang dem Original gleicht,
   ist **noch nicht gehört**.
+
+## Musiklautstärke (Port, nicht im Original)
+
+Einstellung „Musik“ (F11 → TON, Startmenü → SPIEL): aus, wie im Original (Standard, Faktor 1), lauter
+(3, +9,5 dB), viel lauter (8, +18 dB). Der Faktor liegt am SDL-Stream der Musik und kommt zur Lautstärke
+der Engine [0x85C88] dazu. CD-Musik (Vorspann), Sprache und Geräusche bleiben unverändert.
+Anlass: Auf dem Hauptplatz liegt die Musik (TOWNS2) bei etwa −45 dB RMS, die Hintergrundgeräusche bei
+−39 dB, der Vorspann bei −17 dB **[B]** (Aufnahmen des Ports mit Musik aus/an, 2026-12-28).

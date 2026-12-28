@@ -87,7 +87,8 @@ das Intro ist eine eigene EXE (`INTRO/DEMO.EXE`).
 ## 5. Bildausgabe und Einstellungen (Port, nicht im Original)
 
 Einstellbar im Startmenü und im Spiel über **F11** (Overlay, `src/ui/overlay.*`), gespeichert in
-`anzeige.cfg` im Benutzerordner (`filter=pixel|scharf|xbrz`, `ganzzahlig=0|1`, `roehre=0|1`).
+`anzeige.cfg` im Benutzerordner (`filter=pixel|scharf|xbrz`, `ganzzahlig=0|1`, `roehre=0|1`,
+`untertitel=0|1`, `musik=0–3`; Musik siehe docs/sound.md).
 
 | Filter | Umsetzung |
 |---|---|

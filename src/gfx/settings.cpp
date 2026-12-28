@@ -31,6 +31,7 @@ Video load() {
         else if (k == "ganzzahlig") v.integer = val == "1";
         else if (k == "roehre") v.crt = val == "1";
         else if (k == "untertitel") v.subtitles = val == "1";
+        else if (k == "musik" && val.size() == 1 && val[0] >= '0' && val[0] <= '3') v.music = val[0] - '0';
     }
     return v;
 }
@@ -39,7 +40,7 @@ void save(const Video &v) {
     std::ofstream f(file(), std::ios::binary | std::ios::trunc);
     f << "filter=" << (v.filter == Filter::Pixel ? "pixel" : v.filter == Filter::Xbrz ? "xbrz" : "scharf")
       << "\nganzzahlig=" << (v.integer ? 1 : 0) << "\nroehre=" << (v.crt ? 1 : 0)
-      << "\nuntertitel=" << (v.subtitles ? 1 : 0) << "\n";
+      << "\nuntertitel=" << (v.subtitles ? 1 : 0) << "\nmusik=" << v.music << "\n";
 }
 
 }  // namespace bs::gfx::settings

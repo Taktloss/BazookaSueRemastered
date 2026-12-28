@@ -14,6 +14,8 @@ void unload();
 void start();
 void stop();
 bool ended();
+// Einstellung „Musik“ des Ports (Faktor, 1 = wie im Original); wirkt sofort und nach Neustarts weiter.
+void set_user_gain(float gain);
 void set_volume(uint8_t vol);  // Glue-Lautstärke 0–16, 16 = unverändert [B]
 
 }  // namespace bs::audio::music

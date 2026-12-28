@@ -25,6 +25,7 @@ size_t g_next = 0;          // nächstes Ereignis
 double g_tick = 0;          // aktuelle Position in MIDI-Takten
 double g_ticks_per_sample = 0;
 std::vector<int16_t> g_buf;
+float g_user_gain = 1.0f;  // Einstellung des Spielers, unabhängig von der Lautstärke der Engine
 
 struct Lock {
     Lock() { if (g_stream) SDL_LockAudioStream(g_stream); }
@@ -111,6 +112,7 @@ void init() {
         log::warn("Musik: Audiogerät: %s", SDL_GetError());
         return;
     }
+    SDL_SetAudioStreamGain(g_stream, g_user_gain);
     SDL_ResumeAudioStreamDevice(g_stream);
 }
 
@@ -163,6 +165,11 @@ void stop() {
 bool ended() {
     Lock lock;
     return g_ended;
+}
+
+void set_user_gain(float gain) {
+    g_user_gain = gain;
+    if (g_stream) SDL_SetAudioStreamGain(g_stream, gain);
 }
 
 void set_volume(uint8_t vol) {

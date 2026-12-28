@@ -28,10 +28,12 @@
 #include <shellapi.h>
 #endif
 
+#include "audio/music.h"
 #include "cdaudio/mscdex.h"
 #include "dos/install.h"
 #include "dos/vfs.h"
 #include "gfx/display.h"
+#include "gfx/settings.h"
 #include "gfx/vesa.h"
 #include "input/keyboard.h"
 #include "game/subtitles.h"
@@ -162,6 +164,7 @@ int main(int argc, char **argv) {
     mem::init();
     gfx::vesa::init();
     gfx::display::init(fullscreen);
+    audio::music::set_user_gain(gfx::settings::load().music_gain());
     pit::init();
     vfs::init(game_dir, save_dir);
     if (const auto code = vfs::find("C:\\CODE")) subtitles::load(*code);
