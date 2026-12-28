@@ -380,7 +380,7 @@ std::vector<uint8_t> snapshot(const std::vector<Range> &rs) {
 }
 void restore(const std::vector<Range> &rs, const std::vector<uint8_t> &s) {
     size_t i = 0;
-    for (const Range &v : rs) std::memcpy(mem::ptr(v.lin), &s[i], v.size), i += v.size;
+    for (const Range &v : rs) std::memcpy(mem::ptr(v.lin), s.data() + i, v.size), i += v.size;
 }
 
 uint32_t guest_u32(uint32_t lin) {
