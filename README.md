@@ -1,52 +1,101 @@
-<p align="center"><img src="docs/logo/logo.svg" alt="Bazooka Sue Remastered" width="720"></p>
+<div align="center">
 
-# Bazooka Sue Remastered
+<img src="docs/logo/logo.svg" alt="Bazooka Sue Remastered" width="720">
 
-Native Portierung des Adventures **Bazooka Sue** (Starbyte, 1996) für Linux und Windows, ohne
-DOSBox.
+**Das Adventure Bazooka Sue (Starbyte, 1996) läuft nativ auf Linux und Windows.**<br>
+Kein DOSBox, kein Emulator: Der Code deiner Original-CD wird in ein echtes PC-Programm übersetzt.
 
-Das Original ist ein DOS-Spiel (Watcom C, DOS/4GW). Dieser Port übersetzt die `DEMO.EXE` des
-Originals beim Bauen statisch in x86-64-Code ([SR](https://github.com/M-HT/SR) von M-HT) und ersetzt
-DOS, VESA-Grafik, Soundkarte, Maus und CD-Laufwerk durch eine eigene Laufzeitschicht auf Basis von
-SDL3.
+![Linux](https://img.shields.io/badge/Linux-x86--64-e23d8f)
+![Windows](https://img.shields.io/badge/Windows-nur_unter_Wine_getestet-e23d8f)
+![Lizenz](https://img.shields.io/badge/Lizenz-GPL--3.0-2b1d4a)
 
-> **Keine Spieldaten enthalten.** Zum Bauen und Spielen brauchst du die Original-CD von
-> Bazooka Sue, als CD-Abbild oder kopierten Ordner. Das Repository enthält nur eigenen Code,
-> Steuerdateien für die Rekompilierung und Build-Scripts.
+### [Herunterladen](../../releases/latest)
 
-## Was geht
+[Loslegen](#loslegen) · [Stand](#stand) · [Steuerung](#steuerung) · [Selbst bauen](#selbst-bauen) · [Wie es funktioniert](#wie-es-funktioniert)
 
-- Grafik in 640×480, Fenster frei skalierbar, Vollbild mit **Alt+Enter**
-- Sprachausgabe und Soundeffekte, MIDI-Musik als OPL3-FM-Klang ([ymfm](https://github.com/aaronsgiles/ymfm))
-- CD-Musik direkt aus dem CD-Abbild
-- Intro wie beim Original (`SUE.BAT`)
-- Laden und Speichern (100 Plätze)
-- **Startmenü:** CD-Abbild oder Ordner auswählen, fertig
-- **Hotspot-Anzeige (F12):** zeigt, wo man klicken kann (siehe unten)
-- **Bildfilter:** Scharf-Weich, xBRZ (abgerundete Kanten), Röhreneffekt, ganzzahlige Skalierung
-- **Einstellungen im Spiel (F11)** als Overlay
-- **Schnellspeichern (F5) und Schnellladen (F9)**
-- **Untertitel** zur Sprachausgabe (aus den Texten im Spiel)
-- **Archiv** im Startmenü: gestrichene Filme (u. a. ein unveröffentlichter Trailer), frühere
-  Musikfassungen, ungenutzte Sprachzeilen und Geräusche
-- Linux nativ, Windows als MinGW-Cross-Build (unter Wine getestet)
+<img src="docs/bilder/startmenue.png" alt="Startmenü des Ports vor der Auswahl der Spieldaten" width="720">
 
-**Stand (v0.1.0, Vorabversion):** Intro und der Anfang von Tag 1 sind durchgespielt und laufen
-fehlerfrei. Die ersetzten Engine-Teile sind im Prüfmodus gegen das Original verglichen, die
-Zwischensequenzen Bild für Bild gegen eine unabhängige Dekodierung, Musik und Effekte im Pegel gegen
-DOSBox-X (Sound Blaster 16). Komplett durchgespielt ist das Spiel noch nicht, auf echtem Windows
-ist der Port ungetestet. Fehler gern als Issue melden.
+</div>
 
-## Fertiges Paket
+> [!IMPORTANT]
+> **Vom Spiel ist nichts enthalten**, weder Spieldaten noch Programmcode. Du brauchst deine eigene
+> Original-CD von Bazooka Sue, als Abbild oder als kopierten Ordner.
 
-Unter [Releases](../../releases) gibt es Pakete für Linux und Windows. Sie enthalten keinen Code und
-keine Daten des Originals. Programm starten, im Startmenü CD-Abbild oder Ordner der CD wählen,
-„Spielen“: Beim ersten Mal richtet der Port die Spieldaten ein und übersetzt die `DEMO.EXE` deiner CD
-in wenigen Sekunden zum Spielcode (mitgelieferte Werkzeuge SR und NASM, kein Internet nötig).
-Das Linux-Paket läuft ab glibc 2.27 (Ubuntu 18.04, Debian 10 und neuer).
-Mehr in der `LIESMICH.txt` im Paket.
+## Was der Port kann
 
-## Bauen
+| | |
+|---|---|
+| **Einfacher Start** | CD-Abbild oder Ordner wählen oder aufs Fenster ziehen, „Spielen“, fertig |
+| **Schärferes Bild** | Fenster beliebig groß oder Vollbild, Bildfilter (Pixelig, Scharf-Weich, xBRZ), Röhrenmonitor |
+| **Ton wie 1996** | Sprache, Geräusche, Musik als OPL3-FM-Klang, CD-Musik direkt aus dem Abbild |
+| **Untertitel** | zur Sprachausgabe, aus den Texten im Spiel |
+| **Klickbare Stellen** | F12 umrandet, worauf das Spiel reagiert |
+| **Schnellspeichern** | F5 speichert, F9 lädt, dazu die 100 Plätze des Originals |
+| **Archiv** | gestrichene Filme (auch ein unveröffentlichter Trailer), Musik, Sprache und Geräusche von deiner CD |
+
+## Loslegen
+
+1. **Paket holen:** die [neueste Version](../../releases/latest) herunterladen und entpacken.
+2. **Starten:** `bazookasue` unter Linux (ab glibc 2.27, zum Beispiel Ubuntu 18.04 oder Debian 10),
+   `bazookasue.exe` unter Windows. Das Startmenü öffnet sich im Fenster.
+3. **Spieldaten wählen:** CD-Abbild (`.img`, `.bin`, `.iso`) oder Ordner mit dem Inhalt der CD. Die
+   CD-Musik kommt bei einem Rohabbild (`.img`, `.bin`) von allein mit.
+4. **Spielen:** Beim ersten Mal werden die Daten kopiert (rund 470 MB) und die `DEMO.EXE` deiner CD in
+   wenigen Sekunden übersetzt, ohne Internet. Danach geht es sofort los.
+
+## Stand
+
+**In Arbeit.** Was geprüft ist und was nicht:
+
+| Bereich | Stand |
+|---|---|
+| Intro und Anfang von Tag 1 | durchgespielt, ohne Fehler |
+| 109 Räume und Szenen | starten, speichern und laden im automatischen Test ohne Absturz |
+| Durchspielen bis zum Abspann | **noch offen** |
+| Grafik und Zwischensequenzen | gegen das Original beziehungsweise eine unabhängige Dekodierung verglichen |
+| Musik und Geräusche | gegen DOSBox-X mit Sound Blaster 16 verglichen |
+| Linux-Paket | geprüft auf Ubuntu 18.04 und Debian 10 |
+| Windows-Paket | läuft unter Wine, **auf echtem Windows noch nicht getestet** |
+
+Fehler gern als [Issue](../../issues) melden, am besten mit Bild und der Stelle im Spiel.
+
+## Steuerung
+
+| Eingabe | Wirkung |
+|---|---|
+| Linksklick | gehen, benutzen, Gespräch weiter |
+| Rechtsklick auf Person oder Gegenstand | Aktionen (ansehen, nehmen, reden, …) |
+| Rechtsklick auf Sue | Inventar |
+| F5 / F9 | schnell speichern / schnell laden (Platz 99) |
+| F11 | Einstellungen |
+| F12 | klickbare Stellen: alles, nur Gegenstände, nur Bereiche, aus |
+| Alt+Enter | Vollbild an oder aus |
+
+Das Menü geht mit Maus oder Tasten: Pfeiltasten, Enter, Esc, Q und E für die Seiten.
+
+### Spielstände
+
+| System | Ort |
+|---|---|
+| Linux | `~/.local/share/BazookaSueRemastered/BazookaSue/` |
+| Windows | `%APPDATA%\BazookaSueRemastered\BazookaSue\` |
+
+Im Startmenü öffnet „Spieldaten“ → „Spielstände öffnen“ den Ordner. Deine Originaldaten ändert der Port nie.
+
+<details>
+<summary><b>Kommandozeile</b></summary>
+
+```sh
+bazookasue [<Spielverzeichnis>] [--cd <Abbild oder Ordner mit trackNN.wav>] [--intro] [--vollbild]
+           [--save <Verzeichnis>] [--einrichten <Abbild>]
+```
+
+Mit Spielverzeichnis startet das Spiel direkt ohne Menü. `--einrichten` liest ein CD-Abbild aus, ohne
+das Menü zu öffnen.
+
+</details>
+
+## Selbst bauen
 
 ### Voraussetzungen
 
@@ -84,52 +133,6 @@ cp /usr/x86_64-w64-mingw32/sys-root/mingw/bin/SDL3.dll build-win/
 
 Dann `bazookasue.exe` zusammen mit `SDL3.dll` weitergeben.
 
-## Spielen
-
-Startest du `bazookasue` ohne Argumente, öffnet sich das **Startmenü**:
-
-1. **CD-Abbild wählen…** (`.img`/`.bin`/`.iso`) oder **Ordner wählen…** (Inhalt der CD)
-2. Ein Abbild wird beim ersten Mal einmalig ausgelesen (rund 470 MB). Die CD-Musik kommt bei einem
-   Rohabbild (`.img`/`.bin`) direkt aus dem Abbild.
-3. Optionen setzen (Intro, Vollbild) und **Spielen** klicken
-
-Das Menü merkt sich deine Auswahl. Mehr dazu in [docs/launcher.md](docs/launcher.md).
-
-### Steuerung
-
-| Eingabe | Wirkung |
-|---|---|
-| Linksklick | gehen, benutzen, Dialog weiter |
-| Rechtsklick auf Person/Gegenstand | Aktionssymbole (ansehen, nehmen, reden, …) |
-| Rechtsklick auf Sue | Inventar |
-| Alt+Enter | Vollbild an/aus |
-| F5 / F9 | Schnellspeichern / Schnellladen (Platz 99) |
-| F11 | Einstellungen (Bildfilter, Röhreneffekt, Vollbild, Hotspots) |
-| F12 | Hotspot-Anzeige: alles → nur Objekte → nur Bereiche → aus |
-
-Die Hotspot-Anzeige ist eine Ergänzung des Ports. Sie umrandet Figuren und Gegenstände pixelgenau
-und färbt Türen und Ausgänge ein. Angezeigt wird nur, worauf das Spielskript tatsächlich reagiert
-([docs/hotspots.md](docs/hotspots.md)).
-
-### Kommandozeile
-
-```sh
-bazookasue [<Spielverzeichnis>] [--cd <Abbild oder Ordner mit trackNN.wav>] [--intro] [--vollbild]
-           [--save <Verzeichnis>] [--einrichten <Abbild>]
-```
-
-Mit Spielverzeichnis startet das Spiel direkt ohne Menü. `--einrichten` liest ein CD-Abbild aus, ohne
-das Menü zu öffnen.
-
-### Spielstände
-
-| System | Ort |
-|---|---|
-| Linux | `~/.local/share/BazookaSueRemastered/BazookaSue/` |
-| Windows | `%APPDATA%\BazookaSueRemastered\BazookaSue\` |
-
-Das Startmenü öffnet den Ordner auf Knopfdruck. Die Originaldaten werden nie verändert.
-
 ## Wie es funktioniert
 
 ```
@@ -155,13 +158,14 @@ eigener C++-Code: DOS, DPMI, VESA, Sound, MIDI, CD-Audio, Eingabe ──► bazo
 - [SDL3](https://libsdl.org/): Fenster, Eingabe, Audio
 - [ymfm](https://github.com/aaronsgiles/ymfm) von Aaron Giles: OPL3-Emulation (BSD-3)
 - [Dear ImGui](https://github.com/ocornut/imgui) von Omar Cornut: Startmenü und Overlay (MIT)
+- [Noto Sans](https://github.com/notofonts/latin-greek-cyrillic): Schrift im Menü (OFL 1.1)
 - [xBRZ](https://sourceforge.net/projects/xbrz/) von Zenju: Bildfilter (GPL-3.0)
 
 ## Lizenz
 
 Der Code dieses Projekts steht unter der **GNU General Public License v3.0** ([LICENSE](LICENSE)).
 Die eingebundenen Fremdprojekte behalten ihre eigenen Lizenzen: SR (MIT), Dear ImGui (MIT),
-ymfm (BSD-3), xBRZ (GPL-3.0), SDL3 (zlib).
+ymfm (BSD-3), xBRZ (GPL-3.0), SDL3 (zlib), Noto Sans (OFL 1.1).
 
 Die Lizenz gilt nicht für das Spiel selbst. Der beim Bauen aus deiner `DEMO.EXE` erzeugte Code und
 die Spieldaten bleiben Eigentum der Rechteinhaber und dürfen nicht weitergegeben werden.
