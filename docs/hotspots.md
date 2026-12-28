@@ -2,13 +2,17 @@
 
 **F12** schaltet die Anzeige der Klickziele durch: alles → nur Objekte → nur Bereiche → aus
 (`src/gfx/hotspots.*`).
-Die Taste geht nicht ans Spiel. Gezeichnet wird ins Bild vor der Ausgabe, also auch in
-Bildschirmfotos. Im Testskript: `key F12`.
+Die Taste geht nicht ans Spiel. Gezeichnet wird als Ebene über dem fertigen Bild, nach Filter und
+Skalierung; auf Bildschirmfotos ist sie nur mit `BS_SHOTS_FENSTER=1` zu sehen. Im Testskript: `key F12`.
 
-- **Bereiche der Mausmaske:** halb durchsichtig eingefärbt, Rand in voller Farbe; jede Bereichsnummer
-  hat eine eigene Farbe. Der größte Bereich gilt als Lauffläche und bleibt frei (Hauptplatz: 128 mit
+Aussehen: Das Spielfeld wird abgedunkelt, die Ziele behalten ihre Farben und leuchten am Rand weich,
+ohne Linien. Das Ziel unter dem Mauszeiger leuchtet stärker. Jeder Bildpunkt gehört wie beim
+Treffertest zu höchstens einem Ziel (vorderstes Objekt, sonst Bereich), deshalb überschneidet sich
+nichts. Neu gerechnet wird nur, wenn sich die Ziele oder das Ziel unter der Maus ändern.
+
+- **Bereiche der Mausmaske:** ein Hauch Türkis. Der größte Bereich gilt als Lauffläche und bleibt frei (Hauptplatz: 128 mit
   70 527 Pixeln) [V].
-- **Objekte** (Figuren, Gegenstände): gelber Umriss genau dort, wo der
+- **Objekte** (Figuren, Gegenstände): gelbes Leuchten um genau die Fläche, auf der, wo der
   Treffertest des Originals greift. Nachgebaut aus 0x13170: Bildformate 0x100–0x400 zeilenweise
   gepackt (Anfang, Länge, Versatz je Zeile), sonst roh; Bit 0 von Bild+4 = gespiegelt; Bit 0x40 von
   Objekt+0x0D = ganzes Rechteck [B].

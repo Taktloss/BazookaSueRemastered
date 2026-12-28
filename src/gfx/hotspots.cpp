@@ -1,5 +1,7 @@
 #include "gfx/hotspots.h"
 
+#include <SDL3/SDL.h>
+
 #include <algorithm>
 #include <vector>
 
@@ -69,7 +71,6 @@ void scan_script() {
         if (g_asked.region[v]) log::trace(log::Channel::Int, "Hotspots: Skript fragt Bereich %d ab", v);
     log::info("Hotspots: Skript %u Byte, %d Bereichs- und %d Objektnummern abgefragt", size, nr, no);
 }
-std::vector<uint8_t> g_hit;  // Deckmaske des gerade gezeichneten Objekts
 
 // Dekodierte Maske, neu bei Raumwechsel (anderer Zeiger oder andere Größe).
 struct Mask {
@@ -118,16 +119,100 @@ bool load_mask() {
     return true;
 }
 
-uint32_t region_color(uint8_t id) {
-    // gut unterscheidbare Farben, nach Bereichsnummer verteilt
-    static const uint32_t pal[] = {0xFF4040, 0x40FF40, 0x40A0FF, 0xFF40FF, 0x40FFFF, 0xFF9020, 0xA060FF, 0xFFFFFF};
-    return pal[(id * 7u + id / 10u) % 8];
+// --- Darstellung: Jeder Bildpunkt gehört wie beim Treffertest zu höchstens einem Ziel, das vorderste
+// gewinnt. So überschneiden sich keine Umrisse. Gezeichnet wird als eigene Ebene
+// über dem fertigen Bild, weich auf die Fenstergröße gezogen.
+
+// Ziel: 0 keins, 1–255 Bereich der Mausmaske, ab 256 Objekt (Platz in der Liste)
+using Label = uint16_t;
+constexpr Label kFirstObject = 256;
+std::vector<Label> g_label, g_label_old;
+std::vector<uint8_t> g_dist;     // Abstand zum nächsten Rand in Drittelpunkten
+std::vector<Label> g_near;       // Ziel an diesem Rand
+std::vector<uint32_t> g_layer;
+Label g_hover_old = 0;
+SDL_Texture *g_tex = nullptr;
+int g_tw = 0, g_th = 0;
+
+constexpr int kReach = 21;       // so weit wirkt der Rand (Drittelpunkte)
+constexpr uint32_t kObjectColor = 0xFFD23C, kRegionColor = 0x2FE0D0;
+
+// Abstand jedes Punkts zum nächsten Rand zwischen zwei Zielen (Chamfer 3-4, zwei Durchgänge)
+void distances(int w, int h) {
+    g_dist.assign(size_t(w) * h, uint8_t(kReach));
+    g_near.assign(size_t(w) * h, 0);
+    for (int y = 0; y < h; ++y)
+        for (int x = 0; x < w; ++x) {
+            const size_t i = size_t(y) * w + x;
+            const Label p = g_label[i];
+            auto edge = [&](Label q) {
+                if (q != p) g_dist[i] = 0, g_near[i] = p ? p : q;
+            };
+            if (x) edge(g_label[i - 1]);
+            if (x + 1 < w) edge(g_label[i + 1]);
+            if (y) edge(g_label[i - w]);
+            if (y + 1 < h) edge(g_label[i + w]);
+        }
+    auto take = [&](size_t i, size_t j, int cost) {
+        const int d = g_dist[j] + cost;
+        if (d < g_dist[i]) g_dist[i] = uint8_t(d), g_near[i] = g_near[j];
+    };
+    for (int y = 1; y < h; ++y)
+        for (int x = 1; x + 1 < w; ++x) {
+            const size_t i = size_t(y) * w + x;
+            take(i, i - 1, 3), take(i, i - w, 3), take(i, i - w - 1, 4), take(i, i - w + 1, 4);
+        }
+    for (int y = h - 2; y >= 0; --y)
+        for (int x = w - 2; x > 0; --x) {
+            const size_t i = size_t(y) * w + x;
+            take(i, i + 1, 3), take(i, i + w, 3), take(i, i + w + 1, 4), take(i, i + w - 1, 4);
+        }
 }
 
-void put(uint32_t *px, int w, int h, int x, int y, uint32_t c) {
-    if (x >= std::max(0, g_field.x0) && y >= std::max(0, g_field.y0) && x < std::min(w, g_field.x1) &&
-        y < std::min(h, g_field.y1))
-        px[size_t(y) * w + x] = c;
+// Farbe und Deckkraft je Abstand, einmal gerechnet. Keine Linien: Die Umgebung wird abgedunkelt, die
+// Ziele behalten ihre Farben und leuchten am Rand weich. Bereiche (Türen, Wege) sind groß und liegen
+// hinter allem, sie bekommen nur einen Hauch Farbe; das Ziel unter dem Mauszeiger leuchtet stärker.
+enum Kind { kObject, kRegion, kHoverObject, kHoverRegion, kKinds };
+struct Ramp {
+    uint32_t in[kKinds][kReach + 1], out[kKinds][kReach + 1];
+    static constexpr float kDim = 0.50f;  // Abdunklung der Umgebung
+
+    // Farbe c mit Deckkraft a über Schwarz mit Deckkraft dim, als ein ARGB-Wert
+    static uint32_t over(uint32_t c, float a, float dim) {
+        const float sum = a + dim * (1 - a);
+        if (sum <= 0) return 0;
+        uint32_t r = uint32_t(sum * 255 + 0.5f) << 24;
+        for (int sh = 0; sh < 24; sh += 8) r |= uint32_t(float(c >> sh & 255) * a / sum + 0.5f) << sh;
+        return r;
+    }
+    Ramp() {
+        struct Look { uint32_t color; float rim, fill, glow; };
+        static constexpr Look look[kKinds] = {{kObjectColor, 0.42f, 0.00f, 0.75f},
+                                              {kRegionColor, 0.16f, 0.09f, 0.16f},
+                                              {0xFFF0B0, 0.60f, 0.16f, 1.00f},
+                                              {0xA8FFF4, 0.30f, 0.20f, 0.40f}};
+        for (int k = 0; k < kKinds; ++k)
+            for (int i = 0; i <= kReach; ++i) {
+                const float f = 1.0f - float(i) / kReach;  // 1 am Rand, 0 am Ende der Reichweite
+                in[k][i] = over(look[k].color, look[k].fill + look[k].rim * f * f * f, 0);
+                out[k][i] = over(look[k].color, look[k].glow * f * f, kDim);
+            }
+    }
+};
+
+void paint(int w, int h, Label hover) {
+    static const Ramp ramp;
+    static const uint32_t dim = Ramp::over(0, 0, Ramp::kDim);
+    g_layer.resize(size_t(w) * h);
+    for (size_t i = 0; i < g_layer.size(); ++i) {
+        const Label p = g_label[i], t = p ? p : g_near[i];
+        if (!t) {
+            g_layer[i] = dim;
+            continue;
+        }
+        const int k = (t >= kFirstObject ? kObject : kRegion) + (t == hover ? kHoverObject : 0);
+        g_layer[i] = (p ? ramp.in : ramp.out)[k][g_dist[i]];
+    }
 }
 
 }  // namespace
@@ -141,7 +226,7 @@ void cycle() {
 Mode mode() { return g_mode; }
 void set_mode(Mode m) { g_mode = m; }
 
-void draw(uint32_t *px, int w, int h) {
+void draw(SDL_Renderer *ren, int w, int h, int mx, int my) {
     if (g_mode == Mode::Off) return;
     const int pitch = mem::obj3<int32_t>(kPitch);
     const gfx::vesa::View v = gfx::vesa::view();
@@ -157,47 +242,67 @@ void draw(uint32_t *px, int w, int h) {
         g_field = {fx - sx, fy - sy, fx, fy, fx + std::min(mem::obj3<int32_t>(kFieldW), g_mask.w),
                    fy + std::min(mem::obj3<int32_t>(kFieldH), g_mask.h)};
     }
+    // sichtbarer Teil des Felds; nur er wird gerechnet, sein Rand zählt nicht als Umriss
+    const int x0 = std::max(0, g_field.x0), y0 = std::max(0, g_field.y0);
+    const int fw = std::min(w, g_field.x1) - x0, fh = std::min(h, g_field.y1) - y0;
+    if (fw < 4 || fh < 4) return;
+    g_label.assign(size_t(fw) * fh, 0);
 
-    // Bereiche der Mausmaske: Ränder jeder Nummer einfärben. Die Lauffläche (größter Bereich) bleibt
-    // frei, sie ist kein Gegenstand [V: größter Bereich = Lauffläche].
-    if (g_mode == Mode::All || g_mode == Mode::Regions)
-        for (int y = std::max(0, g_field.y0); y < std::min(h, g_field.y1); ++y) {
-        for (int x = std::max(0, g_field.x0); x < std::min(w, g_field.x1); ++x) {
-            const int wx = x - g_field.dx, wy = y - g_field.dy;
-            const uint8_t v = g_mask.at(wx, wy);
-            if (v == 0 || v == g_mask.walk || !g_asked.region[v]) continue;
-            uint32_t &d = px[size_t(y) * w + x];
-            const uint32_t c = region_color(v);
-            if (g_mask.at(wx - 1, wy) != v || g_mask.at(wx + 1, wy) != v || g_mask.at(wx, wy - 1) != v ||
-                g_mask.at(wx, wy + 1) != v)
-                d = c;
-            else  // Fläche halb durchsichtig einfärben
-                d = (d >> 1 & 0x7F7F7F) + (c >> 1 & 0x7F7F7F);
+    if (g_mode == Mode::All || g_mode == Mode::Objects) {
+        // Objekte, vorderstes zuerst wie im Treffertest; Eintrag 0 (Mauszeiger) auslassen
+        const uint32_t end = mem::obj3_lin(kListEnd), cursor = mem::obj3_lin(kObjects);
+        uint32_t p = mem::obj3<uint32_t>(kListHead);
+        for (int n = 0; p != 0 && p != end && n < 1024; ++n, p = rd<uint32_t>(p + 4)) {
+            if (p == cursor || !g_asked.object[rd<uint16_t>(p + 0x40) & 0xFF]) continue;
+            const int ow = rd<int32_t>(p + 0x26), oh = rd<int32_t>(p + 0x2A);
+            if (ow <= 0 || oh <= 0 || ow > 2048 || oh > 1024) continue;
+            const int bx = rd<int32_t>(p + 0x0E) + g_field.dx - x0, by = rd<int32_t>(p + 0x12) + g_field.dy - y0;
+            for (int y = std::max(0, -by); y < oh && by + y < fh; ++y)
+                for (int x = std::max(0, -bx); x < ow && bx + x < fw; ++x) {
+                    Label &l = g_label[size_t(by + y) * fw + bx + x];
+                    if (!l && ersatz::object_pixel(p, x, y)) l = Label(kFirstObject + n);
+                }
         }
     }
-
-    if (g_mode != Mode::All && g_mode != Mode::Objects) return;
-    // Objekte: Liste nach Priorität, Eintrag 0 (Mauszeiger) auslassen
-    const uint32_t end = mem::obj3_lin(kListEnd), cursor = mem::obj3_lin(kObjects);
-    uint32_t p = mem::obj3<uint32_t>(kListHead);
-    for (int guard = 0; p != 0 && p != end && guard < 1024; ++guard, p = rd<uint32_t>(p + 4)) {
-        if (p == cursor || !g_asked.object[rd<uint16_t>(p + 0x40) & 0xFF]) continue;
-        const int ox = rd<int32_t>(p + 0x0E), oy = rd<int32_t>(p + 0x12);
-        const int ow = rd<int32_t>(p + 0x26), oh = rd<int32_t>(p + 0x2A);
-        if (ow <= 0 || oh <= 0 || ow > 2048 || oh > 1024) continue;
-        // Deckmaske mit 1 Pixel Rand, dann Umriss: deckender Pixel mit freiem Nachbarn
-        const int mw = ow + 2;
-        g_hit.assign(size_t(mw) * (oh + 2), 0);
-        for (int y = 0; y < oh; ++y)
-            for (int x = 0; x < ow; ++x) g_hit[size_t(y + 1) * mw + x + 1] = ersatz::object_pixel(p, x, y);
-        const int bx = ox + g_field.dx, by = oy + g_field.dy;
-        for (int y = 1; y <= oh; ++y)
-            for (int x = 1; x <= ow; ++x) {
-                const size_t i = size_t(y) * mw + x;
-                if (g_hit[i] && !(g_hit[i - 1] && g_hit[i + 1] && g_hit[i - mw] && g_hit[i + mw]))
-                    put(px, w, h, bx + x - 1, by + y - 1, 0xFFFF00);
+    // Bereiche der Mausmaske darunter. Die Lauffläche (größter Bereich) bleibt frei, sie ist kein
+    // Gegenstand [V: größter Bereich = Lauffläche].
+    if (g_mode == Mode::All || g_mode == Mode::Regions)
+        for (int y = 0; y < fh; ++y)
+            for (int x = 0; x < fw; ++x) {
+                Label &l = g_label[size_t(y) * fw + x];
+                if (l) continue;
+                const uint8_t m = g_mask.at(x + x0 - g_field.dx, y + y0 - g_field.dy);
+                if (m && m != g_mask.walk && g_asked.region[m]) l = m;
             }
+
+    mx -= x0, my -= y0;
+    const Label hover = mx >= 0 && my >= 0 && mx < fw && my < fh ? g_label[size_t(my) * fw + mx] : Label(0);
+    const bool resized = !g_tex || g_tw != fw || g_th != fh;
+    const bool moved = resized || g_label != g_label_old;
+    if (resized) {
+        if (g_tex) SDL_DestroyTexture(g_tex);
+        g_tex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, fw, fh);
+        if (!g_tex) return;
+        SDL_SetTextureBlendMode(g_tex, SDL_BLENDMODE_BLEND);
+        SDL_SetTextureScaleMode(g_tex, SDL_SCALEMODE_LINEAR);
+        g_tw = fw, g_th = fh;
     }
+    if (moved) {
+        distances(fw, fh);
+        g_label_old = g_label;
+    }
+    if (moved || hover != g_hover_old) {
+        paint(fw, fh, hover);
+        SDL_UpdateTexture(g_tex, nullptr, g_layer.data(), fw * 4);
+        g_hover_old = hover;
+    }
+    const SDL_FRect dst{float(x0), float(y0), float(fw), float(fh)};
+    SDL_RenderTexture(ren, g_tex, nullptr, &dst);
+}
+
+void release() {
+    if (g_tex) SDL_DestroyTexture(g_tex);
+    g_tex = nullptr;
 }
 
 }  // namespace bs::gfx::hotspots

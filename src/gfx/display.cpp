@@ -215,6 +215,7 @@ void shutdown() {
     if (g_prescale) SDL_DestroyTexture(g_prescale);
     if (g_xbrz_tex) SDL_DestroyTexture(g_xbrz_tex);
     if (g_scan) SDL_DestroyTexture(g_scan);
+    hotspots::release();
     if (g_texture) SDL_DestroyTexture(g_texture);
     if (g_renderer) SDL_DestroyRenderer(g_renderer);
     if (g_window) SDL_DestroyWindow(g_window);
@@ -311,7 +312,6 @@ void present() {
             if (++off == v.mem_size) off = 0;
         }
     }
-    hotspots::draw(g_pixels.data(), v.width, v.height);
     SDL_UpdateTexture(g_texture, nullptr, g_pixels.data(), v.width * 4);
     SDL_SetRenderDrawColor(g_renderer, 0, 0, 0, 255);
     SDL_RenderClear(g_renderer);
@@ -326,6 +326,11 @@ void present() {
     }
     SDL_RenderTexture(g_renderer, img, nullptr, nullptr);
     if (g_video.crt) scanlines(scale);
+    {
+        int mx = 0, my = 0;
+        input::mouse::pixel(mx, my);
+        hotspots::draw(g_renderer, v.width, v.height, mx, my);
+    }
     SDL_SetRenderLogicalPresentation(g_renderer, 0, 0, SDL_LOGICAL_PRESENTATION_DISABLED);
     ui::overlay::draw(out.x, out.y, out.w, out.h);  // Untertitel und Einstellungen
     apply_presentation();

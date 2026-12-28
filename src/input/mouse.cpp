@@ -123,6 +123,11 @@ void state(uint32_t &buttons, int &x, int &y) {
     y = g_y;
 }
 
+void pixel(int &x, int &y) {
+    x = g_last_px;
+    y = g_last_py;
+}
+
 void set_buttons_for_test(uint32_t buttons) { g_buttons = buttons; }
 
 void reset() {

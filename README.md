@@ -29,7 +29,7 @@ Kein DOSBox, kein Emulator: Der Code deiner Original-CD wird in ein echtes PC-Pr
 | **Schärferes Bild** | Fenster beliebig groß oder Vollbild, Bildfilter (aus, Scharf-Weich, xBRZ), Röhrenmonitor |
 | **Ton wie 1996** | Sprache, Geräusche, Musik als OPL3-FM-Klang, CD-Musik direkt aus dem Abbild |
 | **Untertitel** | zur Sprachausgabe, aus den Texten im Spiel |
-| **Klickbare Stellen** | F12 umrandet, worauf das Spiel reagiert |
+| **Klickbare Stellen** | F12 hebt hervor, worauf das Spiel reagiert |
 | **Schnellspeichern** | F5 speichert, F9 lädt, dazu die 100 Plätze des Originals |
 | **Archiv** | gestrichene Filme (auch ein unveröffentlichter Trailer), Musik, Sprache und Geräusche von deiner CD |
 
