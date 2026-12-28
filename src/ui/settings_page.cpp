@@ -6,8 +6,8 @@ namespace bs::ui {
 
 bool picture_rows(gfx::settings::Video &v) {
     int f = int(v.filter);
-    bool changed = menu::choice("Bildfilter", &f, {"Pixelig", "Scharf-Weich", "Runde Kanten (xBRZ)"},
-                                "Pixelig zeigt jeden Bildpunkt, Scharf-Weich gleicht krumme Größen aus, xBRZ rundet Kanten ab.");
+    bool changed = menu::choice("Bildfilter", &f, {"Aus", "Scharf-Weich", "Runde Kanten (xBRZ)"},
+                                "Aus zeigt jeden Bildpunkt wie im Original, Scharf-Weich gleicht krumme Größen aus, xBRZ rundet Kanten ab.");
     v.filter = gfx::settings::Filter(f);
     changed |= menu::toggle("Nur ganze Vergrößerung", &v.integer,
                             "Alle Bildpunkte sind gleich groß, dafür bleibt ein Rand um das Bild.");

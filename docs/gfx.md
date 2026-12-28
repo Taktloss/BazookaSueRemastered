@@ -91,7 +91,7 @@ Einstellbar im Startmenü und im Spiel über **F11** (Overlay, `src/ui/overlay.*
 
 | Filter | Umsetzung |
 |---|---|
-| Pixelig | Nearest auf die Fenstergröße (bis 2026-11-08 der einzige Modus) |
+| Aus | kein Filter: Nearest auf die Fenstergröße (bis 2026-11-08 der einzige Modus) |
 | Scharf-Weich (Standard) | Nearest auf das größte ganzzahlige Vielfache k (Render-Target k·640×k·480), dann linear auf die Endgröße. Bei k < 2 nur linear, bei ganzzahligem Faktor nur Nearest |
 | xBRZ | `external/xbrz` (1.9, GPL-3.0) auf der CPU, Faktor 2–4 nach Fenstergröße, Streifen auf bis zu 8 Threads, nur bei geändertem Bild; dann linear. Gemessen 3,1 ms je Bild bei 3× (8 Kerne) **[B]** |
 

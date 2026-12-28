@@ -15,6 +15,7 @@
 #include "imgui_impl_sdl3.h"
 #include "imgui_impl_sdlrenderer3.h"
 #include "platform/log.h"
+#include "runtime/quicksave.h"
 #include "ui/menu.h"
 #include "ui/settings_page.h"
 #include "ui/style.h"
@@ -25,6 +26,9 @@ namespace {
 SDL_Window *g_win = nullptr;
 SDL_Renderer *g_ren = nullptr;
 bool g_open = false;
+bool g_exit_page = false;    // „Spiel beenden“
+uint64_t g_save_until = 0;   // „Speichern und beenden“ läuft
+std::string g_exit_error;
 
 }  // namespace
 
@@ -53,6 +57,9 @@ bool open() { return g_open; }
 
 void toggle() {
     g_open = !g_open;
+    g_exit_page = false;
+    g_exit_error.clear();
+    if (g_save_until) quicksave::cancel_save_and_quit(), g_save_until = 0;
     // Solange es zu ist, sieht ImGui keine Ereignisse: beim Schließen gehaltene Tasten vergessen
     if (g_win) ImGui::GetIO().ClearInputKeys(), ImGui::GetIO().ClearInputMouse();
     log::info("Einstellungen %s", g_open ? "geöffnet" : "geschlossen");
@@ -96,6 +103,41 @@ void draw_subtitles(const std::vector<std::string> &lines, float gx, float gy, f
     }
 }
 
+// „Spiel beenden“: Das Spiel läuft unter dem Menü weiter und speichert zwischen zwei Skriptbefehlen.
+void exit_page() {
+    menu::begin("Beenden", {.over_game = true});
+    menu::place(39, 12, 100);
+    menu::title("SPIEL BEENDEN");
+    menu::space(3);
+    menu::card(32);
+    const bool can = quicksave::enabled();
+    if (g_save_until) {
+        if (quicksave::exit_state() == quicksave::Exit::Failed) g_exit_error = "Speichern fehlgeschlagen.";
+        else if (SDL_GetTicks() > g_save_until) g_exit_error = "Speichern geht hier gerade nicht.";
+        if (!g_exit_error.empty()) quicksave::cancel_save_and_quit(), g_save_until = 0;
+    }
+    const bool saving = g_save_until != 0;
+    if (menu::action("Speichern und beenden", "", "Speichert als „Schnellspeicher“. Weiter geht es später mit F9.",
+                     can && !saving)) {
+        g_exit_error.clear();
+        g_save_until = SDL_GetTicks() + 3000;
+        quicksave::request_save_and_quit();
+    }
+    if (menu::action("Ohne Speichern beenden", "", "Alles seit dem letzten Speichern geht verloren.", !saving)) {
+        SDL_Event e{};
+        e.type = SDL_EVENT_QUIT;
+        SDL_PushEvent(&e);
+    }
+    if (menu::action("Zurück", "", nullptr, !saving) || (menu::back_pressed() && !saving)) g_exit_page = false;
+    menu::space(2);
+    if (saving) menu::text("Wird gespeichert …");
+    else if (!g_exit_error.empty()) menu::text(g_exit_error, menu::Tone::Bad);
+    else if (!can) menu::text("Im Vorspann gibt es nichts zu speichern.");
+    menu::place(39, 76, 100);
+    menu::help_line();
+    menu::end("", "Pfeiltasten: wählen    Enter: nehmen    Esc: zurück");
+}
+
 }  // namespace
 
 bool draw(float gx, float gy, float gw, float gh) {
@@ -117,12 +159,19 @@ bool draw(float gx, float gy, float gw, float gh) {
         return false;
     }
 
+    if (g_exit_page) {
+        exit_page();
+        ImGui::Render();
+        ImGui_ImplSDLRenderer3_RenderDrawData(ImGui::GetDrawData(), g_ren);
+        return false;
+    }
+
     static int tab = 0;
     menu::begin(("Spiel" + std::to_string(tab)).c_str(), {.over_game = true});
     menu::place(39, 12, 100);
     menu::title("EINSTELLUNGEN");
     menu::tabs({"BILD", "HILFEN", "TASTEN"}, &tab);
-    menu::card(38);
+    menu::card(43);
     if (tab == 0) {
         changed |= picture_rows(v);
         bool full = SDL_GetWindowFlags(g_win) & SDL_WINDOW_FULLSCREEN;
@@ -137,7 +186,8 @@ bool draw(float gx, float gy, float gw, float gh) {
     } else {
         key_rows();
     }
-    if (tab != 2 && menu::action("Zurück zum Spiel", "", nullptr)) g_open = false;
+    if (menu::action("Zurück zum Spiel", "", nullptr)) g_open = false;
+    if (menu::action("Spiel beenden", "", "Auf Wunsch mit Speichern.")) g_exit_page = true;
     menu::place(39, 76, 100);
     menu::help_line();
     if (menu::back_pressed()) g_open = false;

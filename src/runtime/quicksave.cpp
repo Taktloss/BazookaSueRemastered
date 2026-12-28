@@ -1,5 +1,7 @@
 #include "runtime/quicksave.h"
 
+#include <SDL3/SDL.h>
+
 #include <atomic>
 #include <cstdint>
 #include <cstdio>
@@ -36,9 +38,10 @@ constexpr uint32_t kVars = 0xA6844, kVarCount = 0x92514;      // Skriptvariablen
 constexpr int kSlot = 99;
 constexpr const char *kName = "Schnellspeicher";
 
-enum Request : uint32_t { None, Save, Load };
+enum Request : uint32_t { None, Save, Load, SaveQuit };
 std::atomic<uint32_t> g_request{None};
 std::atomic<bool> g_enabled{true};
+std::atomic<Exit> g_exit{Exit::None};
 
 void request(Request r) {
     if (!g_enabled) return log::info("Schnellspeichern/-laden: im Intro nicht verfügbar");
@@ -58,7 +61,7 @@ uint32_t put_filename(uint32_t *esp) {
     return buf;
 }
 
-void do_save() {
+bool do_save() {
     uint32_t *esp = game::esp_slot();
     const uint32_t keep = *esp;
     uint8_t *slot = mem::obj3_ptr(kSlots + 18u * kSlot);
@@ -70,6 +73,14 @@ void do_save() {
     *esp = keep;
     if (ok) slot[0] = 1;
     log::info("Schnellspeichern (Platz %d): %s", kSlot, ok ? "gespeichert" : "Fehler");
+    return ok != 0;
+}
+
+void do_save_and_quit() {
+    if (!do_save()) return g_exit.store(Exit::Failed);
+    SDL_Event e{};  // wie Fenster schließen
+    e.type = SDL_EVENT_QUIT;
+    SDL_PushEvent(&e);
 }
 
 void do_load() {
@@ -109,6 +120,19 @@ void do_load() {
 
 void request_save() { request(Save); }
 void request_load() { request(Load); }
+bool enabled() { return g_enabled; }
+
+void request_save_and_quit() {
+    if (!g_enabled) return;
+    g_exit = Exit::Saving;
+    request(SaveQuit);
+}
+void cancel_save_and_quit() {
+    uint32_t r = SaveQuit;
+    g_request.compare_exchange_strong(r, None);
+    g_exit = Exit::None;
+}
+Exit exit_state() { return g_exit; }
 
 void set_enabled(bool on) {
     g_enabled = on;
@@ -124,6 +148,7 @@ void bs_run_vm_hook() {
     switch (g_request.exchange(None)) {
         case Save: do_save(); break;
         case Load: do_load(); break;
+        case SaveQuit: do_save_and_quit(); break;
         default: break;
     }
 }

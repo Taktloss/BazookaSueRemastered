@@ -26,7 +26,7 @@ Kein DOSBox, kein Emulator: Der Code deiner Original-CD wird in ein echtes PC-Pr
 | | |
 |---|---|
 | **Einfacher Start** | CD-Abbild oder Ordner wählen oder aufs Fenster ziehen, „Spielen“, fertig |
-| **Schärferes Bild** | Fenster beliebig groß oder Vollbild, Bildfilter (Pixelig, Scharf-Weich, xBRZ), Röhrenmonitor |
+| **Schärferes Bild** | Fenster beliebig groß oder Vollbild, Bildfilter (aus, Scharf-Weich, xBRZ), Röhrenmonitor |
 | **Ton wie 1996** | Sprache, Geräusche, Musik als OPL3-FM-Klang, CD-Musik direkt aus dem Abbild |
 | **Untertitel** | zur Sprachausgabe, aus den Texten im Spiel |
 | **Klickbare Stellen** | F12 umrandet, worauf das Spiel reagiert |
@@ -67,7 +67,7 @@ Fehler gern als [Issue](../../issues) melden, am besten mit Bild und der Stelle 
 | Rechtsklick auf Person oder Gegenstand | Aktionen (ansehen, nehmen, reden, …) |
 | Rechtsklick auf Sue | Inventar |
 | F5 / F9 | schnell speichern / schnell laden (Platz 99) |
-| F11 | Einstellungen |
+| F11 | Einstellungen, Spiel beenden (auf Wunsch mit Speichern) |
 | F12 | klickbare Stellen: alles, nur Gegenstände, nur Bereiche, aus |
 | Alt+Enter | Vollbild an oder aus |
 

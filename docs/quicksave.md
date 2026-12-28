@@ -40,3 +40,10 @@ frei **[B]** (keine Vergleiche auf die BIOS-Codes 3F00h/4300h im Rekompilat).
 - Die Engine liest Kopf (0x12B Byte) und Variablen direkt an ihren Platz und prüft erst danach. Lehnt sie
   den Spielstand ab, stellt der Port den alten Stand wieder her. Geprüft mit einem Spielstand aus dem
   Intro: danach keine abweichende Variable **[B]**.
+
+## Speichern und beenden (2026-12-28)
+
+F11 → „Spiel beenden“ → „Speichern und beenden“ gibt denselben Auftrag wie F5. Erst wenn die Engine den Erfolg
+meldet, schließt sich das Spiel. Das Spiel läuft unter dem Menü weiter, sonst käme die Skript-VM nicht dazu.
+Kommt der Auftrag 3 s lang nicht dran oder schlägt er fehl, steht das im Menü und nichts wird beendet. Im Intro
+ist nur „Ohne Speichern beenden“ möglich. Geprüft: Spielstand geschrieben, nach dem Neustart mit F9 geladen **[B]**.
