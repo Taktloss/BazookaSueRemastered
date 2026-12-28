@@ -25,4 +25,9 @@ uint32_t *esp_slot();
 // Von int 21h/4Ch aufgerufen.
 [[noreturn]] void exit_game(int code);
 
+// Fenster geschlossen: beendet den Lauf und das ganze Programm, auch wenn danach noch das Spiel käme
+// (Intro). quit_requested() fragt das nach run() ab.
+[[noreturn]] void quit_app();
+bool quit_requested();
+
 }  // namespace bs::game

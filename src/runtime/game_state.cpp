@@ -91,6 +91,7 @@ void snapshot_or_restore() {
     log::info("Programm neu gestartet (Speicher zurückgesetzt)");
 }
 int g_exit_code = 0;
+bool g_quit = false;
 uint32_t g_esp = 0;
 
 void setup_watcom_startup(const StartParams &p) {
@@ -154,5 +155,12 @@ void exit_game(int code) {
     g_exit_code = code;
     BS_LONGJMP();
 }
+
+void quit_app() {
+    g_quit = true;
+    exit_game(0);
+}
+
+bool quit_requested() { return g_quit; }
 
 }  // namespace bs::game

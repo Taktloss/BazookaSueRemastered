@@ -8,4 +8,8 @@ namespace bs::quicksave {
 void request_save();
 void request_load();
 
+// Im Intro aus: Es ist dieselbe Engine mit eigenen Skripten und würde den Spielstand des Spiels
+// überschreiben.
+void set_enabled(bool on);
+
 }  // namespace bs::quicksave

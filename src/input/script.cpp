@@ -80,7 +80,7 @@ void run(const Entry &e) {
     } else if (e.cmd == "shot") {
         gfx::display::save_shot(arg(0).c_str());
     } else if (e.cmd == "quit") {
-        game::exit_game(0);
+        game::quit_app();  // wie Fenster schließen
     } else {
         log::warn("Eingabe-Script: unbekannter Befehl %s", e.cmd.c_str());
     }

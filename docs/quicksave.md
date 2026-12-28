@@ -32,3 +32,11 @@ frei **[B]** (keine Vergleiche auf die BIOS-Codes 3F00h/4300h im Rekompilat).
   Stelle (Ansicht neu auf sie zentriert). `SAVE99.SAV` 2247 Byte wie andere Spielstände, Name darin.
 - Dasselbe unter Wine (Windows-Build).
 - Offen: Laden über Raumgrenzen hinweg und mitten in Zwischensequenzen nicht gezielt getestet **[V]**.
+
+## Schutz des Spielstands (2026-12-28)
+
+- **Im Intro sind F5 und F9 aus.** Das Intro ist dieselbe Engine mit eigenen Skripten und demselben
+  Speicherpfad; F5 überschrieb dort Platz 99 des Spiels **[B]**.
+- Die Engine liest Kopf (0x12B Byte) und Variablen direkt an ihren Platz und prüft erst danach. Lehnt sie
+  den Spielstand ab, stellt der Port den alten Stand wieder her. Geprüft mit einem Spielstand aus dem
+  Intro: danach keine abweichende Variable **[B]**.

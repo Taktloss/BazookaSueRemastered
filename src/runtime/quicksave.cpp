@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <vector>
 
 #include "dos/vfs.h"
 #include "platform/log.h"
@@ -30,13 +31,17 @@ constexpr uint32_t kSlots = 0xA6124;       // 100 × 18 Byte: belegt, Name (17)
 constexpr uint32_t kCurName = 0xABC3A;     // Name des aktuellen Spielstands
 constexpr uint32_t kRoomArg = 0xABB32;
 constexpr uint32_t kScriptPc = 0xA6848, kScriptStop = 0x86824;
+constexpr uint32_t kHeader = 0xABB24, kHeaderSize = 0x12B;    // Kopf des Spielstands
+constexpr uint32_t kVars = 0xA6844, kVarCount = 0x92514;      // Skriptvariablen: Zeiger, Anzahl (Wort)
 constexpr int kSlot = 99;
 constexpr const char *kName = "Schnellspeicher";
 
 enum Request : uint32_t { None, Save, Load };
 std::atomic<uint32_t> g_request{None};
+std::atomic<bool> g_enabled{true};
 
 void request(Request r) {
+    if (!g_enabled) return log::info("Schnellspeichern/-laden: im Intro nicht verfügbar");
     g_request.store(r);
     std::atomic_ref<uint32_t>(bs_vm_pending).store(1);
 }
@@ -80,7 +85,17 @@ void do_load() {
         log::info("Schnellladen: noch kein Schnellspeicher vorhanden");
         return;
     }
+    // Die Engine liest Kopf und Variablen direkt an ihren Platz und prüft erst danach. Lehnt sie den
+    // Spielstand ab, den alten Stand zurückholen, sonst spielt man mit fremden Werten weiter.
+    uint8_t *header = mem::obj3_ptr(kHeader);
+    uint8_t *vars = static_cast<uint8_t *>(mem::ptr(mem::obj3<uint32_t>(kVars)));
+    const std::vector<uint8_t> old_header(header, header + kHeaderSize);
+    const std::vector<uint8_t> old_vars(vars, vars + 4u * mem::obj3<uint16_t>(kVarCount));
     const uint32_t ok = bs_call_guest_eax(esp, fn(bs_engine_load_game), file);
+    if (!ok) {
+        std::memcpy(header, old_header.data(), old_header.size());
+        std::memcpy(vars, old_vars.data(), old_vars.size());
+    }
     if (ok) {
         bs_call_guest_eax(esp, fn(bs_engine_after_load), 0);
         if (bs_call_guest_eax(esp, fn(bs_engine_load_room), mem::obj3<uint32_t>(kRoomArg)) == 0)
@@ -94,6 +109,11 @@ void do_load() {
 
 void request_save() { request(Save); }
 void request_load() { request(Load); }
+
+void set_enabled(bool on) {
+    g_enabled = on;
+    g_request.store(None);
+}
 
 }  // namespace bs::quicksave
 

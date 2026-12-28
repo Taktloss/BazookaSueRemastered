@@ -250,7 +250,7 @@ void pump() {
         switch (e.type) {
             case SDL_EVENT_QUIT:
                 log::info("Fenster geschlossen");
-                game::exit_game(0);
+                game::quit_app();
             case SDL_EVENT_KEY_DOWN:
                 // Alt+Enter: Vollbild umschalten (Port, nicht im Original)
                 if (e.key.scancode == SDL_SCANCODE_RETURN && (e.key.mod & SDL_KMOD_ALT)) {
