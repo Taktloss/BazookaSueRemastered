@@ -53,7 +53,7 @@ Check check_source(const fs::path &source) {
     }
     if (fs::is_directory(source, ec)) {
         c.kind = Kind::Folder;
-        const fs::path exe = source / "DEMO.EXE";
+        const fs::path exe = vfs::child(source, "DEMO.EXE");
         if (!fs::is_regular_file(exe, ec)) {
             c.message = "In diesem Ordner fehlt DEMO.EXE - bitte den Hauptordner der CD wählen.";
             return c;

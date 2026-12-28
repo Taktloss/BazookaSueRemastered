@@ -14,6 +14,7 @@
 #include "imgui.h"
 #include "imgui_impl_sdl3.h"
 #include "imgui_impl_sdlrenderer3.h"
+#include "dos/vfs.h"
 #include "gfx/flc.h"
 #include "gfx/settings.h"
 #include "launcher/archive_view.h"
@@ -109,7 +110,7 @@ void pick_folder(SDL_Window *w, Target t, const fs::path &start) {
 
 SDL_Texture *load_picture(SDL_Renderer *ren, const fs::path &game_dir, ui::menu::Backdrop &back) {
     gfx::Flc film;
-    if (!film.open(game_dir / "FLC" / "MOTNIGH0.FLC") || !film.next()) return nullptr;
+    if (!film.open(vfs::child(game_dir, "FLC/MOTNIGH0.FLC")) || !film.next()) return nullptr;
     std::vector<uint32_t> px(size_t(film.width()) * size_t(film.height()));
     film.to_xrgb(px.data());
     SDL_Texture *t = SDL_CreateTexture(ren, SDL_PIXELFORMAT_XRGB8888, SDL_TEXTUREACCESS_STATIC, film.width(), film.height());

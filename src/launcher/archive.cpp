@@ -6,6 +6,7 @@
 #include <iterator>
 #include <map>
 
+#include "dos/vfs.h"
 #include "platform/log.h"
 
 namespace bs::archive {
@@ -20,7 +21,7 @@ std::string upper(std::string s) {
 // Inhalt einer Datei in Großbuchstaben (zum Suchen nach Dateinamen).
 std::string read_upper(const fs::path &file) {
     std::ifstream f(file, std::ios::binary);
-    return upper(std::string((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>()));
+    return vfs::dos_upper_text(std::string((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>()));
 }
 
 // Eigene Beschreibungen der Funde aus docs/cut_content.md (Schlüssel: Dateiname bzw. Ordner).
@@ -74,7 +75,7 @@ std::vector<Item> scan(const fs::path &game_dir) {
     // Ein Dateiname gilt als benutzt, wenn er irgendwo in den Skripten steht. Ein reiner
     // Zeichenkettenvergleich reicht nicht: vor dem Namen steht oft ein druckbares Befehlsbyte
     // (MUSIC_LOAD 0x43 = „C“ → „CTOWNS2.MID“).
-    const std::string scripts = read_upper(game_dir / "CODE") + '\n' + read_upper(game_dir / "INTRO" / "CODE");
+    const std::string scripts = read_upper(vfs::child(game_dir, "CODE")) + '\n' + read_upper(vfs::child(game_dir, "INTRO/CODE"));
     auto used = [&](const std::string &fname) {
         for (size_t p = scripts.find(fname); p != std::string::npos; p = scripts.find(fname, p + 1)) {
             const char before = p ? scripts[p - 1] : 0;  // nicht Teil eines längeren Namens (z. B. XTOWNS)
@@ -85,14 +86,14 @@ std::vector<Item> scan(const fs::path &game_dir) {
     std::vector<Item> items;
     std::error_code ec;
     auto add_dir = [&](const char *sub, const char *ext, Kind kind) {
-        const fs::path dir = game_dir / sub;
+        const fs::path dir = vfs::child(game_dir, sub);
         for (auto it = fs::recursive_directory_iterator(dir, ec); !ec && it != fs::recursive_directory_iterator();
              it.increment(ec)) {
             if (!it->is_regular_file(ec)) continue;
-            const std::string fname = upper(log::u8(it->path().filename()));
+            const std::string fname = vfs::dos_name(it->path());  // CP437 wie in den Skripten
             if (fname.size() < 4 || fname.substr(fname.size() - 4) != ext || used(fname)) continue;
             const std::string stem = fname.substr(0, fname.size() - 4);
-            const std::string rel = upper(log::u8(fs::relative(it->path(), dir, ec)));
+            const std::string rel = upper(log::u8(it->path().lexically_relative(dir)));
             Item i{kind, rel, "", it->path(), ""};
             std::replace(i.name.begin(), i.name.end(), '/', '\\');
             if (kind == Kind::Music) i.dos = "C:\\MIDI\\" + fname;

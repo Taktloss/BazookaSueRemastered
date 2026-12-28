@@ -20,6 +20,13 @@
 #include <cstring>
 #include <filesystem>
 #include <string>
+#include <vector>
+
+#ifdef _WIN32
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <shellapi.h>
+#endif
 
 #include "cdaudio/mscdex.h"
 #include "dos/install.h"
@@ -35,9 +42,27 @@
 #include "platform/pit.h"
 #include "runtime/game_state.h"
 #include "runtime/memory.h"
+#include "runtime/quicksave.h"
 #include "runtime/realmode.h"
 
 namespace {
+
+#ifdef _WIN32
+// Windows übergibt main die Argumente in der ANSI-Codepage; fs::path erwartet hier UTF-8.
+std::vector<std::string> utf8_args() {
+    std::vector<std::string> out;
+    int n = 0;
+    wchar_t **w = CommandLineToArgvW(GetCommandLineW(), &n);
+    for (int i = 0; w && i < n; ++i) {
+        const int len = WideCharToMultiByte(CP_UTF8, 0, w[i], -1, nullptr, 0, nullptr, nullptr);
+        std::string s(size_t(len > 0 ? len - 1 : 0), '\0');
+        WideCharToMultiByte(CP_UTF8, 0, w[i], -1, s.data(), len, nullptr, nullptr);
+        out.push_back(std::move(s));
+    }
+    if (w) LocalFree(w);
+    return out;
+}
+#endif
 
 int usage() {
     std::fputs("Aufruf: bazookasue [<Spielverzeichnis>] [--save <Verzeichnis>] [--keys <Tasten>] "
@@ -57,6 +82,12 @@ int fail_box(const std::string &msg) {
 int main(int argc, char **argv) {
     using namespace bs;
     log::init_from_env();
+#ifdef _WIN32
+    std::vector<std::string> args = utf8_args();
+    std::vector<char *> arg_ptrs;
+    for (std::string &a : args) arg_ptrs.push_back(a.data());
+    if (!args.empty()) argc = int(args.size()), argv = arg_ptrs.data();
+#endif
 
     std::filesystem::path game_dir, save_dir, cd_source;
     game::StartParams params;
@@ -141,10 +172,12 @@ int main(int argc, char **argv) {
     if (intro) {
         game::StartParams p = params;
         p.program_path = "C:\\INTRO\\DEMO.EXE";
+        quicksave::set_enabled(false);
         code = game::run(p);
+        quicksave::set_enabled(true);
         log::info("Intro beendet (Code %d)", code);
     }
-    if (game) code = game::run(params);
+    if (game && !game::quit_requested()) code = game::run(params);
     pit::shutdown();
     cdaudio::shutdown();
     gfx::display::shutdown();

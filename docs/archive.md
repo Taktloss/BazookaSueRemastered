@@ -20,7 +20,8 @@ Fundliste: docs/cut_content.md.
 
 ## Ergebnis (2026-11-08) [B]
 
-14 Filme, 14 Musikstücke, 30 Sprachzeilen, 100 Geräusche (158 Dateien).
+14 Filme, 14 Musikstücke, 30 Sprachzeilen, 94 Geräusche (152 Dateien). Bis 0.3.1 waren es 100: Sechs benutzte Dateien
+mit Umlaut (z. B. `TÜR.WAV`) galten als unbenutzt, weil UTF-8 mit CP437 verglichen wurde.
 
 ## Testen
 

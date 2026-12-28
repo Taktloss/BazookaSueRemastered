@@ -104,8 +104,10 @@ std::vector<std::string> split(const char *dos_path) {
 std::optional<fs::path> match(const fs::path &dir, const std::string &name) {
     const std::string want = dos_key(name);
     std::error_code ec;
-    for (const auto &e : fs::directory_iterator(dir, ec))
-        if (dos_key(utf8_to_cp437(e.path().filename().string())) == want) return e.path();
+    for (const auto &e : fs::directory_iterator(dir, ec)) {
+        const std::string host = e.path().filename().string();
+        if (dos_key(utf8_to_cp437(host)) == want || dos_key(host) == want) return e.path();
+    }
     return std::nullopt;
 }
 
@@ -176,6 +178,19 @@ bool remove(const char *dos_path) {
     auto p = resolve(g_save, split(dos_path), false);
     std::error_code ec;
     return p && fs::remove(*p, ec);
+}
+
+std::string dos_name(const fs::path &file) {
+    const std::string host = file.filename().string();
+    const std::string conv = utf8_to_cp437(host);
+    return dos_key(conv.find('?') == std::string::npos ? conv : host);  // '?': war schon CP437
+}
+
+std::string dos_upper_text(const std::string &cp437) { return dos_key(cp437); }
+
+fs::path child(const fs::path &dir, const char *name) {
+    if (auto p = resolve(dir, split(name), false)) return *p;
+    return dir / name;
 }
 
 std::string cp437_to_utf8(const std::string &s) {
