@@ -3,6 +3,21 @@
 Startet der Port ohne Spielverzeichnis (`bazookasue`, unter Windows Doppelklick auf die EXE),
 erscheint das Startmenü (`src/launcher/`, Dear ImGui, docs/decisions.md 14).
 
+## Aufbau
+
+Vorbild ist das Startmenü von MadWorld Recomp (eigenes Projekt des Nutzers), mit eigenem Aussehen: Farben und Blase aus dem Logo,
+die Markierung ist links pixelig und rechts rund.
+
+- **Immer im Fenster** (1280×720). „Im Vollbild spielen“ wirkt erst ab „Spielen“.
+- Seiten: Start, Spieldaten, Einstellungen (Bild, Spiel, Tasten), Archiv, Einrichtung mit Fortschritt.
+- `src/ui/menu.*` zeichnet die Zeilen, `src/ui/settings_page.*` die gemeinsamen Einstellungen; F11 im Spiel nutzt beides.
+  Maus und Tasten teilen sich eine Markierung, eine ruhende Maus holt sie nicht zurück.
+- Hintergrund: erstes Bild von `FLC/MOTNIGH0.FLC` aus den Daten des Nutzers, zur Laufzeit gelesen; ohne Daten ein Farbverlauf.
+- Schrift: Noto Sans, verkleinert eingebettet (`tools/fonts/make_fonts.sh`, `src/ui/OFL.txt`).
+- Bewusst weggelassen: Gamepad (das Spiel braucht eine Maus), eigener Dateidialog, Mods, Sprachwahl.
+- Test: `BS_MENUE="runter enter bild:name maus:x,y klick …"` bedient das Menü, `BS_SHOTS=<dir>` nimmt die Bilder auf,
+  `BS_FENSTER=<b>x<h>` setzt die Größe. Geprüft bei 854×480, 800×900, 1280×720 und 3440×1440 **[B]** (2026-12-28).
+
 ## Ablauf
 
 1. **Spieldaten wählen:** CD-Abbild (`.img`/`.bin`/`.iso`) oder Ordner mit dem Inhalt der CD.
@@ -20,7 +35,7 @@ Die Auswahl steht in `launcher.cfg` im Spielstand-Ordner (`quelle=`, `cd=`, `int
 UTF-8).
 
 Vom Nutzer im Fenster ausprobiert (2026-11-14, Linux): Abbild- und Ordnerdialog, CD-Musik, Optionen
-und Spielstart funktionieren **[B]**.
+und Spielstart funktionieren **[B]** (Stand vor dem neuen Menü vom 2026-12-28).
 
 ## Einrichten aus dem Abbild
 

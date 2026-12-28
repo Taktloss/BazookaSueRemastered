@@ -5,9 +5,16 @@
 #include "imgui.h"
 
 namespace bs::ui {
+namespace {
+
+#include "ui/fonts.inc"
+
+ImFont *g_text = nullptr, *g_title = nullptr;
+
+}  // namespace
 
 void apply_style() {
-    const ImVec4 accent{0.85f, 0.20f, 0.45f, 1};
+    const ImVec4 accent{0.89f, 0.24f, 0.56f, 1};
     ImGui::StyleColorsDark();
     ImGuiStyle &s = ImGui::GetStyle();
     s.WindowRounding = 0;
@@ -15,6 +22,11 @@ void apply_style() {
     s.GrabRounding = 6;
     s.FramePadding = {10, 6};
     s.ItemSpacing = {10, 10};
+    s.WindowPadding = {28, 22};
+    s.Colors[ImGuiCol_Tab] = {0.18f, 0.14f, 0.22f, 1};
+    s.Colors[ImGuiCol_TabHovered] = accent;
+    s.Colors[ImGuiCol_TabSelected] = {0.55f, 0.13f, 0.32f, 1};
+    s.Colors[ImGuiCol_TabSelectedOverline] = accent;
     s.Colors[ImGuiCol_WindowBg] = {0.09f, 0.07f, 0.12f, 1};
     s.Colors[ImGuiCol_Button] = {0.55f, 0.13f, 0.32f, 1};
     s.Colors[ImGuiCol_ButtonHovered] = accent;
@@ -30,17 +42,15 @@ void apply_style() {
 }
 
 void setup_fonts(SDL_Window *win, float size) {
-    ImGui::GetIO().Fonts->AddFontDefaultVector();
+    ImFontAtlas *atlas = ImGui::GetIO().Fonts;
+    g_text = atlas->AddFontFromMemoryCompressedTTF(Text_compressed_data, int(Text_compressed_size));
+    g_title = atlas->AddFontFromMemoryCompressedTTF(Title_compressed_data, int(Title_compressed_size));
+    ImGui::GetIO().FontDefault = g_text;
     ImGui::GetStyle().FontSizeBase = size;
     ImGui::GetStyle().FontScaleDpi = SDL_GetWindowDisplayScale(win);
 }
 
-void heading(const char *text) {
-    ImGui::Spacing();
-    ImGui::PushStyleColor(ImGuiCol_Text, ImVec4{1.0f, 0.65f, 0.80f, 1});
-    ImGui::TextUnformatted(text);
-    ImGui::PopStyleColor();
-    ImGui::Separator();
-}
+ImFont *font_title() { return g_title; }
+ImFont *font_text() { return g_text; }
 
 }  // namespace bs::ui

@@ -1,14 +1,15 @@
-// Gemeinsamer ImGui-Stil für Startmenü und Overlay.
+// Schriften und ImGui-Stil für Startmenü, Archiv und Overlay.
 #pragma once
 
+struct ImFont;
 struct SDL_Window;
 
 namespace bs::ui {
 
 void apply_style();
-// Schrift und Skalierung passend zum Fenster (Standardschrift als Vektorschrift).
+// Lädt die eingebetteten Menüschriften; size = Größe für ImGui-Widgets (Archiv).
 void setup_fonts(SDL_Window *win, float size);
-// Überschrift in Akzentfarbe mit Trennlinie.
-void heading(const char *text);
+ImFont *font_title();  // Noto Sans Condensed Black
+ImFont *font_text();   // Noto Sans SemiBold (Standardschrift)
 
 }  // namespace bs::ui

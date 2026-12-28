@@ -15,6 +15,8 @@
 #include "imgui_impl_sdl3.h"
 #include "imgui_impl_sdlrenderer3.h"
 #include "platform/log.h"
+#include "ui/menu.h"
+#include "ui/settings_page.h"
 #include "ui/style.h"
 
 namespace bs::ui::overlay {
@@ -33,7 +35,6 @@ void init(SDL_Window *win, SDL_Renderer *ren) {
     ImGui::CreateContext();
     ImGuiIO &io = ImGui::GetIO();
     io.IniFilename = nullptr;
-    io.MouseDrawCursor = true;  // der System-Zeiger ist im Spiel ausgeblendet
     apply_style();
     setup_fonts(win, 19.0f);
     ImGui_ImplSDL3_InitForSDLRenderer(win, ren);
@@ -52,6 +53,8 @@ bool open() { return g_open; }
 
 void toggle() {
     g_open = !g_open;
+    // Solange es zu ist, sieht ImGui keine Ereignisse: beim Schließen gehaltene Tasten vergessen
+    if (g_win) ImGui::GetIO().ClearInputKeys(), ImGui::GetIO().ClearInputMouse();
     log::info("Einstellungen %s", g_open ? "geöffnet" : "geschlossen");
 }
 
@@ -60,8 +63,6 @@ bool event(const SDL_Event &e) {
     ImGui_ImplSDL3_ProcessEvent(&e);
     switch (e.type) {
         case SDL_EVENT_KEY_DOWN:
-            if (e.key.scancode == SDL_SCANCODE_ESCAPE) g_open = false;
-            [[fallthrough]];
         case SDL_EVENT_KEY_UP:
         case SDL_EVENT_TEXT_INPUT:
         case SDL_EVENT_MOUSE_MOTION:
@@ -103,6 +104,9 @@ bool draw(float gx, float gy, float gw, float gh) {
     const auto subs = v.subtitles ? subtitles::current() : std::vector<std::string>{};
     if (!g_open && subs.empty()) return false;
     bool changed = false;
+    // Eigener Zeiger nur bei offenen Einstellungen, sonst stünde er mit den Untertiteln im Bild
+    // (der System-Zeiger ist im Spiel ausgeblendet).
+    ImGui::GetIO().MouseDrawCursor = g_open;
     ImGui_ImplSDLRenderer3_NewFrame();
     ImGui_ImplSDL3_NewFrame();
     ImGui::NewFrame();
@@ -113,35 +117,31 @@ bool draw(float gx, float gy, float gw, float gh) {
         return false;
     }
 
-    const ImGuiViewport *vp = ImGui::GetMainViewport();
-    ImGui::GetBackgroundDrawList()->AddRectFilled(vp->Pos, {vp->Pos.x + vp->Size.x, vp->Pos.y + vp->Size.y},
-                                                   IM_COL32(0, 0, 0, 110));
-    ImGui::SetNextWindowPos(vp->GetCenter(), ImGuiCond_Always, {0.5f, 0.5f});
-    ImGui::SetNextWindowBgAlpha(0.94f);
-    ImGui::Begin("Einstellungen", nullptr,
-                 ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoMove |
-                     ImGuiWindowFlags_NoSavedSettings);
-
-    heading("Bild");
-    int f = int(v.filter);
-    ImGui::SetNextItemWidth(280);
-    if (ImGui::Combo("Filter", &f, "Pixelig\0Scharf-Weich\0xBRZ (Kanten gerundet)\0"))
-        v.filter = gfx::settings::Filter(f), changed = true;
-    changed |= ImGui::Checkbox("Ganzzahlig skalieren", &v.integer);
-    changed |= ImGui::Checkbox("Röhreneffekt (Scanlines)", &v.crt);
-    bool full = SDL_GetWindowFlags(g_win) & SDL_WINDOW_FULLSCREEN;
-    if (ImGui::Checkbox("Vollbild (Alt+Enter)", &full)) SDL_SetWindowFullscreen(g_win, full);
-
-    heading("Hilfen");
-    changed |= ImGui::Checkbox("Untertitel zur Sprachausgabe", &v.subtitles);
-    int hs = int(gfx::hotspots::mode());
-    ImGui::SetNextItemWidth(280);
-    if (ImGui::Combo("Hotspots (F12)", &hs, "Aus\0Objekte und Bereiche\0Nur Objekte\0Nur Bereiche\0"))
-        gfx::hotspots::set_mode(gfx::hotspots::Mode(hs));
-
-    ImGui::Spacing();
-    if (ImGui::Button("Zurück zum Spiel (F11 / Esc)")) g_open = false;
-    ImGui::End();
+    static int tab = 0;
+    menu::begin(("Spiel" + std::to_string(tab)).c_str(), {.over_game = true});
+    menu::place(39, 12, 100);
+    menu::title("EINSTELLUNGEN");
+    menu::tabs({"BILD", "HILFEN", "TASTEN"}, &tab);
+    menu::card(38);
+    if (tab == 0) {
+        changed |= picture_rows(v);
+        bool full = SDL_GetWindowFlags(g_win) & SDL_WINDOW_FULLSCREEN;
+        if (menu::toggle("Vollbild", &full, "Geht auch jederzeit mit Alt + Enter."))
+            SDL_SetWindowFullscreen(g_win, full);
+    } else if (tab == 1) {
+        changed |= subtitle_row(v);
+        int hs = int(gfx::hotspots::mode());
+        if (menu::choice("Klickbare Stellen zeigen", &hs, {"Aus", "Alles", "Nur Gegenstände", "Nur Bereiche"},
+                         "Umrandet, worauf das Spiel an dieser Stelle reagiert. Schneller geht es mit F12."))
+            gfx::hotspots::set_mode(gfx::hotspots::Mode(hs));
+    } else {
+        key_rows();
+    }
+    if (tab != 2 && menu::action("Zurück zum Spiel", "", nullptr)) g_open = false;
+    menu::place(39, 76, 100);
+    menu::help_line();
+    if (menu::back_pressed()) g_open = false;
+    menu::end("", "Pfeiltasten: wählen und ändern    Q / E: Seite    F11 / Esc: zurück zum Spiel");
 
     ImGui::Render();
     ImGui_ImplSDLRenderer3_RenderDrawData(ImGui::GetDrawData(), g_ren);

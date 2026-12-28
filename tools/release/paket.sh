@@ -37,6 +37,7 @@ tools_common() {
     cp external/ymfm/LICENSE "$1/Lizenzen/ymfm.txt"
     cp external/imgui/LICENSE.txt "$1/Lizenzen/imgui.txt"
     cp external/xbrz/License.txt "$1/Lizenzen/xbrz.txt"
+    cp src/ui/OFL.txt "$1/Lizenzen/noto-sans.txt"
     cp tools/release/LIESMICH.txt "$1/"
 }
 

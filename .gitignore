@@ -32,6 +32,8 @@ __pycache__/
 !/recomp/x64/*.inc
 # Fenstersymbol (PNG-Bytes des eigenen Logos)
 !/src/platform/app_icon.inc
+# Menüschriften (Noto Sans, OFL)
+!/src/ui/fonts.inc
 
 # Eigener NASM-Code der Laufzeitschicht
 !/src/**/*.asm

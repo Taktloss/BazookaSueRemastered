@@ -132,10 +132,10 @@ bool draw_view(SDL_Renderer *ren, const std::filesystem::path &game_dir, const c
     ImGui::SetNextWindowSize(vp->WorkSize);
     ImGui::Begin("Archiv", nullptr,
                  ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings);
-    ImGui::PushFont(nullptr, ImGui::GetStyle().FontSizeBase * 1.4f);
-    ImGui::TextColored(ImVec4{0.85f, 0.20f, 0.45f, 1}, "Archiv: gestrichene Inhalte");
+    ImGui::PushFont(ui::font_title(), ImGui::GetStyle().FontSizeBase * 2.2f);
+    ImGui::TextColored(ImVec4{1.0f, 0.82f, 0.25f, 1}, "ARCHIV");
     ImGui::PopFont();
-    ImGui::TextDisabled("Dateien auf der CD, die das Spiel nie benutzt. Beschreibungen: docs/cut_content.md");
+    ImGui::TextDisabled("Gestrichene Filme, Musik, Sprache und Geräusche: Dateien auf deiner CD, die das Spiel nie benutzt.");
 
     if (g->playing && g->playing->kind == Kind::Film) {
         ImGui::Separator();
@@ -176,7 +176,7 @@ bool draw_view(SDL_Renderer *ren, const std::filesystem::path &game_dir, const c
         }
         ImGui::EndTabBar();
     }
-    if (ImGui::Button("Zurück", ImVec2(160, 0))) open = false;
+    if (ImGui::Button("Zurück (Esc)", ImVec2(180, 0)) || ImGui::IsKeyPressed(ImGuiKey_Escape, false)) open = false;
     ImGui::End();
     if (!open) close_view();
     return open;

@@ -11,7 +11,8 @@ Einrichten (einmalig)
 ---------------------
 
 1. Programm starten: unter Windows bazookasue.exe, unter Linux ./bazookasue
-2. Im Startmenü bei „Spieldaten“ das CD-Abbild oder den Ordner der CD wählen.
+2. Im Startmenü „Spieldaten wählen“ nehmen und das CD-Abbild oder den Ordner der CD angeben
+   (oder die Datei aufs Fenster ziehen).
    Das Startmenü prüft, ob es die passende CD ist.
 3. „Spielen“ drücken. Beim ersten Mal passiert dabei:
    - Die Spieldaten werden aus dem Abbild kopiert (bei einem Ordner entfällt das).
@@ -31,7 +32,7 @@ Tasten
 
   Alt+Enter   Vollbild
   F5 / F9     Schnellspeichern / Schnellladen
-  F11         Einstellungen (Bildfilter, Untertitel, Lautstärke)
+  F11         Einstellungen (Bildfilter, Untertitel, Vollbild)
   F12         Hotspot-Anzeige: zeigt, wo man klicken kann
 
 
@@ -53,5 +54,6 @@ Lizenzen
 --------
 
 Bazooka Sue Remastered steht unter der GPL-3.0. Mitgelieferte Fremdteile und ihre Lizenzen liegen im
-Ordner „Lizenzen“: SDL3 (zlib), SR (MIT), NASM (BSD-2), ymfm (BSD-3), Dear ImGui (MIT), xBRZ (GPL-3.0).
+Ordner „Lizenzen“: SDL3 (zlib), SR (MIT), NASM (BSD-2), ymfm (BSD-3), Dear ImGui (MIT), xBRZ (GPL-3.0),
+Noto Sans (OFL 1.1).
 Bazooka Sue ist ein Spiel von Starbyte Software; die Rechte daran liegen bei ihren Inhabern.

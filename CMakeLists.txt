@@ -105,7 +105,9 @@ add_executable(bazookasue
     src/ersatz/selftest.cpp
     src/launcher/archive.cpp
     src/launcher/archive_view.cpp
+    src/ui/menu.cpp
     src/ui/overlay.cpp
+    src/ui/settings_page.cpp
     src/ui/style.cpp
     src/input/keyboard.cpp
     src/input/mouse.cpp
