@@ -107,3 +107,8 @@
     und libstdc++ von GCC 6. Geprüft in Ubuntu 18.04 und Debian 10 (Übersetzung gleich dem Build).
     Dafür startet die Einrichtung SR und NASM mit `fork`/`exec` statt `posix_spawn` (das Setzen des
     Arbeitsverzeichnisses gibt es dort erst ab glibc 2.29).
+20. **Platz für den Spielcode im Programmabbild (Linux).** Der Abschnitt `.spielcode` liegt beim Linken
+    fest auf 0x20000000 (4 MiB). Vorher wurde der Bereich erst zur Laufzeit angefordert, und der Kernel
+    legte dort ab und zu den Heap hin: 5 von 1200 Starts brachen ab. Jetzt 0 von 2400 **[B]**.
+21. **Prüfsumme für den Spielcode.** Neben `DEMO.o` liegt `DEMO.o.pruefsumme` (FNV-1a, 64 Bit). Fehlt sie
+    oder passt sie nicht, übersetzt der Port neu; nach dem Update von 0.3.x also einmal beim ersten Start.

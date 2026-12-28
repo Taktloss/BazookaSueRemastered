@@ -2,6 +2,7 @@
 
 #include <SDL3/SDL.h>
 
+#include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <fstream>
@@ -16,6 +17,22 @@ namespace fs = std::filesystem;
 namespace {
 
 constexpr uintptr_t kBase = 0x20000000;  // wie BASE in recomp/symbols.py
+#ifndef _WIN32
+// Unter Linux gehört der Bereich zum Programmabbild (--section-start, CMakeLists.txt), sonst legt der
+// Kernel ab und zu den Heap (brk) dorthin: gemessen bei 5 von 1200 Starts.
+constexpr size_t kAreaSize = 0x400000;
+__attribute__((section(".spielcode,\"aw\",@nobits#"), used)) alignas(4096) uint8_t g_area[kAreaSize];
+#endif
+
+// Bereich für den Spielcode, les- und schreibbar, mit Nullen gefüllt
+bool reserve(size_t size) {
+#ifndef _WIN32
+    return uintptr_t(g_area) == kBase && size <= kAreaSize;
+#else
+    return vmem::alloc_at(kBase, size);
+#endif
+}
+
 constexpr uint32_t SHF_ALLOC = 2, SHT_SYMTAB = 2, SHT_RELA = 4, SHT_NOBITS = 8;
 constexpr uint16_t SHN_UNDEF = 0, SHN_ABS = 0xFFF1;
 constexpr uint32_t R_64 = 1, R_PC32 = 2, R_PLT32 = 4, R_32 = 10, R_32S = 11;
@@ -107,7 +124,39 @@ bool matches(const Object &o, std::string &why) {
     return true;
 }
 
+// FNV-1a, 64 Bit: erkennt beschädigte Dateien
+std::string checksum(const std::vector<uint8_t> &d) {
+    uint64_t h = 0xcbf29ce484222325ull;
+    for (uint8_t b : d) h = (h ^ b) * 0x100000001b3ull;
+    char s[17];
+    std::snprintf(s, sizeof s, "%016llx", (unsigned long long)h);
+    return s;
+}
+
+fs::path sum_path(fs::path file) { return file += ".pruefsumme"; }
+
+// Gilt für den Spielcode, den die Einrichtung abgelegt hat. Entwicklungs-Builds und BS_SPIELCODE
+// haben keine Prüfsumme und werden ohne geladen.
+bool intact(const Object &o, const fs::path &file, std::string &why) {
+    std::ifstream f(sum_path(file));
+    std::string want;
+    if (!(f >> want)) {
+        const char *e = std::getenv("BS_SPIELCODE");
+        if ((e && *e) || file != cache_path()) return true;
+        return why = "Spielcode ohne Prüfsumme (ältere Version)", false;
+    }
+    return want == checksum(o.d) || (why = "Spielcode beschädigt (Prüfsumme)", false);
+}
+
 }  // namespace
+
+bool write_checksum(const fs::path &file) {
+    std::ifstream f(file, std::ios::binary);
+    const std::vector<uint8_t> d((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
+    std::ofstream out(sum_path(file), std::ios::trunc);
+    out << checksum(d) << '\n';
+    return !d.empty() && bool(out.flush());
+}
 
 fs::path cache_path() {
     if (const char *e = std::getenv("BS_SPIELCODE"); e && *e) return e;
@@ -128,7 +177,8 @@ fs::path path() {
 bool ready(std::string *why, const fs::path &file) {
     std::string w;
     Object o;
-    const bool ok = parse(file.empty() ? path() : file, o, w) && matches(o, w);
+    const fs::path f = file.empty() ? path() : file;
+    const bool ok = parse(f, o, w) && intact(o, f, w) && matches(o, w);
     if (why) *why = w;
     return ok;
 }
@@ -137,9 +187,10 @@ bool load(std::string *why) {
     std::string dummy;
     std::string &w = why ? *why : dummy;
     Object o;
-    if (!parse(path(), o, w) || !matches(o, w)) return false;
+    const fs::path file = path();
+    if (!parse(file, o, w) || !intact(o, file, w) || !matches(o, w)) return false;
     const size_t g = vmem::granularity(), size = (o.end - kBase + g - 1) / g * g;
-    if (!vmem::alloc_at(kBase, size)) return w = "Adressbereich für den Spielcode ist belegt", false;
+    if (!reserve(size)) return w = "Adressbereich für den Spielcode ist belegt", false;
     for (const Section &s : o.secs)
         if (s.addr && s.type != SHT_NOBITS) std::memcpy(reinterpret_cast<void *>(s.addr), o.d.data() + s.offset, s.size);
 

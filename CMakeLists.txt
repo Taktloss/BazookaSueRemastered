@@ -189,7 +189,8 @@ if(WIN32)
         -static-libgcc -static-libstdc++ -Wl,-Bstatic,--whole-archive -lwinpthread
         -Wl,--no-whole-archive,-Bdynamic)
 else()
-    target_link_options(bazookasue PRIVATE -no-pie)
+    # .spielcode: fester Platz für den Spielcode, wie BASE in recomp/symbols.py (platform/game_code.cpp)
+    target_link_options(bazookasue PRIVATE -no-pie -Wl,--section-start=.spielcode=0x20000000)
     if(BS_RELEASE)  # libSDL3.so.0 liegt im Paket neben dem Programm
         set_target_properties(bazookasue PROPERTIES BUILD_RPATH "\$ORIGIN")
     endif()

@@ -7,6 +7,8 @@
 // und x64-support/ (SR-Makros); in Entwicklungs-Builds die Pfade aus dem Build.
 #include "platform/game_code.h"
 
+#include "dos/vfs.h"
+
 #include <SDL3/SDL.h>
 
 #include <algorithm>
@@ -433,12 +435,7 @@ void build(const fs::path &game_dir, Progress &p) {
     // 1. EXE lesen, Steuerdateien und Makros in den Arbeitsordner (alles relativ, auch für NASM)
     p.step = 1;
     Le le;
-    fs::path exe = game_dir / "DEMO.EXE";
-    for (const auto &e : fs::directory_iterator(game_dir, ec)) {  // Groß-/Kleinschreibung egal
-        std::string n = e.path().filename().string();
-        for (char &c : n) c = char(std::toupper(uint8_t(c)));
-        if (n == "DEMO.EXE") exe = e.path();
-    }
+    const fs::path exe = vfs::child(game_dir, "DEMO.EXE");
     if (!read_file(exe, le.d)) return fail("DEMO.EXE nicht lesbar (" + exe.string() + ")");
     if (!le.parse(why)) return fail(why);
     if (!write_file(work / "DEMO.EXE", le.d)) return fail("Schreibfehler im Arbeitsordner");
@@ -509,6 +506,7 @@ void build(const fs::path &game_dir, Progress &p) {
 
     fs::rename(work / "DEMO.o", target, ec);
     if (ec) return fail("Spielcode lässt sich nicht ablegen: " + target.string());
+    if (!write_checksum(target)) return fail("Prüfsumme lässt sich nicht schreiben");
     if (!ready(&why, target)) return fail(why);
     fs::remove_all(work, ec);
     p.finished = true;

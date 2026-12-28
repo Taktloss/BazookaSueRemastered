@@ -21,6 +21,9 @@ std::filesystem::path path();
 // Prüft ohne zu laden, ob file (leer: path()) existiert und zu diesem Port passt. Fehlertext in *why.
 bool ready(std::string *why = nullptr, const std::filesystem::path &file = {});
 
+// Legt die Prüfsumme neben file ab (build()); ready() und load() vergleichen sie.
+bool write_checksum(const std::filesystem::path &file);
+
 // Lädt den Spielcode. Fehlertext in *why.
 bool load(std::string *why);
 
